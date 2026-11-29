@@ -90,7 +90,7 @@ int main() {
         juce::String error;auto plugin=manager.createPluginInstance(*descriptions[0],48000,128,error);
         require(plugin!=nullptr,error.toRawUTF8());plugin->prepareToPlay(48000,128);render(*plugin,{},2);
         juce::DocumentWindow window("Installed SF2 regression",juce::Colours::black,juce::DocumentWindow::allButtons);
-        window.setUsingNativeTitleBar(true);window.setContentOwned(plugin->createEditorIfNeeded(),true);window.centreWithSize(650,450);window.setVisible(true);window.toFront(true);pump(600);
+        window.setUsingNativeTitleBar(true);window.setContentOwned(plugin->createEditorIfNeeded(),true);window.centreWithSize(650,520);window.setVisible(true);window.toFront(true);pump(600);
         if(args.contains("--expect-picker-failure")) {
             clickChoose(window);
             const auto hwnd=static_cast<HWND>(window.getPeer()->getNativeHandle());
@@ -122,14 +122,28 @@ int main() {
             if(!reference)reference=rising;
             require(rising>reference*.98 && rising<reference*1.02,"low attack velocity locked first-note volume");
             const auto half=render(*plugin,cc(50),240);
-            require(half>rising*.23 && half<rising*.27,"SF2 breath is double attenuated");
+            require(half>rising*.115 && half<rising*.132,"SF2 dynamic response incorrect");
             juce::MidiBuffer legato;
             legato.addEvent(juce::MidiMessage::noteOn(1,71,juce::uint8(1)),0);
             legato.addEvent(juce::MidiMessage::noteOff(1,69),0);
             require(render(*plugin,legato,240)>half*.5,"low-velocity legato silent");
             require(render(*plugin,cc(0),240)==0,"phrase fails to reach silence");
         }
-        std::cout<<"PASS dynamic Windows SF2 every-phrase low-velocity first note / late breath / legato / linear response / exact zero\n";
+        std::cout<<"PASS dynamic Windows SF2 every-phrase low-velocity first note / late breath / legato / dynamic response / exact zero\n";
+        require(plugin->getParameters().size()==4,"SF2 parameter count/order changed unexpectedly");
+        auto setParameter=[&](int index,float value){auto* p=dynamic_cast<juce::RangedAudioParameter*>(plugin->getParameters()[index]);require(p!=nullptr,"missing ranged SF2 parameter");p->setValueNotifyingHost(p->convertTo0to1(value));};
+        setParameter(2,0);setParameter(3,0);
+        const auto neutralFull=render(*plugin,cc(127),240);
+        const auto neutralHalf=render(*plugin,cc(64),240);
+        require(neutralHalf/neutralFull>.24 && neutralHalf/neutralFull<.27,"neutral dynamics does not restore linear amplitude");
+        setParameter(2,6);
+        const auto boosted=render(*plugin,cc(127),240);
+        require(boosted/neutralFull>3.9 && boosted/neutralFull<4.1,"6 dB SF2 output boost not applied exactly once");
+        setParameter(2,9);setParameter(3,80);
+        juce::MidiBuffer clear;clear.addEvent(juce::MidiMessage::controllerEvent(1,120,0),0);render(*plugin,clear,40);
+        const auto savedPcm=render(*plugin,cc(100,true),240);
+        const auto parametersToSave=stateOf(*plugin);
+        require(std::abs(parametersToSave->boostDb-9)<1e-4f && std::abs(parametersToSave->dynamics-80)<1e-4f,"new parameters not captured");
         juce::MemoryBlock saved;plugin->getStateInformation(saved);
         selectFile(window,source,true);require(stateOf(*plugin)->hash==selected->hash,"cancel lost loaded resource");
         if(auto stream=juce::File::getCurrentWorkingDirectory().getChildFile("sf2-installed-editor.png").createOutputStream())
@@ -138,8 +152,9 @@ int main() {
         plugin=manager.createPluginInstance(*descriptions[0],48000,128,error);require(plugin!=nullptr,"reload instance failed");
         plugin->setStateInformation(saved.getData(),int(saved.getSize()));plugin->prepareToPlay(48000,128);
         require(waitFor([&]{render(*plugin,{},2);auto s=stateOf(*plugin);return s && s->ready;},45000),"saved SF2 failed to reload");
-        auto restored=stateOf(*plugin);require(restored->hash==selected->hash && restored->bank==selected->bank && restored->program==selected->program && restored->gain==selected->gain && restored->bend==selected->bend,"restored parameters differ");
-        require(render(*plugin,cc(100,true),240)>0.001,"reloaded resource silent");
+        auto restored=stateOf(*plugin);require(restored->hash==selected->hash && restored->bank==selected->bank && restored->program==selected->program && restored->gain==selected->gain && restored->bend==selected->bend && std::abs(restored->boostDb-9)<1e-4f && std::abs(restored->dynamics-80)<1e-4f,"restored parameters differ");
+        const auto restoredPcm=render(*plugin,cc(100,true),240);
+        require(restoredPcm>0.001 && std::abs(restoredPcm/savedPcm-1)<.03,"reloaded SF2 response/gain PCM differs");
         std::cout<<"PASS real dynamic VST3 editor / native mouse Open+Cancel / Unicode file / CC11 strong="<<strong<<" weak="<<weak<<" zero="<<zero<<" / complete state reload PCM\n";
         return 0;
     } catch(const std::exception& e) {std::cerr<<"FAIL "<<e.what()<<std::endl;dumpNativeVideoDialog(GetCurrentProcessId());return 1;}

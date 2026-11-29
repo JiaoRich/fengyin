@@ -87,7 +87,7 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
  format.findAllTypesForFile(list,pluginPath);assert(list.size()==1);
  auto description=*list[0];assert(instrumentDisplayName(description)==juce::String::fromUTF8("sf2格式音源"));
  juce::String hash;auto result=sf2::importResource(source,hash);if(result.failed())std::cerr<<result.getErrorMessage()<<std::endl;assert(result.wasOk());
- sf2::State state;state.hash=hash;state.name=source.getFileName();state.bytes=source.getSize();state.bank=0;state.program=juce::SystemStats::getEnvironmentVariable("FENGYIN_SF2_TEST_PROGRAM","0").getIntValue();
+ sf2::State state;state.boostDb=9;state.dynamics=80;state.hash=hash;state.name=source.getFileName();state.bytes=source.getSize();state.bank=0;state.program=juce::SystemStats::getEnvironmentVariable("FENGYIN_SF2_TEST_PROGRAM","0").getIntValue();
  auto load=[&](const juce::MemoryBlock& bytes,bool expected,std::optional<PluginHostEngine::Sf2LoadOptions> options={}) {
     bool done=false,success=false;juce::String error;
     host->loadAsync(description,48000,128,bytes,[&](bool ok,const juce::String& message){success=ok;error=message;done=true;},false,false,options);
@@ -106,7 +106,7 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
  Sf2HostTestAccess::prepare(*host);
  Sf2HostTestAccess::render(*host,5);
  auto captured=host->captureInstrumentState();auto decoded=sf2::State::decode(captured.getData(),int(captured.getSize()));
- assert(decoded && decoded->hasResource() && decoded->ready && decoded->bytes==state.bytes);
+ assert(decoded && decoded->hasResource() && decoded->ready && decoded->bytes==state.bytes && std::abs(decoded->boostDb-9)<1e-4f && std::abs(decoded->dynamics-80)<1e-4f);
  auto stamp=[] {return juce::Time::getMillisecondCounterHiRes()*.001;};
  host->breathChanged(.8f,stamp());host->noteOn(69,.8f,stamp());
  const auto loud=Sf2HostTestAccess::render(*host);assert(loud>0.00001);

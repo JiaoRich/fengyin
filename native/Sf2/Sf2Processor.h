@@ -30,6 +30,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     void getStateInformation(juce::MemoryBlock&) override;
     void setStateInformation(const void*, int) override;
+    float takeOutputPeak() noexcept { return outputPeak.exchange(0.f); }
     State snapshot() const;
     State editorSelection() const;
     juce::var availablePresets() const;
@@ -55,6 +56,9 @@ private:
     State selection;
     juce::AudioParameterFloat* gain = nullptr;
     juce::AudioParameterInt* bend = nullptr;
+    juce::AudioParameterFloat* boostDb = nullptr;
+    juce::AudioParameterFloat* dynamics = nullptr;
+    std::atomic<float> outputPeak {0.f};
     std::bitset<128> notes;
     int expression = 0;
     std::atomic<bool> resetRequested {false};

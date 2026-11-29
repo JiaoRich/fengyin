@@ -75,6 +75,7 @@ public:
         fluid_synth_cc(synth.get(), 0, 7, 127);
         fluid_synth_cc(synth.get(), 0, 11, 0);
         breath = targetBreath = breathStep = 0.f; breathRemaining = 0;
+        dynamics = targetDynamics; dynamicsRemaining = 0;
         fluid_synth_pitch_wheel_sens(synth.get(), 0, bend);
         fluid_synth_pitch_bend(synth.get(), 0, 8192);
     }
@@ -118,8 +119,22 @@ public:
                 breath += breathStep;
                 if (--breathRemaining == 0) breath = targetBreath;
             }
-            left[i] *= breath; right[i] *= breath;
+            if (dynamicsRemaining > 0) {
+                dynamics += dynamicsStep;
+                if (--dynamicsRemaining == 0) dynamics = targetDynamics;
+            }
+            // One explicit amplitude curve, not another SF2 attenuator.
+            // Every positive breath remains positive; full breath stays 1.
+            const float amplitude = breath * ((1.f - dynamics) + dynamics * breath);
+            left[i] *= amplitude; right[i] *= amplitude;
         }
+    }
+    void setDynamics(float percent) noexcept {
+        if (!std::isfinite(percent)) return;
+        const auto target = std::clamp(percent, 0.f, 100.f) * .01f;
+        if (target == targetDynamics) return;
+        targetDynamics = target; dynamicsRemaining = rampSamples;
+        dynamicsStep = (targetDynamics - dynamics) / float(rampSamples);
     }
     int voiceCount() const noexcept { return fluid_synth_get_active_voice_count(synth.get()); }
     void setBendRange(int semitones) noexcept {
@@ -170,5 +185,7 @@ private:
     int bendRange = 2;
     int rampSamples = 1, breathRemaining = 0;
     float breath = 0.f, targetBreath = 0.f, breathStep = 0.f;
+    int dynamicsRemaining = 0;
+    float dynamics = .65f, targetDynamics = .65f, dynamicsStep = 0.f;
 };
 }

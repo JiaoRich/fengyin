@@ -7,6 +7,9 @@ Processor::Processor() : AudioProcessor(BusesProperties().withOutput("Stereo", j
 {
     addParameter(gain = new juce::AudioParameterFloat({"sf2-gain",1}, juce::String::fromUTF8("方案音量"), 0.f, 2.f, 1.f));
     addParameter(bend = new juce::AudioParameterInt({"sf2-bend",1}, "Pitch Bend Range", 0, 24, 2));
+    // Append parameters; existing gain/bend IDs, order and ranges remain stable.
+    addParameter(boostDb = new juce::AudioParameterFloat({"sf2-output-boost",1}, juce::String::fromUTF8("输出增益"), 0.f, 18.f, 6.f));
+    addParameter(dynamics = new juce::AudioParameterFloat({"sf2-breath-dynamics",1}, juce::String::fromUTF8("气息动态"), 0.f, 100.f, 65.f));
     status = juce::String::fromUTF8("请选择 SF2 文件");
     startThread(juce::Thread::Priority::low);
 }
@@ -18,7 +21,7 @@ Processor::~Processor()
 }
 void Processor::prepareToPlay(double sampleRate, int)
 {
-    outputGain.reset(sampleRate, .02); outputGain.setCurrentAndTargetValue(gain->get());
+    outputGain.reset(sampleRate, .02); outputGain.setCurrentAndTargetValue(gain->get() * juce::Decibels::decibelsToGain(boostDb->get()));
     resetRequested.store(true);
     const auto before = rate.exchange(sampleRate);
     if (std::abs(before - sampleRate) > .01) {
@@ -50,7 +53,10 @@ void Processor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer& 
     }
     auto* p = active.load();
     const bool renderable = p && std::abs(p->rate - rate.load()) < .01;
-    if (renderable) p->voice->setBendRange(bend->get());
+    if (renderable) {
+        p->voice->setBendRange(bend->get());
+        p->voice->setDynamics(dynamics->get());
+    }
     int offset = 0;
     const auto renderTo = [&](int end) {
         end = juce::jlimit(offset, audio.getNumSamples(), end);
@@ -72,14 +78,19 @@ void Processor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer& 
         if (renderable) p->voice->midi(message.getRawData(), message.getRawDataSize());
     }
     renderTo(audio.getNumSamples()); midi.clear();
-    outputGain.setTargetValue(gain->get());
+    outputGain.setTargetValue(gain->get() * juce::Decibels::decibelsToGain(boostDb->get()));
+    float peak = 0.f;
     for (int i = 0; i < audio.getNumSamples(); ++i) {
         const auto scale = outputGain.getNextValue();
         for (int ch = 0; ch < audio.getNumChannels(); ++ch) {
             const auto value = audio.getSample(ch, i) * scale;
-            audio.setSample(ch, i, std::isfinite(value) ? value : 0.f);
+            const auto finite = std::isfinite(value) ? value : 0.f;
+            audio.setSample(ch, i, finite);
+            peak = std::max(peak, std::abs(finite));
         }
     }
+    // Single writer; UI only exchanges zero. No locks or unbounded CAS loop.
+    outputPeak.store(std::max(outputPeak.load(), peak));
 }
 
 State Processor::snapshot() const
@@ -90,7 +101,8 @@ State Processor::snapshot() const
     State state = candidate ? candidate->state : current ? current->state : selection;
     state.prepared = !loading && !awaitingPreset && (candidate || current || state.hash.isEmpty());
     state.ready = !loading && !awaitingPreset && !candidate && current;
-    state.gain = gain->get(); state.bend = bend->get(); state.error = lastError;
+    state.gain = gain->get(); state.bend = bend->get();
+    state.boostDb = boostDb->get(); state.dynamics = dynamics->get(); state.error = lastError;
     return state;
 }
 State Processor::editorSelection() const
@@ -104,6 +116,7 @@ void Processor::setStateInformation(const void* data, int size)
     const auto state = State::decode(data, size);
     if (!state) { const juce::ScopedLock lock(metadataLock); lastError = juce::String::fromUTF8("SF2 方案状态无效"); return; }
     *gain = state->gain; *bend = state->bend;
+    *boostDb = state->boostDb; *dynamics = state->dynamics;
     if (state->hasResource()) request({resourceFile(state->hash), *state});
     else if (state->hash.isEmpty()) { const juce::ScopedLock lock(metadataLock); selection = *state; }
     else { const juce::ScopedLock lock(metadataLock); lastError = juce::String::fromUTF8("SF2 方案未选择预设"); }

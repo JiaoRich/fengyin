@@ -63,11 +63,22 @@ int main(int argc, char** argv)
             if (!reference) reference=full;
             check(std::abs(full-reference)<reference*.02,"Attack velocity cannot lock wind amplitude");
             send(0xb0,11,50); const auto half=level();
-            check(std::abs(half/full-.5)<.02,"Single linear breath amplitude, no double attenuation");
+            check(std::abs(half/full-.3516)<.02,"Default dynamic curve reaches expected measured PCM ratio");
             send(0xb0,11,1);check(level()>0,"No positive breath threshold gate");
             send(0xb0,11,0);check(level()==0,"Held phrase reaches exact silence");
             send(0x80,69,0);check(level()==0,"Stopped phrase remains silent");
         }
+        // Measure the same steady sample: neutral mode is v3, stronger dynamic
+        // contrast changes only intermediate breath, never full-scale output.
+        voice.reset(); send(0x90,69,1); voice.setDynamics(0);
+        send(0xb0,11,127); const auto neutralFull=level();
+        send(0xb0,11,64); const auto neutralHalf=level();
+        check(std::abs(neutralHalf/neutralFull-64./127)<.015,"Neutral dynamics restores linear PCM");
+        voice.setDynamics(100); const auto deepHalf=level();
+        check(deepHalf<neutralHalf*.53 && deepHalf>neutralHalf*.48,"Dynamic amount affects held phrase continuously");
+        send(0xb0,11,127); check(std::abs(level()/neutralFull-1)<.02,"Dynamic range preserves full breath loudness");
+        send(0xb0,11,1); check(level()>0,"Deepest dynamics still has no positive threshold");
+        send(0xb0,11,0);check(level()==0,"Deepest dynamics reaches exact zero");
     }
     if (argc == 3) for (double rate : {44100.,48000.,96000.}) {
         fengyin::sf2::Voice v(rate);v.load(argv[2]);check(v.select(0,0),"Fast attack fixture");
