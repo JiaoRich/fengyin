@@ -130,8 +130,12 @@ int main() {
             require(render(*plugin,cc(0),240)==0,"phrase fails to reach silence");
         }
         std::cout<<"PASS dynamic Windows SF2 every-phrase low-velocity first note / late breath / legato / dynamic response / exact zero\n";
-        require(plugin->getParameters().size()==4,"SF2 parameter count/order changed unexpectedly");
-        auto setParameter=[&](int index,float value){auto* p=dynamic_cast<juce::RangedAudioParameter*>(plugin->getParameters()[index]);require(p!=nullptr,"missing ranged SF2 parameter");p->setValueNotifyingHost(p->convertTo0to1(value));};
+        // VST3 adds its own bypass parameter. Inspect the four SF2 controls,
+        // not a native Processor-only parameter count/type.
+        require(plugin->getParameters().size()>=4,"SF2 controls missing");
+        require(plugin->getParameters()[2]->getName(128)==juce::String::fromUTF8("输出增益")
+             && plugin->getParameters()[3]->getName(128)==juce::String::fromUTF8("气息动态"),"SF2 parameter order changed");
+        auto setParameter=[&](int index,float value){plugin->getParameters()[index]->setValueNotifyingHost(value/(index==2?18.f:100.f));};
         setParameter(2,0);setParameter(3,0);
         const auto neutralFull=render(*plugin,cc(127),240);
         const auto neutralHalf=render(*plugin,cc(64),240);

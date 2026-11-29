@@ -103,6 +103,13 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
  };
  load(vstState(state),true);
  auto* original=host->getPlugin();assert(original);
+ assert(original->getParameters().size()>=4);
+ assert(original->getParameters()[2]->getName(128)==juce::String::fromUTF8("输出增益"));
+ assert(original->getParameters()[3]->getName(128)==juce::String::fromUTF8("气息动态"));
+ // Real dynamic VST3 exposes normalised hosted parameters (not native
+ // RangedAudioParameter objects), plus the wrapper's bypass parameter.
+ original->getParameters()[2]->setValueNotifyingHost(.5f);
+ original->getParameters()[3]->setValueNotifyingHost(.8f);
  Sf2HostTestAccess::prepare(*host);
  Sf2HostTestAccess::render(*host,5);
  auto captured=host->captureInstrumentState();auto decoded=sf2::State::decode(captured.getData(),int(captured.getSize()));
