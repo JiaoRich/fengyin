@@ -14,12 +14,23 @@ while (!$p.HasExited -and (Get-Date) -lt $end) {
     if ($message) { Get-Content -LiteralPath $message.FullName -Raw }
     Get-ChildItem "$env:ProgramData/FengYin/InstallLogs" -Filter '*.json' -ErrorAction SilentlyContinue | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw }
     if(Test-Path $log){Get-Content $log -Tail 14}
-    $pkg=Join-Path $target 'components/VC-Runtime'
-    Write-Host "Installed runtime bundle contents:"
-    Get-ChildItem $pkg -ErrorAction SilentlyContinue | Select-Object Name,Length | Format-Table
-    $systemPS=Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
-    & $systemPS -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $pkg 'Install-VCRuntime.ps1') -PackageDirectory $pkg -LogDirectory (Join-Path $env:RUNNER_TEMP 'direct-runtime-check')
-    Write-Host "Same installed payload launched directly, exit=$LASTEXITCODE"
+    $fxLog="$env:ProgramData/FengYin/InstallLogs/FabFilter-Pro-R-2.txt"
+    if(Test-Path $fxLog){Get-Content -LiteralPath $fxLog -Tail 15}
+    Get-Process | Where-Object {$_.MainWindowTitle -or $_.Name -match "ffpror|fabfilter"} | Select-Object Id,Name,MainWindowTitle | Format-Table
+    $component=Join-Path $target 'components/FabFilter'
+    if (Test-Path $fxLog) {
+      $destination=Join-Path $env:ProgramFiles ('FengYinSetupProbe-'+[guid]::NewGuid())
+      New-Item -ItemType Directory -Path $destination | Out-Null
+      Copy-Item (Join-Path $component 'ffpror206x64.exe') $destination
+      $copy=Join-Path $destination 'ffpror206x64.exe'
+      if((Get-FileHash -LiteralPath $copy).Hash -ne 'D7FC0FB605CBA0B5D359E25CC497C99F292395285F7797964017C28CCC4A83A0'){throw 'Unexpected official plug-in hash'}
+      $related=Get-CimInstance Win32_Process | Where-Object {$_.ExecutablePath -eq (Join-Path $component 'ffpror206x64.exe')}
+      foreach($vendor in $related){Stop-Process -Id $vendor.ProcessId -Force}
+      $v=Start-Process -FilePath $copy -ArgumentList '/Unattended' -WorkingDirectory $destination -PassThru
+      $done=$v.WaitForExit(45000)
+      Write-Host "Known official setup from ASCII path, completion=$done exit=$($v.ExitCode)"
+      Get-ChildItem "$env:CommonProgramFiles/VST3" -Filter '*Pro-R*' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 5 -ExpandProperty FullName
+    }
     throw 'Installer stopped at dependency prompt; see its own failure evidence above.'
   }
   Start-Sleep -Seconds 3
