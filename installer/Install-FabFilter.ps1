@@ -1,4 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$PackageDirectory,[string]$EvidenceFile)
+# Setup can inherit PowerShell 7's module search path while invoking Windows PowerShell.
+# Prefer this engine's own cmdlets for hashing and Authenticode in this process only.
+$env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules') + [IO.Path]::PathSeparator + $env:PSModulePath
 $ErrorActionPreference='Stop'
 $LogDir=Join-Path $env:ProgramData 'FengYin/InstallLogs'
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
