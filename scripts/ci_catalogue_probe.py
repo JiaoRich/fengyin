@@ -154,26 +154,37 @@ def stage_workflow(app, profile, boot):
         exact = app.matching(label, role="ComboBox")
         legacy = app.matching("音色", role="ComboBox") if not exact else []
         box = exact[0] if exact else legacy[layer]
-        box.set_focus()
-        box.type_keys("%{DOWN}{HOME}{DOWN " + str(offset) + "}{ENTER}", pause=.018)
+        target = tones[stable_id]["name"]
+        box.iface_expand_collapse.Expand()
+        def options():
+            roots = [box, app.document()] + [w for w in app.desktop.windows(visible_only=True)
+                      if w.element_info.class_name in ("Chrome_WidgetWin_0", "Chrome_WidgetWin_1")]
+            for root in roots:
+                if root is None:
+                    continue
+                for item in root.descendants():
+                    if item.window_text() == target and item.element_info.control_type in ("ListItem", "MenuItem", "DataItem"):
+                        return item
+            return None
+        option = until("visible option " + target, options, 12)
+        for action in (lambda: option.iface_selection_item.Select(),
+                       lambda: option.iface_invoke.Invoke(),
+                       lambda: option.iface_legacy_iaccessible.DoDefaultAction()):
+            try:
+                action()
+                time.sleep(.25)
+                if plans()[0]["groups"][group]["layers"][layer]["tone"] == "builtin:" + stable_id:
+                    break
+            except (NoPatternInterfaceError, OSError, RuntimeError):
+                pass
         until(label + " " + stable_id, lambda:
               plans()[0]["groups"][group]["layers"][layer]["tone"] == "builtin:" + stable_id)
 
     if boot == 0:
         app.click(auto_id="stage-new")
         name = app.control("演出方案名称", role="Edit")
-        import win32clipboard
-        win32clipboard.OpenClipboard()
-        try:
-            win32clipboard.EmptyClipboard()
-            win32clipboard.SetClipboardText("Stage2")
-        finally:
-            win32clipboard.CloseClipboard()
-        name.click_input()
-        name.set_focus()
-        name.type_keys("^a^v", pause=.08)
-        time.sleep(.4)
-        print("Edited name", name.get_value(), "persisted:", plans()[0].get("name"), flush=True)
+        name.iface_value.SetValue("Stage2")
+        print("Edited through Windows accessibility", name.get_value(), flush=True)
         until("plan name committed", lambda: plans()[0]["name"] == "Stage2")
         choose(0, 0, "sf2-accordion", "主音色")
         app.click("添加辅助音色1")
