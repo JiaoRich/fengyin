@@ -8,6 +8,7 @@ import time
 
 from playwright.sync_api import sync_playwright
 from pywinauto import Desktop
+from pywinauto.uia_defines import NoPatternInterfaceError
 
 
 def until(description, operation, timeout=45):
@@ -50,9 +51,20 @@ class AppWindow:
     def control(self, name=None, role="Button", auto_id=None, timeout=45):
         return until(name or auto_id, lambda: next(iter(self.matching(name, role, auto_id)), None), timeout)
 
+    @staticmethod
+    def press(button):
+        try:
+            button.iface_invoke.Invoke()
+        except NoPatternInterfaceError:
+            try:
+                button.iface_toggle.Toggle()
+            except NoPatternInterfaceError:
+                button.set_focus()
+                button.type_keys("{ENTER}")
+
     def click(self, name=None, auto_id=None):
         button = self.control(name, auto_id=auto_id)
-        button.iface_invoke.Invoke()
+        self.press(button)
 
     def open_catalogue(self):
         until("WebView document", self.document)
@@ -60,13 +72,13 @@ class AppWindow:
             for name in ("暂不引导", "开始1小时完整试用"):
                 prompts = self.matching(name)
                 if prompts:
-                    prompts[0].iface_invoke.Invoke()
+                    self.press(prompts[0])
                     return False
             if self.matching("收藏长号2"):
                 return True
             buttons = self.matching("♫ 音色方案")
             if buttons:
-                buttons[0].iface_invoke.Invoke()
+                self.press(buttons[0])
             return False
         until("real catalogue star in the WebView", open_or_find, 75)
 
@@ -121,6 +133,7 @@ def run(exe, destination):
     for boot in range(3):
         app = AppWindow(exe, exe.parent if boot == 1 else destination)
         try:
+            print(f"Opening real catalogue on boot {boot + 1}", flush=True)
             app.open_catalogue()
             if not boot:
                 report["catalogueArtworkDecoded"] = decode_artwork(profile)
@@ -130,6 +143,7 @@ def run(exe, destination):
                 label = ("取消收藏" if was_selected else "收藏") + name
                 app.control(label)
                 if boot < 2:
+                    print(label, flush=True)
                     app.click(label)
                     if was_selected:
                         selected.remove(tone_id)
