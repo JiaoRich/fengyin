@@ -27,6 +27,10 @@ while (!$process.HasExited -and (Get-Date) -lt $deadline) {
 }
 if (!$process.HasExited -or $process.ExitCode -notin @(0, 3010)) { throw "Setup did not complete successfully: $($process.ExitCode)" }
 
+Write-Host "Setup exit $($process.ExitCode). Inspect actual post-install outcome."
+Get-Content -LiteralPath $log -Tail 32
+Get-ChildItem "$env:ProgramData/FengYin/InstallLogs" -Filter '*.txt' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name; Get-Content -LiteralPath $_.FullName -Tail 4 }
+Get-Service Audiosrv,AudioEndpointBuilder | Select-Object Name,Status,StartType | Format-Table
 $exe = Get-Item -LiteralPath (Join-Path $app 'FengYin.exe')
 if ($exe.VersionInfo.FileVersion -notlike "$version*") { throw "Wrong installed application version: $($exe.VersionInfo.FileVersion)" }
 foreach ($relative in @('dependencies-generation.txt', 'components/SF2/FengYin SF2.vst3/Contents/x86_64-win/FengYin SF2.vst3')) {
