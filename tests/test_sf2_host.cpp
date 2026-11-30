@@ -169,12 +169,23 @@ struct Sf2HostTestAccess {
         render(host,375,&sweepPeak);
     }
     host.resetPerformance();render(host,1875,&sweepPeak);assertIdle(host);
+    double fullFaderPeak=0;
+    if(host.masterOutputService) {
+        host.masterOutputService->setGain(1);
+        for(int note=48;note<=84;++note) {
+            host.breathChanged(1,stamp());host.noteOn(note,.01f,stamp());if(note>48)host.noteOff(note-1,stamp());
+            render(host,375,&fullFaderPeak);
+        }
+        host.resetPerformance();render(host,1875,&fullFaderPeak);host.masterOutputService->setGain(.8f);render(host,10);
+    }
     juce::DynamicObject::Ptr result=new juce::DynamicObject;
     result->setProperty("id",id);result->setProperty("gain",saved.gain);result->setProperty("boostDb",saved.boostDb);result->setProperty("dynamics",saved.dynamics);
     result->setProperty("sampleRate",48000);result->setProperty("channels",2);result->setProperty("fader",.8);result->setProperty("levels",rows);result->setProperty("fullBreathChromaticLegatoPeak",sweepPeak);
+    result->setProperty("fullBreathFullFaderPeak",fullFaderPeak);
     assert(root.getChildFile(id+".json").replaceWithText(juce::JSON::toString(juce::var(result.get()))));
     if(juce::SystemStats::getEnvironmentVariable("FENGYIN_SF2_LEVELS_BOUNDED",{})=="1") {
         assert(sweepPeak>0 && sweepPeak<=.71);
+        assert(fullFaderPeak>0 && fullFaderPeak<=.9);
         for(const auto& row:rows)assert(double(row.getProperty("peak",0))<=.71);
     }
  }

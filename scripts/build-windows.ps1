@@ -174,11 +174,13 @@ try {
     $env:FENGYIN_SF2_TEST_REVERB = $FabFilterPlugin
     $env:FENGYIN_SF2_TEST_SOURCE = (Resolve-Path -LiteralPath $Sf2TestSource).Path
     $env:FENGYIN_SF2_SUBMITTED = $ProjectRoot
+    $env:FENGYIN_SF2_LEVELS_DIR = Join-Path $BuildDir 'evidence/sf2-levels'
+    if(Test-Path "$ProjectRoot/assets/sf2/levels-149.json"){$env:FENGYIN_SF2_LEVELS_BOUNDED='1'}
     Invoke-Checked "SF2 actual private VST3, Unicode resource and Pro-R2 complete-chain restore" {
         & (Join-Path $BuildDir 'Release\FengYinDjHostTests.exe') --sf2 (Join-Path $BuildDir 'FengYinSF2_artefacts\Release\VST3\FengYin SF2.vst3') (Join-Path $BuildDir 'sf2-fixture.sf2')
     }
 } finally {
-    Remove-Item Env:FENGYIN_SF2_TEST_REVERB,Env:FENGYIN_SF2_TEST_SOURCE,Env:FENGYIN_SF2_SUBMITTED -ErrorAction SilentlyContinue
+    Remove-Item Env:FENGYIN_SF2_TEST_REVERB,Env:FENGYIN_SF2_TEST_SOURCE,Env:FENGYIN_SF2_SUBMITTED,Env:FENGYIN_SF2_LEVELS_DIR,Env:FENGYIN_SF2_LEVELS_BOUNDED -ErrorAction SilentlyContinue
 }
 
 $ProxyInput = Join-Path $BuildDir "video-proxy-input.mp4"

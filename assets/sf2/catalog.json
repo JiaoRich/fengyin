@@ -5,8 +5,8 @@
     "instrumentKey": "sf2-engine",
     "artwork": "instrument_tenor_trombone.png",
     "assetName": "sf2-trombone.fytonepack",
-    "sha256": "c099938a998e2a26d5c92a7dcbcf8c40d4d95676b98ebc02dbba76afc09c05f6",
-    "xmlSha256": "f5684a7a65748e39505a6028011f478ba4ce2ee9968a2be5bf5c2b73e16546b8",
+    "sha256": "93464546b114c783ce9ffb27eb30446e95e34c5c8a0df62a819d841d63ac6a24",
+    "xmlSha256": "ea5829d0e6bf15c174be809d11d4699d9ba8527314134d1a1d6f4ee06fe29e13",
     "resource": {
       "file": "fe86eba63442698660b3bee523fd85c041ce73818ca6f5b4ec46907b461d98d6.sf2",
       "sha256": "fe86eba63442698660b3bee523fd85c041ce73818ca6f5b4ec46907b461d98d6",
@@ -43,7 +43,9 @@
       }
     ],
     "sourceZipSha256": "9029f607e66fdd47b8cf75cb4ee6d90d0d40fda34410be291581722f7e2b4b8a",
-    "state": "User complete package bytes unchanged"
+    "state": "Authorised gain-only calibration; all other user parameters unchanged",
+    "sourcePackageSha256": "c099938a998e2a26d5c92a7dcbcf8c40d4d95676b98ebc02dbba76afc09c05f6",
+    "sourceXmlSha256": "f5684a7a65748e39505a6028011f478ba4ce2ee9968a2be5bf5c2b73e16546b8"
   },
   {
     "id": "sf2-whistle",
@@ -51,8 +53,8 @@
     "instrumentKey": "sf2-engine",
     "artwork": "instrument_sf2_whistle.png",
     "assetName": "sf2-whistle.fytonepack",
-    "sha256": "0dd8ad43769eaa0784228c8ebdefd3ac8def4b4f9bdb443686e3a47652588ffc",
-    "xmlSha256": "7ccc829959cee20e611e3e8a7360d2e5d153639e74820f4d1c779416e0c30afe",
+    "sha256": "122751436b183577f372905ac7b2e8d5a8e8b28af69ec1891fc3e41577ad187f",
+    "xmlSha256": "3aa53e4c8551ba8b8d4ccb71dc85056059bf228a4da497919358c52a4e94421b",
     "resource": {
       "file": "bb5005b923135b756faf72d14b8637436980c6fc1b5a95dde09f9235823e218e.sf2",
       "sha256": "bb5005b923135b756faf72d14b8637436980c6fc1b5a95dde09f9235823e218e",
@@ -89,7 +91,9 @@
       }
     ],
     "sourceZipSha256": "f1b3e2787f80eb891c320afe5a3a6be24596a1346818c9da22db44ef1fa5932c",
-    "state": "User complete package bytes unchanged"
+    "state": "Authorised gain-only calibration; all other user parameters unchanged",
+    "sourcePackageSha256": "0dd8ad43769eaa0784228c8ebdefd3ac8def4b4f9bdb443686e3a47652588ffc",
+    "sourceXmlSha256": "7ccc829959cee20e611e3e8a7360d2e5d153639e74820f4d1c779416e0c30afe"
   },
   {
     "id": "sf2-panflute",
@@ -97,8 +101,8 @@
     "instrumentKey": "sf2-engine",
     "artwork": "instrument_sf2_panflute.png",
     "assetName": "sf2-panflute.fytonepack",
-    "sha256": "246068642e8efc2291f7a05f7c979ca8b8933ff8cbe86620bcc88c3a56ea5d7a",
-    "xmlSha256": "92e7899346a886a5a2aa959cd6390838ea2177ffa464aab719af6ae7992ae152",
+    "sha256": "49e0feb65cee3fb7054b506e906e07abf4490f16345b3d3221c70db94459dfcc",
+    "xmlSha256": "7ecea968c18aee8e846d67b3ee730e72ad7eab5f0a6c2c571d68c940d7e0eef3",
     "resource": {
       "file": "747986ecdfc068c1b9c5f66caf49fc36343e20bc92b969680bd0d1bf754357be.sf2",
       "sha256": "747986ecdfc068c1b9c5f66caf49fc36343e20bc92b969680bd0d1bf754357be",
@@ -135,7 +139,9 @@
       }
     ],
     "sourceZipSha256": "62dfbfcaa1dcafbdf2d8301d22a9a496cde6ce26ca50cbefb617f018f84637b5",
-    "state": "User complete package bytes unchanged"
+    "state": "Authorised gain-only calibration; all other user parameters unchanged",
+    "sourcePackageSha256": "246068642e8efc2291f7a05f7c979ca8b8933ff8cbe86620bcc88c3a56ea5d7a",
+    "sourceXmlSha256": "92e7899346a886a5a2aa959cd6390838ea2177ffa464aab719af6ae7992ae152"
   },
   {
     "id": "sf2-accordion",
@@ -143,8 +149,8 @@
     "instrumentKey": "sf2-engine",
     "artwork": "instrument_sf2_accordion.png",
     "assetName": "sf2-accordion.fytonepack",
-    "sha256": "e53ae962dc7559f2bbe63c63c4a28ea2cc06036bec04695b5a579d6abc1f1817",
-    "xmlSha256": "28fc4bc2941df286611c27b3a8e5eec3cd06c4ab68e3643c755af9f879097a19",
+    "sha256": "a9c57a252fd6aa1a8f1dd33915c4a1fe949ab55f67dc7c36648ee63094bb48fd",
+    "xmlSha256": "b7f113b97ef0ddaa905b0fa90feb586369ac637ac5f4664073ba1c4f8b7d52a8",
     "resource": {
       "file": "184773de6b7634654aab1d0b7a15efedab834f9c49877904ebc61f8d52c650ee.sf2",
       "sha256": "184773de6b7634654aab1d0b7a15efedab834f9c49877904ebc61f8d52c650ee",
@@ -172,7 +178,9 @@
       }
     ],
     "sourceZipSha256": "26a82a8b71cf9763f1921d36eaeedc1178dbabd4edba076ff996af6263c27ba8",
-    "state": "User complete package bytes unchanged"
+    "state": "Authorised gain-only calibration; all other user parameters unchanged",
+    "sourcePackageSha256": "e53ae962dc7559f2bbe63c63c4a28ea2cc06036bec04695b5a579d6abc1f1817",
+    "sourceXmlSha256": "28fc4bc2941df286611c27b3a8e5eec3cd06c4ab68e3643c755af9f879097a19"
   },
   {
     "id": "sf2-electronic-1",
@@ -180,8 +188,8 @@
     "instrumentKey": "sf2-engine",
     "artwork": "instrument_sf2_synth.png",
     "assetName": "sf2-electronic-1.fytonepack",
-    "sha256": "2ee5a0b727528b60957f16e7d615aa6d52dd5eec9521ad8433764be762a1fbc7",
-    "xmlSha256": "1e254e658532f0b06caf840fcf30ebe6e727025c6900a053f8fe14a05c5140b1",
+    "sha256": "88ce23a4df33fe37e5bf5551ebbc22014157b96dfb317879623bf9513d5b02eb",
+    "xmlSha256": "6ab4863119aad3fa6c67de5d938bad7e8b71a9abf503a8cdc925bb4bddcb1fa7",
     "resource": {
       "file": "516804ceaef9593abf48e4d5f3a748521f0cb32d6dd7a742ba8b291870dd485d.sf2",
       "sha256": "516804ceaef9593abf48e4d5f3a748521f0cb32d6dd7a742ba8b291870dd485d",
@@ -218,7 +226,9 @@
       }
     ],
     "sourceZipSha256": "8873b72532eb96aa04303adb664874794137337a99bf0f528f8fa4bc5cbbbc66",
-    "state": "User complete package bytes unchanged"
+    "state": "Authorised gain-only calibration; all other user parameters unchanged",
+    "sourcePackageSha256": "2ee5a0b727528b60957f16e7d615aa6d52dd5eec9521ad8433764be762a1fbc7",
+    "sourceXmlSha256": "1e254e658532f0b06caf840fcf30ebe6e727025c6900a053f8fe14a05c5140b1"
   },
   {
     "id": "sf2-electronic-2",
@@ -226,8 +236,8 @@
     "instrumentKey": "sf2-engine",
     "artwork": "instrument_sf2_synth.png",
     "assetName": "sf2-electronic-2.fytonepack",
-    "sha256": "eb2fe19084a46f661403cbe1ab1e1fe71017a21453cb247afd786dcd36875bc7",
-    "xmlSha256": "7c916e51575d3c7f2a089b8b4cbf3a3c2f676068dcdf655d28533cb0211de054",
+    "sha256": "ea640be537cea9e28753121bd33031e0be9a6efb5fb33e49cba0a14d9974e095",
+    "xmlSha256": "d723068bcf0d8661ccc2f5ae23a7d14144a71c8e12000892d9ec44fbf54fe841",
     "resource": {
       "file": "0935ec8364c1295fbf75b62644a167f3426772b296111bbce35aa42df7bd2048.sf2",
       "sha256": "0935ec8364c1295fbf75b62644a167f3426772b296111bbce35aa42df7bd2048",
@@ -264,7 +274,9 @@
       }
     ],
     "sourceZipSha256": "ff8d1337941029b72fe00dd291b0140f377354ec2cabcbca42bcfe86343764c3",
-    "state": "User complete package bytes unchanged"
+    "state": "Authorised gain-only calibration; all other user parameters unchanged",
+    "sourcePackageSha256": "eb2fe19084a46f661403cbe1ab1e1fe71017a21453cb247afd786dcd36875bc7",
+    "sourceXmlSha256": "7c916e51575d3c7f2a089b8b4cbf3a3c2f676068dcdf655d28533cb0211de054"
   },
   {
     "id": "sf2-harmonica",
@@ -272,8 +284,8 @@
     "instrumentKey": "sf2-engine",
     "artwork": "instrument_sf2_harmonica.png",
     "assetName": "sf2-harmonica.fytonepack",
-    "sha256": "2cdc6208b39b4e7d0a77b3620a6c855e226cc1b807ba20d4afd81623c3e6c3f0",
-    "xmlSha256": "9d19c5510a7684b67ede2674a7ebf91c8fed0203ec58e90e18c0ccaa2d09c2dd",
+    "sha256": "b4e77927923e363d1bd5c5dc5978f12da369b4e74a11c4070db52170e5c70d76",
+    "xmlSha256": "2355c2b59beb6a224eb3f871d9a8fe52dbfe6bd81c6e0e5210ef0aa46a9beaaf",
     "resource": {
       "file": "5067b7e6857a841b48b1ea16ce840a90cc4d6ff3c656a90c67b7bcadc826d7a9.sf2",
       "sha256": "5067b7e6857a841b48b1ea16ce840a90cc4d6ff3c656a90c67b7bcadc826d7a9",
@@ -310,7 +322,9 @@
       }
     ],
     "sourceZipSha256": "452f7efd81cb4aff4804c59d6d7102c4bc73583f176f7058310a1feee581c996",
-    "state": "User complete package bytes unchanged"
+    "state": "Authorised gain-only calibration; all other user parameters unchanged",
+    "sourcePackageSha256": "2cdc6208b39b4e7d0a77b3620a6c855e226cc1b807ba20d4afd81623c3e6c3f0",
+    "sourceXmlSha256": "9d19c5510a7684b67ede2674a7ebf91c8fed0203ec58e90e18c0ccaa2d09c2dd"
   },
   {
     "id": "sf2-ocarina",
@@ -318,8 +332,8 @@
     "instrumentKey": "sf2-engine",
     "artwork": "instrument_sf2_ocarina.png",
     "assetName": "sf2-ocarina.fytonepack",
-    "sha256": "9361136182a1dbcf525f218926c9ab0c068773c536b91fbe595e8da09706aeb5",
-    "xmlSha256": "0b8a32226cea01fcb5d9b23c65f930284162e1238766a843c9860bc49765ec9c",
+    "sha256": "f14b5aaf0903171bed80f410bcd9f7897f49b117e20f0fec44b0471d3c008577",
+    "xmlSha256": "3cdbcd07f5aeed7882c3b21c634258c2515037ce5decfe8ce3abbd73392ee49c",
     "resource": {
       "file": "9c252d2b03964a263225d3d3c43f2cb6f1cdbb95beef98d5487ec657a8af492d.sf2",
       "sha256": "9c252d2b03964a263225d3d3c43f2cb6f1cdbb95beef98d5487ec657a8af492d",
@@ -347,7 +361,9 @@
       }
     ],
     "sourceZipSha256": "af591d2e9cdc7fbf7e5f354ee9c4ca82d9dc3cbb9e0de580a6b918a16cf339ab",
-    "state": "User complete package bytes unchanged"
+    "state": "Authorised gain-only calibration; all other user parameters unchanged",
+    "sourcePackageSha256": "9361136182a1dbcf525f218926c9ab0c068773c536b91fbe595e8da09706aeb5",
+    "sourceXmlSha256": "0b8a32226cea01fcb5d9b23c65f930284162e1238766a843c9860bc49765ec9c"
   },
   {
     "id": "sf2-beixiao",
@@ -355,8 +371,8 @@
     "instrumentKey": "sf2-engine",
     "artwork": "instrument_kong_xiao.png",
     "assetName": "sf2-beixiao.fytonepack",
-    "sha256": "fe19f3e94618f9f9321a2d76424aa2ba310bed1fc67eda08b01d2ce86fef44f6",
-    "xmlSha256": "36deccb2970461f66a6a046a92518e12155182dc3c8881e1fc91d3650cacc585",
+    "sha256": "55328f8125dee2088f037e76d4dac15f46a80337878721501516cd4f571dc8fd",
+    "xmlSha256": "5ac2f4c7974b4c77c9c5bfb14c02360e0355561596fb9adc2f94baf2400ae87c",
     "resource": {
       "file": "942dd51a3ce5a7bb9deef936222e69abe82c8f80fe4bdd11a01540618c65e476.sf2",
       "sha256": "942dd51a3ce5a7bb9deef936222e69abe82c8f80fe4bdd11a01540618c65e476",
@@ -393,6 +409,8 @@
       }
     ],
     "sourceZipSha256": "5fe58728507c84cefb85df6be16270b7b32eac49681c7c88ae8e3a7e9706ae72",
-    "state": "User complete package bytes unchanged"
+    "state": "Authorised gain-only calibration; all other user parameters unchanged",
+    "sourcePackageSha256": "fe19f3e94618f9f9321a2d76424aa2ba310bed1fc67eda08b01d2ce86fef44f6",
+    "sourceXmlSha256": "36deccb2970461f66a6a046a92518e12155182dc3c8881e1fc91d3650cacc585"
   }
 ]

@@ -1,0 +1,351 @@
+{
+  "authorisation": "User explicitly authorised plugin internal volume calibration of all nine SF2 presets. Other tuning must remain unchanged.",
+  "nominal80PercentLufs": -18,
+  "measurement": "48kHz stereo actual Windows production Host; all saved effects/native style; default instrument fader0.8; 25/50/80/100% CC11 and notes60/67/74, chromatic48..84 full-breath legato; final post-adjustment rerender required.",
+  "loudnessBoundary": "Existing presets/recordings span a wide loudness and crest-factor range. Do not copy unsafe peaks; nominal common SF2 loudness with peak-priority headroom, not a claimed exact all-plugin/Windows3.9.4 loudness match.",
+  "maximumInitialMeasuredPeakAtDefaultFader": 0.65,
+  "otherParametersChanged": false,
+  "targets": [
+    {
+      "id": "sf2-trombone",
+      "name": "长号2",
+      "gain": 0.2244,
+      "sourceGain": 2.0,
+      "sourcePackageSha256": "c099938a998e2a26d5c92a7dcbcf8c40d4d95676b98ebc02dbba76afc09c05f6",
+      "sourceXmlSha256": "f5684a7a65748e39505a6028011f478ba4ce2ee9968a2be5bf5c2b73e16546b8",
+      "original80PercentLufs": 1.0,
+      "originalMaximumMeasuredPeak": 5.059422969818115,
+      "expected80PercentLufsLinearEstimate": -18.0
+    },
+    {
+      "id": "sf2-whistle",
+      "name": "哨笛",
+      "gain": 0.1261,
+      "sourceGain": 2.0,
+      "sourcePackageSha256": "0dd8ad43769eaa0784228c8ebdefd3ac8def4b4f9bdb443686e3a47652588ffc",
+      "sourceXmlSha256": "7ccc829959cee20e611e3e8a7360d2e5d153639e74820f4d1c779416e0c30afe",
+      "original80PercentLufs": 6.0,
+      "originalMaximumMeasuredPeak": 6.424505710601807,
+      "expected80PercentLufsLinearEstimate": -18.01
+    },
+    {
+      "id": "sf2-panflute",
+      "name": "排箫",
+      "gain": 0.2535,
+      "sourceGain": 2.0,
+      "sourcePackageSha256": "246068642e8efc2291f7a05f7c979ca8b8933ff8cbe86620bcc88c3a56ea5d7a",
+      "sourceXmlSha256": "92e7899346a886a5a2aa959cd6390838ea2177ffa464aab719af6ae7992ae152",
+      "original80PercentLufs": -0.3,
+      "originalMaximumMeasuredPeak": 5.126954078674316,
+      "expected80PercentLufsLinearEstimate": -18.24
+    },
+    {
+      "id": "sf2-accordion",
+      "name": "手风琴",
+      "gain": 0.2322,
+      "sourceGain": 2.0,
+      "sourcePackageSha256": "e53ae962dc7559f2bbe63c63c4a28ea2cc06036bec04695b5a579d6abc1f1817",
+      "sourceXmlSha256": "28fc4bc2941df286611c27b3a8e5eec3cd06c4ab68e3643c755af9f879097a19",
+      "original80PercentLufs": 0.7,
+      "originalMaximumMeasuredPeak": 4.072930812835693,
+      "expected80PercentLufsLinearEstimate": -18.0
+    },
+    {
+      "id": "sf2-electronic-1",
+      "name": "电音1",
+      "gain": 0.1352,
+      "sourceGain": 2.0,
+      "sourcePackageSha256": "2ee5a0b727528b60957f16e7d615aa6d52dd5eec9521ad8433764be762a1fbc7",
+      "sourceXmlSha256": "1e254e658532f0b06caf840fcf30ebe6e727025c6900a053f8fe14a05c5140b1",
+      "original80PercentLufs": 5.4,
+      "originalMaximumMeasuredPeak": 5.904021739959717,
+      "expected80PercentLufsLinearEstimate": -18.0
+    },
+    {
+      "id": "sf2-electronic-2",
+      "name": "电音2",
+      "gain": 0.1783,
+      "sourceGain": 2.0,
+      "sourcePackageSha256": "eb2fe19084a46f661403cbe1ab1e1fe71017a21453cb247afd786dcd36875bc7",
+      "sourceXmlSha256": "7c916e51575d3c7f2a089b8b4cbf3a3c2f676068dcdf655d28533cb0211de054",
+      "original80PercentLufs": 2.3,
+      "originalMaximumMeasuredPeak": 7.288600444793701,
+      "expected80PercentLufsLinearEstimate": -18.7
+    },
+    {
+      "id": "sf2-harmonica",
+      "name": "口琴",
+      "gain": 0.1835,
+      "sourceGain": 2.0,
+      "sourcePackageSha256": "2cdc6208b39b4e7d0a77b3620a6c855e226cc1b807ba20d4afd81623c3e6c3f0",
+      "sourceXmlSha256": "9d19c5510a7684b67ede2674a7ebf91c8fed0203ec58e90e18c0ccaa2d09c2dd",
+      "original80PercentLufs": -0.3,
+      "originalMaximumMeasuredPeak": 7.084201335906982,
+      "expected80PercentLufsLinearEstimate": -21.05
+    },
+    {
+      "id": "sf2-ocarina",
+      "name": "陶笛",
+      "gain": 0.2547,
+      "sourceGain": 2.0,
+      "sourcePackageSha256": "9361136182a1dbcf525f218926c9ab0c068773c536b91fbe595e8da09706aeb5",
+      "sourceXmlSha256": "0b8a32226cea01fcb5d9b23c65f930284162e1238766a843c9860bc49765ec9c",
+      "original80PercentLufs": -0.1,
+      "originalMaximumMeasuredPeak": 2.579897403717041,
+      "expected80PercentLufsLinearEstimate": -18.0
+    },
+    {
+      "id": "sf2-beixiao",
+      "name": "北箫",
+      "gain": 0.1644,
+      "sourceGain": 2.0,
+      "sourcePackageSha256": "fe19f3e94618f9f9321a2d76424aa2ba310bed1fc67eda08b01d2ce86fef44f6",
+      "sourceXmlSha256": "36deccb2970461f66a6a046a92518e12155182dc3c8881e1fc91d3650cacc585",
+      "original80PercentLufs": 3.7,
+      "originalMaximumMeasuredPeak": 5.432794094085693,
+      "expected80PercentLufsLinearEstimate": -18.0
+    }
+  ],
+  "unchangedSixty": [
+    {
+      "file": "alto-breath-growl.fytonepack",
+      "sha256": "fe584e694d08aa4a8ae3d09bd4396ecb4603280f30c027bfac60db0d68efb12d"
+    },
+    {
+      "file": "alto-breathy.fytonepack",
+      "sha256": "a3ea229ddc34be46e8915e3e492e14b6ca50bfcd6feff5125fd17f2b6a79c88b"
+    },
+    {
+      "file": "alto-deep.fytonepack",
+      "sha256": "f69a8b0b447a06fc933f5c73c6ab38ec5c5d1a63981278d91eb9909c09bce8ae"
+    },
+    {
+      "file": "alto-jazz.fytonepack",
+      "sha256": "7a594b4d92a5a113beff513b2a9adfd7343e92a460176012eb3175dd54c109f9"
+    },
+    {
+      "file": "alto-pop.fytonepack",
+      "sha256": "266128e6cb73a8856ea91b7f1f43c1101e260859c6df977979d60230497a6da7"
+    },
+    {
+      "file": "alto-trombone.fytonepack",
+      "sha256": "6283a5427193de245ddf3e3b4a5bbca2fde332a97809dc3d21ef3ab33a5c5ea7"
+    },
+    {
+      "file": "bass-trombone.fytonepack",
+      "sha256": "124024a8f111a3c981b79fe2a25f71e503b508707c43addef2f6af6b3003dcfb"
+    },
+    {
+      "file": "cello.fytonepack",
+      "sha256": "7c4feffab9fd6482931d2e387f413a11452043ee3278b7c1d9ce57a5f695458a"
+    },
+    {
+      "file": "clarinet.fytonepack",
+      "sha256": "6f7641ec8c6caa4a5ea4f4d028f3f5d75ce57ac098868c76cd827a8e349db251"
+    },
+    {
+      "file": "dj-source-02.fytonepack",
+      "sha256": "a495360559da09565478dc20dc06debdbc2e13e980fd45782fdbbbaabd0807fe"
+    },
+    {
+      "file": "dj-source-03.fytonepack",
+      "sha256": "afb24401c32af57014d0867656ceb4f192276d2d46459ca722bcc832d2a8b860"
+    },
+    {
+      "file": "dj-source-05.fytonepack",
+      "sha256": "bd3b96d2ceb770da3b52f17fd5d44815076b3173b72eff5149529f5c07c79425"
+    },
+    {
+      "file": "dj-source-06.fytonepack",
+      "sha256": "f0798f656c1172568ff1ade196dfb8f2e7f5fa87a4fb983a783bd45fd2d8a8b5"
+    },
+    {
+      "file": "dj-source-07.fytonepack",
+      "sha256": "64730b254af0fab378eb87aecf70fa71475ffe859fce9417cca1f5a2fd70f9e9"
+    },
+    {
+      "file": "dj-source-10.fytonepack",
+      "sha256": "0d45c00556330e31115fe95dc72f5357b276708c99e7710290ca93c9835f4137"
+    },
+    {
+      "file": "dj-source-13.fytonepack",
+      "sha256": "e39d49275a23e5c9ec283027efd57a488771c8620df68dd221c4dd5965e8679d"
+    },
+    {
+      "file": "dj-source-14.fytonepack",
+      "sha256": "69cd94e5c286700bb5b1631b95dbd13eb8e8d8f19a7c9f76904b8530430f8571"
+    },
+    {
+      "file": "dj-source-15.fytonepack",
+      "sha256": "a113e3a2778fc8a098aeb8de9ad7102f40fc7a38a6ee30f06d9d1ad7755b5610"
+    },
+    {
+      "file": "dj-source-16.fytonepack",
+      "sha256": "cbdc7b0e94400376582795dc4e05e8eabb75bce469b4a1059c7de30720a5ebd3"
+    },
+    {
+      "file": "dj-source-18.fytonepack",
+      "sha256": "fc0ce78ecb0535666a2ba07d831ef61718ed723ee35a9cf84e8a2138b902e0e8"
+    },
+    {
+      "file": "dj-source-19.fytonepack",
+      "sha256": "951759a227bef6f26b28acf5ed4e4042f20f5a8aa9cb6e4698618023cba11e01"
+    },
+    {
+      "file": "dj-source-20.fytonepack",
+      "sha256": "f9cabd25af8e4ce67a2d85f3edbf4f3a390299905828bb6525c08cb840bee10f"
+    },
+    {
+      "file": "dj-source-27.fytonepack",
+      "sha256": "f2b409c10a0167f1ae700bc9211c399c52371f478a24cf63dffb95d498e74889"
+    },
+    {
+      "file": "dj-source-28.fytonepack",
+      "sha256": "11c35cc5f5d15c2aabab88412710ee5f00b0980ba8ae6393f4bd3d096e253e5d"
+    },
+    {
+      "file": "dj-source-35.fytonepack",
+      "sha256": "422c35b58bbf26dec0ab6cc0ecb293b5c5608a574874b8ef284dca0b72eeb1c7"
+    },
+    {
+      "file": "flute.fytonepack",
+      "sha256": "57bbd8fc195bf7b9fa4948a044057a48eec8c2207e2146096ca34476ba94b057"
+    },
+    {
+      "file": "folk-bangdi.fytonepack",
+      "sha256": "c3af6e389d6eb7304100acbf2238dad1a59ceee49779fc81b0553e4783739888"
+    },
+    {
+      "file": "folk-erhu.fytonepack",
+      "sha256": "94055bf23af901a08fb5b4402ea1dbe41ad047ec17e0bc0f7b199f482dbbcf9f"
+    },
+    {
+      "file": "folk-jinghu.fytonepack",
+      "sha256": "54eed81afee86e586652137d955e607d471c36b4715762bcc0edbfc665194559"
+    },
+    {
+      "file": "folk-liuqin.fytonepack",
+      "sha256": "61630899496f6ce61aac70ef42ffe89de658a5560e137bb6fee2a1abc8ffd288"
+    },
+    {
+      "file": "folk-pipa.fytonepack",
+      "sha256": "672b59427c5b0218f67a57c17badfc1e5ba40a2adcd600afb42f7eb3de2dbe5b"
+    },
+    {
+      "file": "folk-qudi.fytonepack",
+      "sha256": "6adab9248ce264fbbc22218310db272e13dce2514fa3f2a23d56fa56c20926bc"
+    },
+    {
+      "file": "folk-sanxian.fytonepack",
+      "sha256": "f1fe6db1af845806e02ab7e267843449422939d94af4590fd715f969c0ef79d9"
+    },
+    {
+      "file": "folk-suona.fytonepack",
+      "sha256": "26f3d90cc84f234b634266d661eac2fc77f08d115280de9cc7965e6c7af59e87"
+    },
+    {
+      "file": "kontakt-kensa.fytonepack",
+      "sha256": "c4d71915da56f5e8109c8166bc2f04f8aa2472a9b780f52ec20b120ebf41d309"
+    },
+    {
+      "file": "oboe.fytonepack",
+      "sha256": "4f5b7314d2a772c1b454d1150feb5bc8248961592f9a504d1b3bdb98b6ad867d"
+    },
+    {
+      "file": "piccolo-trumpet.fytonepack",
+      "sha256": "446acc85af9d4e90b2a89bbe9e4d459fa4614df200d816a545a5a3d280e6aa5f"
+    },
+    {
+      "file": "piccolo.fytonepack",
+      "sha256": "f20d3258b343b64af108c234ec26a572baf053185ca161d02cbb1f3b32bccc97"
+    },
+    {
+      "file": "soprano-kenny.fytonepack",
+      "sha256": "2bf7500de14e7451c789eaddbc6fcd4e97b37bb99d81ce40755fe8a1e644c9ed"
+    },
+    {
+      "file": "soprano-pop.fytonepack",
+      "sha256": "4c2dc391784a3467821142db25b07545675cda6b9e5c4f467f5b81d5265f6071"
+    },
+    {
+      "file": "tenor-air-pocket.fytonepack",
+      "sha256": "76ab7d8a21b8b9817ae65462d6b8db19f8dd718b7aec52747cce55a335561131"
+    },
+    {
+      "file": "tenor-breath-growl.fytonepack",
+      "sha256": "7357907072351a271190da93c505a63ca92180e0b8b98f826f2f79feb6bcf3d3"
+    },
+    {
+      "file": "tenor-mellow.fytonepack",
+      "sha256": "8e4cdcb8bc71ceb83087dbe17fd14323599ec8cf28396afd60ef59d3833facb3"
+    },
+    {
+      "file": "tenor-warm.fytonepack",
+      "sha256": "863d70856bc3505f71c5f3c55485abcd11f8110c1a5e1c99b2bd99e1cb91d7ee"
+    },
+    {
+      "file": "tone137-alto-silky.fytonepack",
+      "sha256": "90439a8c55c848d59c0cbf5efbdaf940cf7998b5439ce7413b737b8549867a59"
+    },
+    {
+      "file": "tone137-kong-clarinet-2.fytonepack",
+      "sha256": "24731dda805b8be694317caf46bcd8a3e81d3663bdf6c90ae8379bb9fdd5269e"
+    },
+    {
+      "file": "tone137-kong-dongxiao.fytonepack",
+      "sha256": "7b2262ca789131682ab2600474ab4fadfdfd59f718fcb400550510a6569afadb"
+    },
+    {
+      "file": "tone137-kong-erhu-new-2.fytonepack",
+      "sha256": "78dcbd1a92bc90e40f176ec84cbf1392d4589332fb2cbc3d192efa36be7c9aba"
+    },
+    {
+      "file": "tone137-kong-hulusi-straight.fytonepack",
+      "sha256": "5db5e8c2c384b3d34d3c7488a1c7c2a13ac7228c1638d909650e979dbfefac1b"
+    },
+    {
+      "file": "tone137-kong-hulusi-vibrato.fytonepack",
+      "sha256": "c61e626c295d495fac477722cef4569adc6db3b6ce39d6577cabf088a5e35673"
+    },
+    {
+      "file": "tone137-kong-nanxiao.fytonepack",
+      "sha256": "8886837524b8add63f91638f18fd4cb5ecbc580fbb42911afee05fadf94dd714"
+    },
+    {
+      "file": "tone137-kong-oboe-2.fytonepack",
+      "sha256": "3e82908f83e1879015c5ccd1d31312a9c833713b61b1ea0c92f7151a073fc273"
+    },
+    {
+      "file": "tone137-kong-qudi-straight.fytonepack",
+      "sha256": "09319a58e4ff9b9ff84aa69965b5e39739f4ecc8721e25dfc9568858fe7c4191"
+    },
+    {
+      "file": "tone137-kong-suona-vibrato.fytonepack",
+      "sha256": "188fd02a3c5029793a2a88ffcc03511a25b26ae2f7bec18fb8687bec5af3af26"
+    },
+    {
+      "file": "tone137-kong-violin-2.fytonepack",
+      "sha256": "5ef6c0bde1eaf03c821c3ef4f2a7417cc0c5acf6ce0ae653c92171e2687ef882"
+    },
+    {
+      "file": "tone137-kong-xun.fytonepack",
+      "sha256": "4c2ffa5b2931c717ef2e110d1ca24fd58096fb93eec7545d36ba9573df8d13cb"
+    },
+    {
+      "file": "tone137-tenor-silky.fytonepack",
+      "sha256": "d6a809da2c1de92b68050b356c025bba50acf7e68351bb056532bb3e8376d510"
+    },
+    {
+      "file": "tone137-trumpet-2.fytonepack",
+      "sha256": "5e58f0b071c9e5af00a5822ba6d5fff8f74f7e21f1c8dd2d1daac993dcd1e8d5"
+    },
+    {
+      "file": "trumpet.fytonepack",
+      "sha256": "41fc19a448e861479c12412e5dcf7d77a5f08e35bb4bf7666ae4ec23ca2fd029"
+    },
+    {
+      "file": "violin-soft.fytonepack",
+      "sha256": "31dc1018cbc57e5bc082ab1d3d8ae7c361168346f67b9f68387fc89da5a5fa95"
+    }
+  ]
+}
