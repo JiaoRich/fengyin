@@ -13,6 +13,7 @@ Checked 'Actual official KeySpace' { & "$PSScriptRoot/test-keyspace-install.ps1"
 Checked 'Actual Fresh Air' { & "$PSScriptRoot/test-fresh-air-install.ps1" }
 Checked 'Actual Pro-R2' { & "$PSScriptRoot/test-fabfilter-install.ps1" }
 Checked 'Pinned private VLC configure dependency' {python "$PSScriptRoot/prepare_vlc.py" "$Root/third_party/vlc"}
+Checked 'Pinned recording configure dependency' {python "$PSScriptRoot/prepare_audio_recording.py" "$Root/third_party/recording"}
 Checked 'Pinned WebView2 SDK' {nuget install Microsoft.Web.WebView2 -Version 1.0.3485.44 -OutputDirectory "$Root/third_party/nuget-packages" -NonInteractive}
 Checked 'Configure exact production host/SF2' {cmake -S $Root -B $Build -G 'Visual Studio 17 2022' -A x64 "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$Root/third_party/nuget-packages"}
 Checked 'Build exact production host/SF2 and package tests' {cmake --build $Build --config Release --target FengYinDjHostTests FengYinStudioTests FengYinSf2VoiceTests --parallel 4}

@@ -341,6 +341,14 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
         assert(resolvePresetEffects(kensa->effects,installedEffects,kensa->djSource.enabled||kensa->performanceReverb).success);
         // Effect-only compatibility check: the fixture supplies the source
         // audio. This is explicitly not a Kontakt/library listening test.
+        auto kensaMaster=std::make_unique<MasterOutputService>();kensaMaster->setSampleRate(48000);
+        ToneStyleSettings settings;
+        settings.tone=kensa->eqTone;settings.warmth=kensa->warmth;settings.reverbMix=kensa->reverbMix;
+        settings.compressionThreshold=kensa->compressionThreshold;settings.compressionRatio=kensa->compressionRatio;
+        settings.saturation=kensa->saturation;settings.harshControl=kensa->harshControl;
+        settings.reverbRoomSize=kensa->reverbRoomSize;settings.reverbDamping=kensa->reverbDamping;settings.reverbWidth=kensa->reverbWidth;
+        settings.outputGain=kensa->outputGain;settings.bass=kensa->bass;settings.air=kensa->air;
+        kensaMaster->setToneStyle(settings);host->setMasterOutputService(kensaMaster.get());
         PluginHostEngine::Sf2LoadOptions options{kensa->effects,kensa->performanceReverb,kensa->reverbMix};
         load(vstState(state),true,options);Sf2HostTestAccess::prepare(*host);
         const auto effects=host->captureEffectChain();assert(effects.size()==kensa->effects.size());int checked=0;
@@ -351,7 +359,7 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
             }
         }
         assert(checked==1);host->breathChanged(.8f,stamp());host->noteOn(69,.8f,stamp());assert(Sf2HostTestAccess::render(*host)>1e-8);
-        host->resetPerformance();Sf2HostTestAccess::render(*host);host->unload();
+        host->resetPerformance();Sf2HostTestAccess::render(*host);host->unload();host->setMasterOutputService(nullptr);
         std::cout<<"1130 Kensa effect-only exact saved values/bypass and fixture PCM passed; Kontakt is not tested here"<<std::endl;
     }
  }
