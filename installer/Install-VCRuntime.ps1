@@ -3,6 +3,9 @@ param(
     [string]$LogDirectory = "$env:ProgramData\FengYin\InstallLogs",
     [switch]$VerifyOnly
 )
+# Setup can inherit PowerShell 7's module search path while invoking Windows PowerShell.
+# Prefer this engine's own cmdlets for hashing and Authenticode in this process only.
+$env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules') + [IO.Path]::PathSeparator + $env:PSModulePath
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'VCRuntimePolicy.ps1')
 $run = $null
