@@ -42,7 +42,10 @@ class TestEdition(unittest.TestCase):
    spoken={'#小提琴3':'小提琴三。','#大提琴2':'大提琴二。'}.get(name,name[1:]+'。')
    self.assertEqual(voices[voice]['speechText'],spoken)
    self.assertEqual(voices[voice]['voice'],'x6_lingyuyan_pro')
-   self.assertRegex(app,re.escape('"'+ident+'"')+r':\s*\{[^}]*'+re.escape('"'+voice+'"'))
+   # Old clips remain for historical prompts; the current card now gets its
+   # own rerecorded exact-name announcement, checked as a complete batch in 149.
+   current_voice='TONE_149_'+ident.replace('-','_').upper()
+   self.assertRegex(app,re.escape('"'+ident+'"')+r':\s*\{[^}]*'+re.escape('"'+current_voice+'"'))
    with wave.open(str(R/'assets/voice'/f'{voice}.wav')) as w:
     self.assertEqual(w.getframerate(),24000);self.assertEqual(w.getnchannels(),1);self.assertGreater(w.getnframes(),12000)
 if __name__=='__main__':unittest.main()

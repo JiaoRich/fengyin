@@ -63,13 +63,13 @@ public:
 namespace fengyin {
 struct Sf2HostTestAccess {
  static void addTestEffect(PluginHostEngine& host){host.formatManager.addFormat(std::make_unique<sf2_test::GainFormat>());}
- static double render(PluginHostEngine& host,int blocks=200) {
+ static double render(PluginHostEngine& host,int blocks=200,double* peak=nullptr) {
     double energy=0;juce::AudioBuffer<float> audio(2,128);juce::MidiBuffer midi;
     for(int b=0;b<blocks;++b) {
         // Use production collector/player so queued controller reset/order are exercised.
         const juce::AudioIODeviceCallbackContext context{};
         host.player.audioDeviceIOCallbackWithContext(nullptr,0,audio.getArrayOfWritePointers(),2,128,context);
-        for(int ch=0;ch<2;++ch)for(int n=0;n<128;++n){const auto v=audio.getSample(ch,n);assert(std::isfinite(v));if(b>blocks/2)energy+=v*v;}
+        for(int ch=0;ch<2;++ch)for(int n=0;n<128;++n){const auto v=audio.getSample(ch,n);assert(std::isfinite(v));if(peak)*peak=std::max(*peak,double(std::abs(v)));if(b>blocks/2)energy+=v*v;}
     }
     return energy;
  }
@@ -212,6 +212,10 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
  host->unload();
  const auto submitted=juce::SystemStats::getEnvironmentVariable("FENGYIN_SF2_SUBMITTED",{});
  if(submitted.isNotEmpty()) {
+    const bool dryDiagnostic=juce::SystemStats::getEnvironmentVariable("FENGYIN_SF2_SUBMITTED_DRY_ONLY",{})=="1";
+   #if JUCE_WINDOWS
+    assert(!dryDiagnostic); // Windows release gate MUST instantiate every effect.
+   #endif
     const auto root=juce::File(submitted);
     int count=0;
     for(const auto& tone:publishedToneCatalog) {
@@ -227,13 +231,14 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
         // This is the same transactional options used by MainComponent::loadPreset:
         // the actual private VST3 and ALL of this exact package's serial effects.
         PluginHostEngine::Sf2LoadOptions exact{preset->effects,preset->performanceReverb,preset->reverbMix};
+        if(dryDiagnostic){exact.effects.clear();exact.performanceReverb=false;exact.reverbMix=0;}
         load(preset->instrumentState,true,exact);Sf2HostTestAccess::prepare(*host);Sf2HostTestAccess::render(*host,10);
         auto captured=host->captureInstrumentState();const auto actual=sf2::State::decode(captured.getData(),int(captured.getSize()));
         assert(actual && actual->ready && actual->hash==expected->hash && actual->bank==expected->bank && actual->program==expected->program);
         assert(actual->gain==expected->gain && actual->boostDb==expected->boostDb && actual->dynamics==expected->dynamics && actual->bend==expected->bend);
-        auto effects=host->captureEffectChain();assert(effects.size()==preset->effects.size());
+        auto effects=host->captureEffectChain();assert(effects.size()==(dryDiagnostic?0:preset->effects.size()));
         for(size_t i=0;i<effects.size();++i){assert(effects[i].bypassed==preset->effects[i].bypassed);assert(effects[i].state.getSize()>32);}
-        host->breathChanged(.8f,stamp());host->noteOn(69,.01f,stamp());const auto first=Sf2HostTestAccess::render(*host);
+        double peak=0;host->breathChanged(.8f,stamp());host->noteOn(69,.01f,stamp());const auto first=Sf2HostTestAccess::render(*host,200,&peak);
         assert(first>1e-8);
         host->noteOn(71,.8f,stamp());host->noteOff(69,stamp());host->breathChanged(.25f,stamp());const auto tail=Sf2HostTestAccess::render(*host);
         // Effects can carry an audible tail; do not mistake reverb decay for a
@@ -246,7 +251,7 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
         load(roundtrip->instrumentState,true,exact);Sf2HostTestAccess::prepare(*host);Sf2HostTestAccess::render(*host,10);
         host->breathChanged(.8f,stamp());host->noteOn(69,.01f,stamp());assert(Sf2HostTestAccess::render(*host)>1e-8);
         host->resetPerformance();Sf2HostTestAccess::render(*host);host->unload();assert(copy.deleteFile());++count;
-        std::cout<<tone.id.data()<<" exact submitted SF2, actual effects/state, low-velocity first note, package export/reload and PCM passed energy="<<first<<std::endl;
+        std::cout<<tone.id.data()<<" exact submitted SF2, "<<(dryDiagnostic?"DRY instrument only (effects deliberately not tested)":"actual effects/state")<<", low-velocity first note, package export/reload and PCM passed energy="<<first<<" peak="<<peak<<std::endl;
     }
     assert(count==9);
  }

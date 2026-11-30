@@ -50,13 +50,27 @@ const key='fengyin-tone-favorites-v1',ids=tones.map(t=>'builtin:'+t.id);
   await emit({publishedTones:tones.filter(t=>t.id!==tones[2].id)});assert.equal(await page.locator('.favorite-slot.unavailable').count(),1);const before=(await loads()).length;
   await page.locator('.favorite-load').click();assert.equal((await loads()).length,before);await page.locator('.favorite-remove').focus();await page.keyboard.press('Enter');assert.deepEqual(await saved(),[]);
   await emit({publishedTones:tones});await show();for(const id of ids.slice(0,8))await star(id).click();await play();
+  // Match each actual published ID to its decoded artwork, including all nine
+  // SF2 entries which share one engine identity but represent different instruments.
+  for(const tone of tones){
+   await emit({activeToneVariantId:'builtin:'+tone.id,instrumentKey:tone.instrumentKey,activePresetName:tone.name});
+   const picture=await page.locator('#instrument-picture').evaluate(async e=>{await e.decode();return{width:e.naturalWidth,alt:e.alt,source:e.getAttribute('src')}});
+   assert(picture.width>100&&picture.alt.includes(tone.name),tone.name+' exact artwork');
+  }
+  await emit({activeToneVariantId:ids[2],instrumentKey:tones[2].instrumentKey,activePresetName:tones[2].name});
+  for(const theme of ['neon','spring','summer','autumn','winter','china-red','gold','minimal']){
+   await page.evaluate(t=>{const select=document.querySelector('#theme');select.value=t;select.dispatchEvent(new Event('change',{bubbles:true}));},theme);
+   const colors=await page.locator('#performance-favorite').evaluate(e=>({pressed:e.getAttribute('aria-pressed'),color:getComputedStyle(e).color,accent:getComputedStyle(document.body).getPropertyValue('--accent').trim()}));
+   assert.equal(colors.pressed,'true');assert(colors.color!=='rgb(255, 255, 0)');
+  }
+  await page.evaluate(()=>{const select=document.querySelector('#theme');select.value='neon';select.dispatchEvent(new Event('change',{bubbles:true}));});
   for(const [width,height] of [[1120,700],[1280,720],[1366,768],[1440,900],[1600,1000],[1920,1080]]){
    await page.setViewportSize({width,height});
    const boxes=await page.locator('.sidebar-modules').evaluate(e=>[...e.children].map(n=>{const r=n.getBoundingClientRect();return{top:r.top,bottom:r.bottom}}));
    const a=boxes[1].top-boxes[0].bottom,b=boxes[2].top-boxes[1].bottom;assert(Math.abs(a-b)<2&&a>=19,`${width} sidebar equal gaps ${a}/${b}`);
    assert(boxes[2].bottom<=height,'connection remains in the window');
   }
-  if(process.env.FENGYIN_UI_EVIDENCE){fs.mkdirSync(process.env.FENGYIN_UI_EVIDENCE,{recursive:true});await page.setViewportSize({width:1440,height:900});await page.screenshot({path:path.join(process.env.FENGYIN_UI_EVIDENCE,'favorites-play.png')});await show();await page.screenshot({path:path.join(process.env.FENGYIN_UI_EVIDENCE,'favorites-cards.png')});}
+  if(process.env.FENGYIN_UI_EVIDENCE){fs.mkdirSync(process.env.FENGYIN_UI_EVIDENCE,{recursive:true});await page.setViewportSize({width:1440,height:900});await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(250);await page.screenshot({path:path.join(process.env.FENGYIN_UI_EVIDENCE,'favorites-play.png'),animations:'disabled'});await show();await page.screenshot({path:path.join(process.env.FENGYIN_UI_EVIDENCE,'favorites-cards.png'),animations:'disabled'});}
   assert.deepEqual(errors,[]);console.log('Favorites production UI: 20 limit, dense removal, cancelled current/0/1, async failure/retry, cyclic load, unavailable IDs, persistence, scroll fade, six window sizes passed.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
