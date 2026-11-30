@@ -1,49 +1,53 @@
-"""Disposable Windows runner only. Record the visible launch state using only test data."""
-import json,os,subprocess,sys,time,winreg
+"""Inspect the real release window in a disposable Windows user profile."""
+import json, os, subprocess, sys, time
 from pathlib import Path
 import psutil
 from pywinauto import Desktop
-from urllib.request import urlopen
-from playwright.sync_api import sync_playwright
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 if os.environ.get("GITHUB_ACTIONS") != "true": raise SystemExit('CI only')
-root=Path(sys.argv[1]); exe=next(root.rglob('actual-application/FengYin.exe')).resolve()
-port=44391
-args=f'--remote-debugging-port={port} --remote-debugging-address=127.0.0.1'
-key=winreg.CreateKey(winreg.HKEY_CURRENT_USER,r"Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments")
+root=Path(sys.argv[1]);exe=next(root.rglob('actual-application/FengYin.exe')).resolve()
+desktop=Desktop(backend="uia")
+app=subprocess.Popen([str(exe)],cwd=exe.parent)
+def controls():
+    out=[]
+    for window in desktop.windows(process=app.pid,visible_only=False):
+        out.extend([window, *window.descendants()])
+    return out
+def list_controls(nodes):
+    return [(w.element_info.control_type,w.element_info.automation_id,w.window_text()[:95]) for w in nodes if w.element_info.control_type in ("Button","Hyperlink","Document","Window","CheckBox","Edit","Custom","Pane")][:170]
+def find(nodes,name):
+    return next((w for w in nodes if w.element_info.control_type in ('Button','Hyperlink','CheckBox') and name in w.window_text()),None)
+def invoke(control):
+    print('invoke',control.window_text(),flush=True)
+    try:control.iface_invoke.Invoke()
+    except Exception:
+        control.set_focus();control.type_keys('{SPACE}')
 try:
- winreg.QueryValueEx(key,exe.name)
-except FileNotFoundError:
- pass
-else:
- raise RuntimeError("Existing test policy")
-winreg.SetValueEx(key,exe.name,0,winreg.REG_SZ,args)
-app=subprocess.Popen([str(exe)],cwd=exe.parent,env=dict(os.environ,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=args))
-def report():
- child=[(p.pid,p.name()) for p in psutil.Process(app.pid).children(recursive=True)] if app.poll() is None else []
- print('application exit:',app.poll(),'children:',child,flush=True)
- try:
-  ds=Desktop(backend='uia').windows(process=app.pid,visible_only=False)
-  for w in ds:
-   items=w.descendants()[:140]
-   print('window:',w.window_text(),'controls:',[(e.element_info.control_type,e.window_text()[:65]) for e in items if e.window_text()][:65],flush=True)
- except Exception as err: print('ui state unavailable:',str(err)[:200])
- folders=[Path(os.environ['APPDATA'])/'FengYin',Path(os.environ['APPDATA'])/'FengYinPerformanceTest']
- for folder in folders:
-  if folder.exists():
-   print('profile:',[f.name for f in folder.iterdir()][:24],flush=True)
-   for log in list(folder.rglob('plugin-host.log'))[:1]:
-    print('app log:',log.read_text(errors='replace')[-2200:],flush=True)
-try:
- for n in range(30):
-  if app.poll() is not None:break
-  try:
-   with urlopen(f'http://127.0.0.1:{port}/json/list',timeout=.6) as r: tabs=json.load(r)
-   print('Debug pages:',[(t.get('type'),t.get('url','')[:240]) for t in tabs],flush=True)
-   if any('index.html' in t.get('url','') or 'juce.backend' in t.get('url','') for t in tabs):break
-  except OSError:pass
-  if n in (4,12): report()
-  time.sleep(1)
- report()
+    advanced=set()
+    for n in range(55):
+        if app.poll() is not None:raise RuntimeError('app closed '+str(app.returncode))
+        nodes=controls()
+        if n in [2,10,25]:
+            print('UI',list_controls(nodes),flush=True)
+            print('WebView processes:',[(p.name(), [arg for arg in p.cmdline() if arg.startswith(('--remote-debug','--user-data-dir','--webview-exe-name','--force-renderer-accessibility'))]) for p in psutil.Process(app.pid).children(recursive=True) if p.name()=='msedgewebview2.exe'][:4],flush=True)
+        button=next((b for s in ('暂不引导','开始1小时完整试用','音色方案') if s not in advanced and (b:=find(nodes,s)) is not None),None)
+        if button:
+            name=button.window_text()
+            invoke(button)
+            advanced.update(s for s in ('暂不引导','开始1小时完整试用','音色方案') if s in name)
+            time.sleep(1)
+            continue
+        fav=find(nodes,'收藏肯萨')
+        if fav:
+            invoke(fav);time.sleep(1)
+            path=Path(os.environ["APPDATA"])/"FengYin"/"tone-favorites.json"
+            if path.exists():
+                print('FAVORITES',path.read_text(encoding='utf-8-sig'),flush=True)
+                print('CATALOGUE',list_controls(controls())[:100],flush=True)
+                break
+        time.sleep(.5)
+    else:
+        print('FINAL UI',list_controls(controls()),flush=True)
+        raise RuntimeError('Production UI control unavailable')
 finally:
- if app.poll() is None: app.terminate();app.wait(timeout=20)
- winreg.DeleteValue(key,exe.name);key.Close()
+    if app.poll() is None:app.terminate();app.wait(timeout=20)
