@@ -9,101 +9,101 @@
     {
       "id": "sf2-trombone",
       "name": "长号2",
-      "gain": 0.2244,
+      "gain": 0.22,
       "sourceGain": 2.0,
       "sourcePackageSha256": "c099938a998e2a26d5c92a7dcbcf8c40d4d95676b98ebc02dbba76afc09c05f6",
       "sourceXmlSha256": "f5684a7a65748e39505a6028011f478ba4ce2ee9968a2be5bf5c2b73e16546b8",
       "original80PercentLufs": 1.0,
       "originalMaximumMeasuredPeak": 5.059422969818115,
-      "expected80PercentLufsLinearEstimate": -18.0
+      "expected80PercentLufsLinearEstimate": -18.17
     },
     {
       "id": "sf2-whistle",
       "name": "哨笛",
-      "gain": 0.1261,
+      "gain": 0.12,
       "sourceGain": 2.0,
       "sourcePackageSha256": "0dd8ad43769eaa0784228c8ebdefd3ac8def4b4f9bdb443686e3a47652588ffc",
       "sourceXmlSha256": "7ccc829959cee20e611e3e8a7360d2e5d153639e74820f4d1c779416e0c30afe",
       "original80PercentLufs": 6.0,
       "originalMaximumMeasuredPeak": 6.424505710601807,
-      "expected80PercentLufsLinearEstimate": -18.01
+      "expected80PercentLufsLinearEstimate": -18.44
     },
     {
       "id": "sf2-panflute",
       "name": "排箫",
-      "gain": 0.2535,
+      "gain": 0.25,
       "sourceGain": 2.0,
       "sourcePackageSha256": "246068642e8efc2291f7a05f7c979ca8b8933ff8cbe86620bcc88c3a56ea5d7a",
       "sourceXmlSha256": "92e7899346a886a5a2aa959cd6390838ea2177ffa464aab719af6ae7992ae152",
       "original80PercentLufs": -0.3,
       "originalMaximumMeasuredPeak": 5.126954078674316,
-      "expected80PercentLufsLinearEstimate": -18.24
+      "expected80PercentLufsLinearEstimate": -18.36
     },
     {
       "id": "sf2-accordion",
       "name": "手风琴",
-      "gain": 0.2322,
+      "gain": 0.23,
       "sourceGain": 2.0,
       "sourcePackageSha256": "e53ae962dc7559f2bbe63c63c4a28ea2cc06036bec04695b5a579d6abc1f1817",
       "sourceXmlSha256": "28fc4bc2941df286611c27b3a8e5eec3cd06c4ab68e3643c755af9f879097a19",
       "original80PercentLufs": 0.7,
       "originalMaximumMeasuredPeak": 4.072930812835693,
-      "expected80PercentLufsLinearEstimate": -18.0
+      "expected80PercentLufsLinearEstimate": -18.09
     },
     {
       "id": "sf2-electronic-1",
       "name": "电音1",
-      "gain": 0.1352,
+      "gain": 0.13,
       "sourceGain": 2.0,
       "sourcePackageSha256": "2ee5a0b727528b60957f16e7d615aa6d52dd5eec9521ad8433764be762a1fbc7",
       "sourceXmlSha256": "1e254e658532f0b06caf840fcf30ebe6e727025c6900a053f8fe14a05c5140b1",
       "original80PercentLufs": 5.4,
       "originalMaximumMeasuredPeak": 5.904021739959717,
-      "expected80PercentLufsLinearEstimate": -18.0
+      "expected80PercentLufsLinearEstimate": -18.34
     },
     {
       "id": "sf2-electronic-2",
       "name": "电音2",
-      "gain": 0.1783,
+      "gain": 0.17,
       "sourceGain": 2.0,
       "sourcePackageSha256": "eb2fe19084a46f661403cbe1ab1e1fe71017a21453cb247afd786dcd36875bc7",
       "sourceXmlSha256": "7c916e51575d3c7f2a089b8b4cbf3a3c2f676068dcdf655d28533cb0211de054",
       "original80PercentLufs": 2.3,
       "originalMaximumMeasuredPeak": 7.288600444793701,
-      "expected80PercentLufsLinearEstimate": -18.7
+      "expected80PercentLufsLinearEstimate": -19.11
     },
     {
       "id": "sf2-harmonica",
       "name": "口琴",
-      "gain": 0.1835,
+      "gain": 0.18,
       "sourceGain": 2.0,
       "sourcePackageSha256": "2cdc6208b39b4e7d0a77b3620a6c855e226cc1b807ba20d4afd81623c3e6c3f0",
       "sourceXmlSha256": "9d19c5510a7684b67ede2674a7ebf91c8fed0203ec58e90e18c0ccaa2d09c2dd",
       "original80PercentLufs": -0.3,
       "originalMaximumMeasuredPeak": 7.084201335906982,
-      "expected80PercentLufsLinearEstimate": -21.05
+      "expected80PercentLufsLinearEstimate": -21.22
     },
     {
       "id": "sf2-ocarina",
       "name": "陶笛",
-      "gain": 0.2547,
+      "gain": 0.25,
       "sourceGain": 2.0,
       "sourcePackageSha256": "9361136182a1dbcf525f218926c9ab0c068773c536b91fbe595e8da09706aeb5",
       "sourceXmlSha256": "0b8a32226cea01fcb5d9b23c65f930284162e1238766a843c9860bc49765ec9c",
       "original80PercentLufs": -0.1,
       "originalMaximumMeasuredPeak": 2.579897403717041,
-      "expected80PercentLufsLinearEstimate": -18.0
+      "expected80PercentLufsLinearEstimate": -18.16
     },
     {
       "id": "sf2-beixiao",
       "name": "北箫",
-      "gain": 0.1644,
+      "gain": 0.16,
       "sourceGain": 2.0,
       "sourcePackageSha256": "fe19f3e94618f9f9321a2d76424aa2ba310bed1fc67eda08b01d2ce86fef44f6",
       "sourceXmlSha256": "36deccb2970461f66a6a046a92518e12155182dc3c8881e1fc91d3650cacc585",
       "original80PercentLufs": 3.7,
       "originalMaximumMeasuredPeak": 5.432794094085693,
-      "expected80PercentLufsLinearEstimate": -18.0
+      "expected80PercentLufsLinearEstimate": -18.24
     }
   ],
   "unchangedSixty": [
@@ -347,5 +347,6 @@
       "file": "violin-soft.fytonepack",
       "sha256": "31dc1018cbc57e5bc082ab1d3d8ae7c361168346f67b9f68387fc89da5a5fa95"
     }
-  ]
+  ],
+  "pluginGainStep": 0.01
 }

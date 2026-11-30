@@ -370,7 +370,10 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
         load(preset->instrumentState,true,exact);Sf2HostTestAccess::prepare(*host);Sf2HostTestAccess::render(*host,10);
         auto captured=host->captureInstrumentState();const auto actual=sf2::State::decode(captured.getData(),int(captured.getSize()));
         assert(actual && actual->ready && actual->hash==expected->hash && actual->bank==expected->bank && actual->program==expected->program);
-        assert(actual->gain==expected->gain && actual->boostDb==expected->boostDb && actual->dynamics==expected->dynamics && actual->bend==expected->bend);
+        // A supported decimal 0.01 step can round by one float ULP during
+        // VST3 normalise/snap/denormalise. Reject meaningful changes while
+        // retaining the strict checks on every other submitted parameter.
+        assert(std::abs(actual->gain-expected->gain)<1e-6f && actual->boostDb==expected->boostDb && actual->dynamics==expected->dynamics && actual->bend==expected->bend);
         auto effects=host->captureEffectChain();assert(effects.size()==(dryDiagnostic?0:preset->effects.size()));
         for(size_t i=0;i<effects.size();++i){
             assert(effects[i].bypassed==preset->effects[i].bypassed);assert(effects[i].state.getSize()>32);

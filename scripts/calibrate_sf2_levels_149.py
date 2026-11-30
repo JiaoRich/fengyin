@@ -42,6 +42,9 @@ def main():
         target = targets[row['id']]
         gain = target['gain']
         assert 0 < gain < 2
+        # The actual JUCE float parameter uses a 0.01 interval. A finer saved
+        # value is snapped by the plug-in and rejected by Host state readback.
+        assert abs(gain*100-round(gain*100)) < 1e-8
         path = ROOT/'assets/tone-packages'/row['assetName']
         with zipfile.ZipFile(path) as z:
             assert z.testzip() is None

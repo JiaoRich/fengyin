@@ -54,6 +54,7 @@ class Release149(unittest.TestCase):
     self.assertEqual(row['sourceXmlSha256'],targets[row['id']]['sourceXmlSha256'])
     self.assertEqual(row['sourcePackageSha256'],targets[row['id']]['sourcePackageSha256'])
     self.assertGreater(float(st.get('gain')),0);self.assertLess(float(st.get('gain')),2)
+    self.assertAlmostEqual(float(st.get('gain'))*100,round(float(st.get('gain'))*100),places=8)
     data=(R/'assets/sf2'/row['resource']['file']).read_bytes();self.assertEqual(sha(data),st.get('hash'));self.assertEqual(len(data),int(st.get('bytes')))
     self.assertEqual(data[:4],b'RIFF');self.assertEqual(data[8:12],b'sfbk');self.assertEqual(struct.unpack_from('<I',data,4)[0]+8,len(data))
     manifest=json.loads(z.read('manifest.json'));self.assertEqual(manifest['dependencies'],row['dependencies'])
