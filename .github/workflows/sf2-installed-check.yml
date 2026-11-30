@@ -23,7 +23,7 @@ jobs:
           path: |
             submitted-sf2-check.log
             keyspace-install-test/*.json
-            C:/ProgramData/FengYin/InstallLogs/*KeySpace*.log
+            keyspace-install-test/logs/
             fabfilter-install-test/*.json
             build-submitted-sf2/Testing/Temporary/LastTest.log
           if-no-files-found: warn

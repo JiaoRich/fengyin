@@ -8,6 +8,31 @@
 #include <iostream>
 
 namespace sf2_test {
+// A newer official runtime must restore the actual saved knob values, not
+// merely accept a nonempty state or render a default reverb preset.
+static void assertKeySpaceParameters(const juce::MemoryBlock& saved,const juce::MemoryBlock& captured) {
+ auto component=[](const juce::MemoryBlock& bytes) {
+    auto outer=juce::AudioProcessor::getXmlFromBinary(bytes.getData(),int(bytes.getSize()));
+    assert(outer && outer->hasTagName("VST3PluginState"));
+    auto* child=outer->getChildByName("IComponent");assert(child);
+    juce::MemoryBlock inner;assert(inner.fromBase64Encoding(child->getAllSubText()));
+    auto xml=juce::AudioProcessor::getXmlFromBinary(inner.getData(),int(inner.getSize()));
+    assert(xml && xml->hasTagName("KeyspaceParams"));return xml;
+ };
+ auto before=component(saved),after=component(captured);int checked=0;
+ for(auto* param:before->getChildIterator()) {
+    if(!param->hasTagName("PARAM")) {
+        auto* restored=after->getChildByName(param->getTagName());
+        assert(restored && param->isEquivalentTo(restored,true));continue;
+    }
+    const auto id=param->getStringAttribute("id");
+    auto* restored=after->getChildByAttribute("id",id);assert(restored);
+    const auto delta=std::abs(param->getDoubleAttribute("value")-restored->getDoubleAttribute("value"));
+    if(delta>1e-5)std::cerr<<"KeySpace parameter not restored: "<<id<<" delta="<<delta<<std::endl;
+    assert(delta<=1e-5);++checked;
+ }
+ assert(checked>=10);std::cout<<"KeySpace saved parameters restored: "<<checked<<std::endl;
+}
 class GainEffect final:public juce::AudioPluginInstance {
 public:
  GainEffect():AudioPluginInstance(BusesProperties().withInput("In",juce::AudioChannelSet::stereo(),true).withOutput("Out",juce::AudioChannelSet::stereo(),true)){}
@@ -248,7 +273,11 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
         assert(actual && actual->ready && actual->hash==expected->hash && actual->bank==expected->bank && actual->program==expected->program);
         assert(actual->gain==expected->gain && actual->boostDb==expected->boostDb && actual->dynamics==expected->dynamics && actual->bend==expected->bend);
         auto effects=host->captureEffectChain();assert(effects.size()==(dryDiagnostic?0:preset->effects.size()));
-        for(size_t i=0;i<effects.size();++i){assert(effects[i].bypassed==preset->effects[i].bypassed);assert(effects[i].state.getSize()>32);}
+        for(size_t i=0;i<effects.size();++i){
+            assert(effects[i].bypassed==preset->effects[i].bypassed);assert(effects[i].state.getSize()>32);
+            if(juce::parseXML(preset->effects[i].descriptionXml)->getStringAttribute("name")=="KeySpace")
+                sf2_test::assertKeySpaceParameters(preset->effects[i].state,effects[i].state);
+        }
         double peak=0;host->breathChanged(.8f,stamp());host->noteOn(69,.01f,stamp());const auto first=Sf2HostTestAccess::render(*host,200,&peak);
         assert(first>1e-8);
         host->noteOn(71,.8f,stamp());host->noteOff(69,stamp());host->breathChanged(.25f,stamp());const auto tail=Sf2HostTestAccess::render(*host);
@@ -265,6 +294,23 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
         std::cout<<tone.id.data()<<" exact submitted SF2, "<<(dryDiagnostic?"DRY instrument only (effects deliberately not tested)":"actual effects/state")<<", low-velocity first note, package export/reload and PCM passed energy="<<first<<" peak="<<peak<<std::endl;
     }
     assert(count==9);
+    if(!dryDiagnostic) {
+        juce::String error;const auto kensa=TonePackage::read(root.getChildFile("assets/tone-packages/kontakt-kensa.fytonepack"),error);assert(kensa);
+        // Effect-only compatibility check: the fixture supplies the source
+        // audio. This is explicitly not a Kontakt/library listening test.
+        PluginHostEngine::Sf2LoadOptions options{kensa->effects,kensa->performanceReverb,kensa->reverbMix};
+        load(vstState(state),true,options);Sf2HostTestAccess::prepare(*host);
+        const auto effects=host->captureEffectChain();assert(effects.size()==kensa->effects.size());int checked=0;
+        for(size_t i=0;i<effects.size();++i) {
+            assert(effects[i].bypassed==kensa->effects[i].bypassed);
+            if(juce::parseXML(kensa->effects[i].descriptionXml)->getStringAttribute("name")=="KeySpace") {
+                sf2_test::assertKeySpaceParameters(kensa->effects[i].state,effects[i].state);++checked;
+            }
+        }
+        assert(checked==1);host->breathChanged(.8f,stamp());host->noteOn(69,.8f,stamp());assert(Sf2HostTestAccess::render(*host)>1e-8);
+        host->resetPerformance();Sf2HostTestAccess::render(*host);host->unload();
+        std::cout<<"1130 Kensa effect-only exact saved values/bypass and fixture PCM passed; Kontakt is not tested here"<<std::endl;
+    }
  }
  std::cout<<"SF2 real VST3/production host: legato CC11, zero, state/package/bundle, reload PCM and failed-candidate/whole-effect-chain retention and held-phrase commit passed\n";
 }

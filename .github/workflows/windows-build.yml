@@ -116,7 +116,7 @@ jobs:
           name: KeySpace-prerequisite-evidence
           path: |
             keyspace-install-test/*.json
-            C:/ProgramData/FengYin/InstallLogs/*KeySpace*.log
+            keyspace-install-test/logs/
           if-no-files-found: warn
       - uses: actions/upload-artifact@v5
         if: always()
@@ -630,7 +630,9 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: KeySpace-install-evidence
-          path: keyspace-install-test/*.json
+          path: |
+            keyspace-install-test/*.json
+            keyspace-install-test/logs/
           if-no-files-found: warn
 
       - name: Preserve FabFilter verification evidence

@@ -21,6 +21,6 @@ jobs:
           name: KeySpace-prerequisite-evidence
           path: |
             keyspace-install-test/*.json
-            C:/ProgramData/FengYin/InstallLogs/*KeySpace*.log
+            keyspace-install-test/logs/
           if-no-files-found: warn
           retention-days: 7

@@ -1,5 +1,14 @@
 $ErrorActionPreference='Stop'
 $Directory=Join-Path (Get-Location) 'keyspace-install-test'
+function Save-KeySpaceLogs {
+    $Source=Join-Path $env:ProgramData 'FengYin\InstallLogs'
+    if (Test-Path -LiteralPath $Source) {
+        $Destination=Join-Path $Directory 'logs'
+        New-Item -ItemType Directory -Force -Path $Destination | Out-Null
+        Get-ChildItem -LiteralPath $Source -Filter '*KeySpace*.log' | Copy-Item -Destination $Destination -Force -ErrorAction Continue
+    }
+}
+trap { Save-KeySpaceLogs; throw }
 ./scripts/prepare-keyspace.ps1 -Destination $Directory
 # A corrupt official component must fail preflight before launching anything.
 $Bad=Join-Path $Directory 'corrupt-input'
@@ -26,6 +35,7 @@ $Evidence=Get-Content "$Directory/installed.json" -Raw | ConvertFrom-Json
 if (-not (Test-Path -LiteralPath $Evidence.plugin)) {throw 'KeySpace VST3 missing after installation'}
 if (($Evidence.steps.file -join '|') -cne 'KeySpace-1.0.4-Setup.exe') {throw 'Unexpected prerequisite was executed'}
 Write-Host 'Official signed KeySpace installation and corrupt-input rejection passed. State/DSP compatibility follows in the production Host checks.'
+Save-KeySpaceLogs
 # The installer may legitimately return 3010. The evidence retains that reboot
 # request; this verification script has consumed it and completed successfully.
 $global:LASTEXITCODE=0
