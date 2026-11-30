@@ -106,6 +106,10 @@ public:
 }
 namespace fengyin {
 struct Sf2HostTestAccess {
+ static void assertIdle(const PluginHostEngine& host) {
+    assert(host.lastBreathMidiValue.load()<=0);
+    for(const auto& note:host.activeNotes)assert(!note.load());
+ }
  static void addTestEffect(PluginHostEngine& host){host.formatManager.addFormat(std::make_unique<sf2_test::GainFormat>());}
  static juce::Array<juce::PluginDescription> scanInstalledEffects(PluginHostEngine& host) {
     juce::Array<juce::PluginDescription> result;
@@ -265,12 +269,14 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
     load(read->instrumentState,true,realEffects);Sf2HostTestAccess::prepare(*host);Sf2HostTestAccess::render(*host,5);
     assert(std::abs(host->getPerformanceReverbMix()-.35f)<.00001f);
     host->breathChanged(.8f,stamp());host->noteOn(69,.8f,stamp());assert(Sf2HostTestAccess::render(*host)>0);
+    host->resetPerformance();Sf2HostTestAccess::render(*host);Sf2HostTestAccess::assertIdle(*host);
     host->unload();host->setMasterOutputService(nullptr);
     std::cout<<"SF2 actual Pro-R2 complete chain, PCM, Mix and full effect-state reload passed\n";
  }
  host->unload();
  const auto submitted=juce::SystemStats::getEnvironmentVariable("FENGYIN_SF2_SUBMITTED",{});
  if(submitted.isNotEmpty()) {
+    Sf2HostTestAccess::assertIdle(*host);
     const bool dryDiagnostic=juce::SystemStats::getEnvironmentVariable("FENGYIN_SF2_SUBMITTED_DRY_ONLY",{})=="1";
    #if JUCE_WINDOWS
     assert(!dryDiagnostic); // Windows release gate MUST instantiate every effect.
@@ -310,6 +316,7 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
         // the actual private VST3 and ALL of this exact package's serial effects.
         PluginHostEngine::Sf2LoadOptions exact{preset->effects,preset->performanceReverb,preset->reverbMix};
         if(dryDiagnostic){exact.effects.clear();exact.performanceReverb=false;exact.reverbMix=0;}
+        std::cout<<"Loading submitted package: "<<tone.id.data()<<" effects="<<exact.effects.size()<<std::endl;
         load(preset->instrumentState,true,exact);Sf2HostTestAccess::prepare(*host);Sf2HostTestAccess::render(*host,10);
         auto captured=host->captureInstrumentState();const auto actual=sf2::State::decode(captured.getData(),int(captured.getSize()));
         assert(actual && actual->ready && actual->hash==expected->hash && actual->bank==expected->bank && actual->program==expected->program);

@@ -13,9 +13,19 @@ jobs:
       - uses: actions/checkout@v5
         with:
           lfs: true
+      - uses: actions/cache/restore@v4
+        with:
+          path: build-submitted-sf2
+          key: submitted-sf2-msvc2022-1-${{ github.run_id }}
+          restore-keys: submitted-sf2-msvc2022-1-
       - name: Exact submitted SF2, production host and actual effect chains
         shell: pwsh
         run: ./scripts/test-submitted-sf2-windows.ps1 *>&1 | Tee-Object submitted-sf2-check.log
+      - uses: actions/cache/save@v4
+        if: always() && hashFiles('build-submitted-sf2/CMakeCache.txt') != ''
+        with:
+          path: build-submitted-sf2
+          key: submitted-sf2-msvc2022-1-${{ github.run_id }}
       - uses: actions/upload-artifact@v5
         if: always()
         with:
