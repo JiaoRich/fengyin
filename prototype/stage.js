@@ -27,7 +27,7 @@ function renderList(){
  for(const p of store.plans){
   const card=document.createElement('article');card.className='instrument-preset-card compact stage-plan-card';card.dataset.id=p.id;
   card.classList.toggle('active',p.id===currentId);card.tabIndex=0;card.setAttribute('role','group');
-  card.innerHTML=`<button class="stage-select" data-load aria-label="加载${esc(p.name)}"><strong>${esc(p.name)}</strong></button><button data-grip aria-label="拖动排序" title="拖动排序">⠿</button><div class="stage-card-tools"><button data-edit>编辑</button><button data-delete>删除</button></div>`;
+  card.innerHTML=`<button class="stage-select" data-load aria-pressed="${p.id===currentId}" aria-label="加载${esc(p.name)}"><strong>${esc(p.name)}</strong></button><button data-grip aria-label="拖动排序" title="拖动排序">⠿</button><div class="stage-card-tools"><button data-edit>编辑</button><button data-delete>删除</button></div>`;
   q('[data-load]',card).onclick=()=>load(p,0);q('[data-edit]',card).onclick=()=>openEditor(p);q('[data-delete]',card).onclick=()=>confirmDelete(p);
   const grip=q('[data-grip]',card);
   grip.onpointerdown=e=>{
@@ -95,7 +95,7 @@ function layerCard(layer,i,g){
  const control=(key,title,choices,value)=>`<label>${title}<select data-field="${key}">${chooseOpts(choices,value)}</select></label>`;
  const trim=(key,label,unit,max,value)=>`<label class="stage-fader">${label}<output>${value}${unit}</output><input data-field="${key}" data-unit="${unit}" type="range" min="0" max="${max}" value="${value}"></label>`;
  return `<section class="stage-layer" data-layer="${i}"><header><h3>${label}</h3>${i?`<button data-remove="${i}" aria-label="删除${label}">${iconClose}</button>`:''}</header>
- <label>音色<select data-field="tone">${rows}</select></label>${!i?control('key','演奏调',keyNames.map((t,k)=>[k,t+'调']),g.key):control('octave','八度',[[-12,'低八度'],[0,'原调'],[12,'高八度']],layer.octave)+trim('gain','相对音量','%',100,layer.gain)+trim('delay','延迟',' ms',50,layer.delay)}</section>`;
+ <label>音色<select data-field="tone" aria-label="${label}">${rows}</select></label>${!i?control('key','演奏调',keyNames.map((t,k)=>[k,t+'调']),g.key):control('octave','八度',[[-12,'低八度'],[0,'原调'],[12,'高八度']],layer.octave)+trim('gain','相对音量','%',100,layer.gain)+trim('delay','延迟',' ms',50,layer.delay)}</section>`;
 }
 function pedalRow(p){
  if(p.switchMode!=='pedal')return '';

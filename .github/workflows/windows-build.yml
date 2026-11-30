@@ -584,7 +584,7 @@ jobs:
     if: ${{ !inputs.sf2_installed_test && !inputs.midi_input_test && !inputs.vc_runtime_test && !inputs.native_video_picker_test && !inputs.bluetooth_midi_test && !inputs.screen_capture_probe && !inputs.media_runtime_test && !inputs.vlc_webview_test && !inputs.media_integration_test && !inputs.diagnostic_only && !inputs.startup_comparison && !inputs.kong_test && !inputs.native_window_test }}
     name: Windows x64 Release
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 90
 
     steps:
       - name: 获取源代码
@@ -684,8 +684,9 @@ jobs:
       - name: Verify favorites across three real application launches and decode shipped artwork
         shell: pwsh
         run: |
-          python -m pip install playwright==1.51.0
+          python -m pip install playwright==1.51.0 pywinauto==0.6.9
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:PYTHONIOENCODING = "utf-8"
           python scripts/test_release_catalogue_windows.py dist/FengYin/FengYin.exe build-windows/evidence/catalogue-restart
 
       - name: Cache verified release WebView2 installer
