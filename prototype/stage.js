@@ -7,7 +7,7 @@ const makeLayer=()=>({tone:'',octave:0,gain:100,delay:0});
 const makeGroup=()=>({id:crypto.randomUUID(),key:0,layers:[makeLayer()]});
 let store={version:1,nextName:1,theme:document.body.dataset.theme,plans:[]}, ready=!backend;
 let mode='normal',compactTab='tones',currentId='',currentGroup=0,editId='',editGroup=0,loadingId='',timer=0;
-let desiredFull='',pedals=[],pedalTarget=0;
+let desiredFull='',pedals=[],pedalTarget=0,ordinaryVolume=null;
 const editor=document.createElement('dialog');editor.id='stage-editor';editor.setAttribute('aria-label','编辑演出方案');document.body.append(editor);
 const confirmation=document.createElement('dialog');confirmation.id='stage-delete';document.body.append(confirmation);
 const detail=document.createElement('div');detail.id='stage-aux-bubbles';q('#instrument-art').after(detail);
@@ -143,6 +143,9 @@ function controls(){
 }
 function setMode(next){
  if(next==='compact'){nativeEvent('setCompactMode',{compact:true});return;}
+ if(next==='normal' && (currentId||loadingId)){
+  clearTimeout(timer);nativeEvent('stageLeave');currentId=loadingId='';refreshPlayer();
+ }
  mode=next;desiredFull=next;controls();
  if(compactMode){nativeEvent('setCompactMode',{compact:false});return;}
  showPage(mode==='show'?'plans':'play');
@@ -151,7 +154,16 @@ function windowMode(compact){controls();if(!compact && desiredFull){const next=d
 function refreshPlayer(){
  const p=planBy(currentId),g=p?.groups[currentGroup];document.body.classList.toggle('stage-loaded',!!g);
  q('.instrument-heading > div > p').textContent=g?'当前音色组':'当前音色';
- detail.replaceChildren();if(!g)return;
+ detail.replaceChildren();
+ if(!g){
+  if(ordinaryVolume!==null){
+   q('#master-volume').value=ordinaryVolume;q('#master-volume-value').textContent=ordinaryVolume+'%';ordinaryVolume=null;
+   q('#favorite-prev').setAttribute('aria-label','上一个收藏音色');q('#favorite-next').setAttribute('aria-label','下一个收藏音色');
+   renderPresets();
+  }
+  return;
+ }
+ if(ordinaryVolume===null)ordinaryVolume=q('#master-volume').value;
  q('#sound-name').textContent=`音色组${currentGroup+1} · ${nameOf(g.layers[0].tone)}`;
  const media=tones().find(([i])=>i===g.layers[0].tone);
  showInstrumentArtwork('',media?.[1]||'',g.layers[0].tone);

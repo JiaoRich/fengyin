@@ -40,6 +40,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
  assert.equal(await page.locator('#stage-aux-bubbles span').count(),2);await page.locator('#favorite-next').click();await page.waitForFunction(()=>document.querySelector('#sound-name').textContent.includes('陶笛'));
  await page.locator('[data-mode=compact]').click();await page.locator('[data-tab=plans]').click();assert(await page.locator('#compact-tones [data-stage-plan]').isVisible());
  assert.equal(await page.locator('#compact-tones [data-edit]').count(),0);await page.locator('[data-mode=show]').click();await library.click();
+ await page.locator('[data-mode=normal]').click();
+ assert(await page.locator('#page-play').isVisible());
+ assert.equal(await page.locator('#stage-aux-bubbles span').count(),0);
+ assert.equal(await page.locator('#favorite-next').getAttribute('aria-label'),'下一个收藏音色');
+ assert.equal(await page.locator('#master-volume').inputValue(),'78');
+ assert(await page.evaluate(()=>window.events.some(([event])=>event==='stageLeave')));
+ await page.locator('[data-mode=show]').click();
  await page.locator('#stage-new').click();assert.equal(await page.locator('#stage-name').inputValue(),'演出方案2');await page.locator('[data-done]').click();
  await page.reload();await setup();await page.locator('[data-mode=show]').click();assert.equal(await page.locator('.stage-plan-card').count(),2);
  await page.locator('.stage-plan-card').last().locator('[data-delete]').click();await page.locator('[data-confirm]').click();assert.equal(await page.locator('.stage-plan-card').count(),1);

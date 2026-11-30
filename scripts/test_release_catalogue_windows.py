@@ -146,22 +146,40 @@ def stage_workflow(app, profile, boot):
         return json.loads(store_file.read_text(encoding="utf-8-sig"))["plans"]
 
     def choose(group, layer, stable_id, label):
-        # In the production editor, built-ins precede custom tones. Use its
-        # actual deployed order and confirm the selected ID in native storage.
+        # Select from the actual Windows accessibility list and check the saved stable ID.
         source = (profile / "web-runtime" / "prototype" / "app.js").read_text(encoding="utf-8-sig")
         tones, _ = json.JSONDecoder().raw_decode(source.split("window.FENGYIN_TONE_MEDIA = ", 1)[1])
-        offset = list(tones).index(stable_id) + 1
         box = app.control(label, role="ComboBox")
-        box.set_focus()
-        box.type_keys("%{DOWN}{HOME}{DOWN " + str(offset) + "}{ENTER}", pause=.018)
+        target = tones[stable_id]["name"]
+        box.iface_expand_collapse.Expand()
+        def options():
+            roots = [box, app.document()] + [w for w in app.desktop.windows(visible_only=True)
+                      if w.element_info.class_name in ("Chrome_WidgetWin_0", "Chrome_WidgetWin_1")]
+            for root in roots:
+                if root is None:
+                    continue
+                for item in root.descendants():
+                    if item.window_text() == target and item.element_info.control_type in ("ListItem", "MenuItem", "DataItem"):
+                        return item
+            return None
+        option = until("visible option " + target, options, 12)
+        for action in (lambda: option.iface_selection_item.Select(),
+                       lambda: option.iface_invoke.Invoke(),
+                       lambda: option.iface_legacy_iaccessible.DoDefaultAction()):
+            try:
+                action()
+                time.sleep(.25)
+                if plans()[0]["groups"][group]["layers"][layer]["tone"] == "builtin:" + stable_id:
+                    break
+            except (NoPatternInterfaceError, OSError, RuntimeError):
+                pass
         until(label + " " + stable_id, lambda:
               plans()[0]["groups"][group]["layers"][layer]["tone"] == "builtin:" + stable_id)
 
     if boot == 0:
         app.click(auto_id="stage-new")
         name = app.control("演出方案名称", role="Edit")
-        name.set_focus()
-        name.type_keys("^aStage2", with_spaces=True)
+        name.iface_value.SetValue("Stage2")
         until("plan name committed", lambda: plans()[0]["name"] == "Stage2")
         choose(0, 0, "sf2-accordion", "主音色")
         app.click("添加辅助音色1")
