@@ -5,7 +5,7 @@
 
 namespace fengyin
 {
-enum class PublishedToneKind { swamStyle, swamPackage, kongProject, kongPackage, kontaktPackage };
+enum class PublishedToneKind { swamStyle, swamPackage, kongProject, kongPackage, kontaktPackage, sf2Package };
 
 struct PublishedToneDefinition
 {
@@ -19,7 +19,7 @@ struct PublishedToneDefinition
 
 // The release catalogue is deliberately explicit. Installing another plug-in
 // must never make an unreviewed tone appear in the customer-facing library.
-inline constexpr std::array<PublishedToneDefinition, 60> publishedToneCatalog {{
+inline constexpr std::array<PublishedToneDefinition, 69> publishedToneCatalog {{
     { "kontakt-kensa", "肯萨", "kontakt-kensa", "release", PublishedToneKind::kontaktPackage, "kontakt-kensa.fytonepack" },
     { "soprano-kenny", "原声高萨", "soprano-sax", "kenny", PublishedToneKind::swamPackage, "soprano-kenny.fytonepack" },
     { "soprano-pop", "明亮高萨", "soprano-sax", "pop-high", PublishedToneKind::swamPackage, "soprano-pop.fytonepack" },
@@ -52,8 +52,11 @@ inline constexpr std::array<PublishedToneDefinition, 60> publishedToneCatalog {{
     { "piccolo-trumpet", "高音小号", "piccolo-trumpet", "natural", PublishedToneKind::swamPackage, "piccolo-trumpet.fytonepack" },
     { "alto-trombone", "中音长号", "alto-trombone", "natural", PublishedToneKind::swamPackage, "alto-trombone.fytonepack" },
     { "bass-trombone", "低音长号", "bass-trombone", "natural", PublishedToneKind::swamPackage, "bass-trombone.fytonepack" },
+    { "sf2-trombone", "长号2", "sf2-engine", "release", PublishedToneKind::sf2Package, "sf2-trombone.fytonepack" },
     { "flute", "长笛", "flute", "natural", PublishedToneKind::swamPackage, "flute.fytonepack" },
     { "piccolo", "短笛", "piccolo", "natural", PublishedToneKind::swamPackage, "piccolo.fytonepack" },
+    { "sf2-whistle", "哨笛", "sf2-engine", "release", PublishedToneKind::sf2Package, "sf2-whistle.fytonepack" },
+    { "sf2-panflute", "排箫", "sf2-engine", "release", PublishedToneKind::sf2Package, "sf2-panflute.fytonepack" },
     { "clarinet", "单簧管1", "clarinet", "natural", PublishedToneKind::swamPackage, "clarinet.fytonepack" },
     { "kong-clarinet-2", "单簧管2", "container:kong-v3:khka_woodwinds", "release", PublishedToneKind::kongPackage, "tone137-kong-clarinet-2.fytonepack" },
     { "oboe", "双簧管1", "oboe", "natural", PublishedToneKind::swamPackage, "oboe.fytonepack" },
@@ -63,6 +66,11 @@ inline constexpr std::array<PublishedToneDefinition, 60> publishedToneCatalog {{
     { "dj-source-27", "#小提琴3", "violin", "dj-source", PublishedToneKind::swamPackage, "dj-source-27.fytonepack" },
     { "cello", "大提琴1", "cello", "natural", PublishedToneKind::swamPackage, "cello.fytonepack" },
     { "dj-source-28", "#大提琴2", "cello", "dj-source", PublishedToneKind::swamPackage, "dj-source-28.fytonepack" },
+    { "sf2-accordion", "手风琴", "sf2-engine", "release", PublishedToneKind::sf2Package, "sf2-accordion.fytonepack" },
+    { "sf2-electronic-1", "电音1", "sf2-engine", "release", PublishedToneKind::sf2Package, "sf2-electronic-1.fytonepack" },
+    { "sf2-electronic-2", "电音2", "sf2-engine", "release", PublishedToneKind::sf2Package, "sf2-electronic-2.fytonepack" },
+    { "sf2-harmonica", "口琴", "sf2-engine", "release", PublishedToneKind::sf2Package, "sf2-harmonica.fytonepack" },
+    { "sf2-ocarina", "陶笛", "sf2-engine", "release", PublishedToneKind::sf2Package, "sf2-ocarina.fytonepack" },
     { "dj-source-35", "#马头琴", "cello", "dj-source", PublishedToneKind::swamPackage, "dj-source-35.fytonepack" },
     { "kong-erhu", "二胡1", "kong-erhu-2", "release", PublishedToneKind::kongPackage, "folk-erhu.fytonepack" },
     { "kong-erhu-new-2", "二胡2", "kong-erhu", "release", PublishedToneKind::kongPackage, "tone137-kong-erhu-new-2.fytonepack" },
@@ -74,6 +82,7 @@ inline constexpr std::array<PublishedToneDefinition, 60> publishedToneCatalog {{
     { "kong-bangdi", "梆笛*", "kong-dizi-2", "release", PublishedToneKind::kongPackage, "folk-bangdi.fytonepack" },
     { "kong-nanxiao", "南箫", "kong-nanxiao", "release", PublishedToneKind::kongPackage, "tone137-kong-nanxiao.fytonepack" },
     { "kong-dongxiao", "洞箫", "container:kong-v3:winds", "release", PublishedToneKind::kongPackage, "tone137-kong-dongxiao.fytonepack" },
+    { "sf2-beixiao", "北箫", "sf2-engine", "release", PublishedToneKind::sf2Package, "sf2-beixiao.fytonepack" },
     { "kong-xun", "埙", "kong-xun", "release", PublishedToneKind::kongPackage, "tone137-kong-xun.fytonepack" },
     { "kong-suona-vibrato", "唢呐1", "kong-suona", "release", PublishedToneKind::kongPackage, "tone137-kong-suona-vibrato.fytonepack" },
     { "kong-suona", "唢呐2*", "kong-suona-2", "release", PublishedToneKind::kongPackage, "folk-suona.fytonepack" },

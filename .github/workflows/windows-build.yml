@@ -612,6 +612,18 @@ jobs:
         shell: powershell
         run: ./scripts/test-fabfilter-install.ps1
 
+      - name: Verify supplied KeySpace components and preflight failure
+        shell: powershell
+        run: ./scripts/test-keyspace-install.ps1
+
+      - name: Preserve KeySpace installation evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: KeySpace-install-evidence
+          path: keyspace-install-test/*.json
+          if-no-files-found: warn
+
       - name: Preserve FabFilter verification evidence
         if: always()
         uses: actions/upload-artifact@v5

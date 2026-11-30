@@ -3,30 +3,43 @@ const assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
 (async()=>{
- const b=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH || undefined});
+ const b=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
  try {
- const p=await b.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
- await p.addInitScript(()=>{localStorage.setItem('fy-guide-seen','yes');window.listeners={};window.__JUCE__={backend:{addEventListener:(n,f)=>(listeners[n]??=[]).push(f),emitEvent:()=>{}}}});
+ for(const dpi of [1,2]) {
+ const p=await b.newPage({deviceScaleFactor:dpi});const errors=[];p.on('pageerror',e=>errors.push(e.message));
+ await p.addInitScript(()=>{localStorage.setItem('fy-guide-seen','yes');window.listeners={};window.sent=[];window.__JUCE__={backend:{addEventListener:(n,f)=>(listeners[n]??=[]).push(f),emitEvent:(n,v)=>sent.push([n,v])}}});
  await p.goto(pathToFileURL(path.resolve('prototype/index.html')).href);
- for(const width of [1920,1366,1280]){
-  await p.setViewportSize({width,height:800});
-  await p.mouse.move(width-30,780);await p.waitForTimeout(400);
-  const box=await p.locator('.nav-item[data-page=sounds]').boundingBox();
-  await p.evaluate(()=>{window.changes=[];window.observer?.disconnect();window.observer=new MutationObserver(()=>changes.push(document.querySelector('#quick-tones').classList.contains('open')));observer.observe(document.querySelector('#quick-tones'),{attributes:true,attributeFilter:['class']})});
-  await p.mouse.move(box.x+box.width/2,box.y+box.height/2);await p.waitForTimeout(2300);
-  const open=()=>p.locator('#quick-tones').evaluate(e=>e.classList.contains('open'));
-  assert(await open(),'stationary pointer closed');
-  for(let i=0;i<10;i++){await p.mouse.move(box.x+10+i*10,box.y+15+i%3);await p.waitForTimeout(80);}
-  assert(await open(),'movement within button closed');
-  assert(!(await p.evaluate(()=>changes)).includes(false),'menu flickered');
-  await p.mouse.move(box.x+box.width+30,box.y+30,{steps:10});await p.waitForTimeout(500);
-  assert(await open(),'crossing to menu closed');
-  await p.keyboard.press('Escape');await p.waitForTimeout(300);assert(!(await open()));
-  await p.mouse.move(box.x+30,box.y+20);await p.waitForTimeout(450);assert(await open());
-  await p.mouse.move(width-20,780);await p.waitForTimeout(550);
-  assert(!(await open()),'outside failed to close');
-  console.log('PASS hover, movement, crossing, escape, reentry, leave',width);
+ await p.evaluate(()=>{for(const f of listeners.backendState)f({activated:true,featuresUnlocked:true,
+   instruments:[{brand:'kontakt',pluginId:'k'}],publishedTones:[{id:'kontakt-kensa',name:'肯萨',instrumentKey:'kontakt-kensa',kind:'kontakt'},{id:'long',name:'经典爵士次中萨',instrumentKey:'tenor-sax',kind:'package'}],
+   presets:[{id:'own',name:'用户自建最长十字音色',published:true,pluginId:'missing'}]});});
+ for(const size of [[1920,1080],[1366,768],[1024,600],[800,600],[560,760],[390,760]]) {
+  await p.setViewportSize({width:size[0],height:size[1]});
+  await p.locator('[data-page="play"]').click();
+  const entry=p.locator('.nav-item[data-page=sounds]');
+  await entry.hover();await p.waitForTimeout(350);
+  assert.equal(await p.locator('#quick-tones').evaluate(e=>e.classList.contains('open')),false,'hover must not open a popup');
+  assert.equal(await p.locator('#page-play').evaluate(e=>e.classList.contains('active')),true,'hover must not navigate');
+  await entry.click();
+  assert.equal(await p.locator('#page-sounds').evaluate(e=>e.classList.contains('active')),true,'ordinary click navigates');
+  await p.waitForTimeout(100);
+  const bounds=await p.locator('#preset-grid > section').evaluateAll(nodes=>nodes.map(n=>{
+   const r=n.getBoundingClientRect(),h=n.querySelector('h3'),t=h.getBoundingClientRect();
+   return {height:r.height,clipped:t.bottom>r.bottom+1||t.top<r.top-1,overflow:n.scrollHeight>n.clientHeight+1};
+  }));
+  assert.equal(bounds.length,3);for(const r of bounds){assert(Math.abs(r.height-62.4)<.1,JSON.stringify({size,dpi,r}));assert(!r.clipped&&!r.overflow,JSON.stringify({size,dpi,r}));}
+  if(process.env.FENGYIN_UI_EVIDENCE && dpi===1 && [1366,390].includes(size[0])) {
+   await p.screenshot({path:path.join(process.env.FENGYIN_UI_EVIDENCE,'cards-'+size[0]+'.png')});
+  }
+  console.log('PASS hover off, click navigation, 65% card bounds',size,dpi);
  }
- assert.deepEqual(errors,[]);
+ await p.locator('[data-page="play"]').click();
+ assert.equal(await p.locator('#music-tempo>span').textContent(),'颤音速度');
+ assert.equal(await p.locator('#music-tempo').getAttribute('aria-label'),'颤音速度');
+ for(const mode of [0,1,2]) {
+  await p.locator('#music-tempo [data-tempo="'+mode+'"]').click();
+  assert.deepEqual(await p.evaluate(()=>sent.filter(x=>x[0]==='setMusicTempo').at(-1)),['setMusicTempo',{mode}]);
+ }
+ assert.deepEqual(errors,[]);await p.close();
+ }
  } finally {await b.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

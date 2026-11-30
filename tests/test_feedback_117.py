@@ -28,7 +28,8 @@ class Feedback117Tests(unittest.TestCase):
         self.assertIn('id:`builtin:${tone.id}`', js)
         self.assertIn('Math.min(5,', js)
         html = (ROOT / 'prototype/index.html').read_text(encoding='utf-8')
-        self.assertIn('grid-auto-rows:96px', html)
+        self.assertIn('--tone-card-height:62.4px', html)
+        self.assertIn('grid-auto-rows:var(--tone-card-height)', html)
         self.assertIn('.action-bar #music-tempo>span{display:inline', html)
 
 

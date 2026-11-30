@@ -2,6 +2,7 @@
 #include "TonePackage.h"
 #include "InstrumentDisplayName.h"
 #include "MidiInputService.h"
+#include "PublishedToneCatalog.h"
 #include "../native/Sf2/Sf2State.h"
 #include <cassert>
 #include <iostream>
@@ -209,5 +210,45 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
     std::cout<<"SF2 actual Pro-R2 complete chain, PCM, Mix and full effect-state reload passed\n";
  }
  host->unload();
+ const auto submitted=juce::SystemStats::getEnvironmentVariable("FENGYIN_SF2_SUBMITTED",{});
+ if(submitted.isNotEmpty()) {
+    const auto root=juce::File(submitted);
+    int count=0;
+    for(const auto& tone:publishedToneCatalog) {
+        if(tone.kind!=PublishedToneKind::sf2Package)continue;
+        juce::String error;
+        auto preset=TonePackage::read(root.getChildFile("assets/tone-packages/"+juce::String(tone.assetName.data())),error);
+        if(!preset)std::cerr<<tone.id.data()<<": "<<error<<std::endl;
+        assert(preset && preset->pluginBrand=="sf2");
+        const auto expected=sf2::State::decode(preset->instrumentState.getData(),int(preset->instrumentState.getSize()));assert(expected);
+        juce::String importedHash;
+        assert(sf2::importResource(root.getChildFile("assets/sf2/"+expected->hash+".sf2"),importedHash).wasOk());
+        assert(importedHash==expected->hash);
+        // This is the same transactional options used by MainComponent::loadPreset:
+        // the actual private VST3 and ALL of this exact package's serial effects.
+        PluginHostEngine::Sf2LoadOptions exact{preset->effects,preset->performanceReverb,preset->reverbMix};
+        load(preset->instrumentState,true,exact);Sf2HostTestAccess::prepare(*host);Sf2HostTestAccess::render(*host,10);
+        auto captured=host->captureInstrumentState();const auto actual=sf2::State::decode(captured.getData(),int(captured.getSize()));
+        assert(actual && actual->ready && actual->hash==expected->hash && actual->bank==expected->bank && actual->program==expected->program);
+        assert(actual->gain==expected->gain && actual->boostDb==expected->boostDb && actual->dynamics==expected->dynamics && actual->bend==expected->bend);
+        auto effects=host->captureEffectChain();assert(effects.size()==preset->effects.size());
+        for(size_t i=0;i<effects.size();++i){assert(effects[i].bypassed==preset->effects[i].bypassed);assert(effects[i].state.getSize()>32);}
+        host->breathChanged(.8f,stamp());host->noteOn(69,.01f,stamp());const auto first=Sf2HostTestAccess::render(*host);
+        assert(first>1e-8);
+        host->noteOn(71,.8f,stamp());host->noteOff(69,stamp());host->breathChanged(.25f,stamp());const auto tail=Sf2HostTestAccess::render(*host);
+        // Effects can carry an audible tail; do not mistake reverb decay for a
+        // broken CC11 curve. Direct SF2 scaling has dedicated isolated tests.
+        assert(std::isfinite(tail));host->breathChanged(0,stamp());host->noteOff(71,stamp());Sf2HostTestAccess::render(*host,400);
+        auto reloaded=*preset;reloaded.instrumentState=captured;reloaded.effects=effects;
+        const auto copy=juce::File::getSpecialLocation(juce::File::tempDirectory).getNonexistentChildFile("fy149-chain-", ".fytonepack",false);
+        assert(TonePackage::write(reloaded,copy));const auto roundtrip=TonePackage::read(copy,error);assert(roundtrip && roundtrip->instrumentState==captured);
+        exact.effects=roundtrip->effects;host->resetPerformance();Sf2HostTestAccess::render(*host);
+        load(roundtrip->instrumentState,true,exact);Sf2HostTestAccess::prepare(*host);Sf2HostTestAccess::render(*host,10);
+        host->breathChanged(.8f,stamp());host->noteOn(69,.01f,stamp());assert(Sf2HostTestAccess::render(*host)>1e-8);
+        host->resetPerformance();Sf2HostTestAccess::render(*host);host->unload();assert(copy.deleteFile());++count;
+        std::cout<<tone.id.data()<<" exact submitted SF2, actual effects/state, low-velocity first note, package export/reload and PCM passed energy="<<first<<std::endl;
+    }
+    assert(count==9);
+ }
  std::cout<<"SF2 real VST3/production host: legato CC11, zero, state/package/bundle, reload PCM and failed-candidate/whole-effect-chain retention and held-phrase commit passed\n";
 }

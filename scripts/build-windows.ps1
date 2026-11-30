@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$Version = "1.1.48",
+    [string]$Version = "1.1.49",
     [switch]$SkipInstaller
 )
 
@@ -172,11 +172,12 @@ Copy-Item (Join-Path $BuildDir 'sf2-fixture.sf2') $Sf2TestSource -Force
 try {
     $env:FENGYIN_SF2_TEST_REVERB = $FabFilterPlugin
     $env:FENGYIN_SF2_TEST_SOURCE = (Resolve-Path -LiteralPath $Sf2TestSource).Path
+    $env:FENGYIN_SF2_SUBMITTED = $ProjectRoot
     Invoke-Checked "SF2 actual private VST3, Unicode resource and Pro-R2 complete-chain restore" {
         & (Join-Path $BuildDir 'Release\FengYinDjHostTests.exe') --sf2 (Join-Path $BuildDir 'FengYinSF2_artefacts\Release\VST3\FengYin SF2.vst3') (Join-Path $BuildDir 'sf2-fixture.sf2')
     }
 } finally {
-    Remove-Item Env:FENGYIN_SF2_TEST_REVERB,Env:FENGYIN_SF2_TEST_SOURCE -ErrorAction SilentlyContinue
+    Remove-Item Env:FENGYIN_SF2_TEST_REVERB,Env:FENGYIN_SF2_TEST_SOURCE,Env:FENGYIN_SF2_SUBMITTED -ErrorAction SilentlyContinue
 }
 
 $ProxyInput = Join-Path $BuildDir "video-proxy-input.mp4"
@@ -210,6 +211,8 @@ Copy-Item -LiteralPath $Sf2Source -Destination (Join-Path $PackageDir 'component
 $Sf2Dependency = Join-Path (Split-Path $BuiltExe) 'libfluidsynth-3.dll'
 if (-not (Test-Path -LiteralPath $Sf2Dependency)) { throw 'Private SF2 host dependency missing' }
 Copy-Item -LiteralPath $Sf2Dependency -Destination (Join-Path $PackageDir 'libfluidsynth-3.dll') -Force
+& (Join-Path $PSScriptRoot 'prepare-sf2-resources.ps1') -ProjectRoot $ProjectRoot -PackageDir $PackageDir
+& (Join-Path $PSScriptRoot 'test-sf2-release-layout.ps1') -PackageDir $PackageDir -EvidenceDir (Join-Path $BuildDir 'evidence\sf2-release-layout')
 
 $AudioEngineExe = Join-Path $BuildDir "Release\FengYinAudioEngine.exe"
 $AudioWatchdogExe = Join-Path $BuildDir "Release\FengYinAudioWatchdog.exe"
@@ -231,6 +234,9 @@ Copy-Item (Join-Path $ProjectRoot "third_party\ble-midi\LICENSE.txt") (Join-Path
 & (Join-Path $PSScriptRoot "prepare-asio4all.ps1") -Destination (Join-Path $PackageDir "components\ASIO4ALL")
 & (Join-Path $PSScriptRoot "prepare-fresh-air.ps1") -Destination (Join-Path $PackageDir "components\Fresh Air")
 & (Join-Path $PSScriptRoot "prepare-fabfilter.ps1") -Destination (Join-Path $PackageDir "components\FabFilter")
+Invoke-Checked "User-supplied KeySpace components" {
+    & (Join-Path $PSScriptRoot 'prepare-keyspace.ps1') -Destination (Join-Path $PackageDir 'components\KeySpace')
+}
 $MagicDestination = Join-Path $PackageDir "components\magic.CURVE"
 Copy-Item -LiteralPath $VlcRoot -Destination (Join-Path $PackageDir "components\VLC") -Recurse -Force
 Invoke-Checked "Final private VLC plugin index" {

@@ -1,0 +1,27 @@
+name: Windows KeySpace supplied prerequisite check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  keyspace-prerequisite:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          lfs: false
+      - name: Actual supplied installers, strict preflight and required order
+        shell: powershell
+        run: ./scripts/test-keyspace-install.ps1
+      - name: Preserve installation evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: KeySpace-prerequisite-evidence
+          path: |
+            keyspace-install-test/*.json
+            C:/ProgramData/FengYin/InstallLogs/*KeySpace*.log
+            C:/ProgramData/FengYin/InstallLogs/*R2R*.log
+          if-no-files-found: warn
+          retention-days: 7

@@ -1,0 +1,398 @@
+[
+  {
+    "id": "sf2-trombone",
+    "name": "长号2",
+    "instrumentKey": "sf2-engine",
+    "artwork": "instrument_tenor_trombone.png",
+    "assetName": "sf2-trombone.fytonepack",
+    "sha256": "c099938a998e2a26d5c92a7dcbcf8c40d4d95676b98ebc02dbba76afc09c05f6",
+    "xmlSha256": "f5684a7a65748e39505a6028011f478ba4ce2ee9968a2be5bf5c2b73e16546b8",
+    "resource": {
+      "file": "fe86eba63442698660b3bee523fd85c041ce73818ca6f5b4ec46907b461d98d6.sf2",
+      "sha256": "fe86eba63442698660b3bee523fd85c041ce73818ca6f5b4ec46907b461d98d6",
+      "bytes": 5939070,
+      "originalName": "BrightTrombone.sf2"
+    },
+    "dependencies": [
+      {
+        "role": "instrument",
+        "name": "FengYin SF2",
+        "manufacturer": "FengYin",
+        "version": "1.1.48",
+        "format": "VST3",
+        "uid": 496060686,
+        "bypassed": false
+      },
+      {
+        "role": "effect",
+        "name": "Fresh Air",
+        "manufacturer": "Slate Digital",
+        "version": "1.0.8",
+        "format": "VST3",
+        "uid": 759120715,
+        "bypassed": true
+      },
+      {
+        "role": "effect",
+        "name": "KeySpace",
+        "manufacturer": "KeySolutions",
+        "version": "1.0.1",
+        "format": "VST3",
+        "uid": -1114464405,
+        "bypassed": false
+      }
+    ],
+    "sourceZipSha256": "9029f607e66fdd47b8cf75cb4ee6d90d0d40fda34410be291581722f7e2b4b8a",
+    "state": "User complete package bytes unchanged"
+  },
+  {
+    "id": "sf2-whistle",
+    "name": "哨笛",
+    "instrumentKey": "sf2-engine",
+    "artwork": "instrument_sf2_whistle.png",
+    "assetName": "sf2-whistle.fytonepack",
+    "sha256": "0dd8ad43769eaa0784228c8ebdefd3ac8def4b4f9bdb443686e3a47652588ffc",
+    "xmlSha256": "7ccc829959cee20e611e3e8a7360d2e5d153639e74820f4d1c779416e0c30afe",
+    "resource": {
+      "file": "bb5005b923135b756faf72d14b8637436980c6fc1b5a95dde09f9235823e218e.sf2",
+      "sha256": "bb5005b923135b756faf72d14b8637436980c6fc1b5a95dde09f9235823e218e",
+      "bytes": 15633416,
+      "originalName": "Tin_Whistle_AIR.sf2"
+    },
+    "dependencies": [
+      {
+        "role": "instrument",
+        "name": "FengYin SF2",
+        "manufacturer": "FengYin",
+        "version": "1.1.48",
+        "format": "VST3",
+        "uid": 496060686,
+        "bypassed": false
+      },
+      {
+        "role": "effect",
+        "name": "Fresh Air",
+        "manufacturer": "Slate Digital",
+        "version": "1.0.8",
+        "format": "VST3",
+        "uid": 759120715,
+        "bypassed": false
+      },
+      {
+        "role": "effect",
+        "name": "KeySpace",
+        "manufacturer": "KeySolutions",
+        "version": "1.0.1",
+        "format": "VST3",
+        "uid": -1114464405,
+        "bypassed": false
+      }
+    ],
+    "sourceZipSha256": "f1b3e2787f80eb891c320afe5a3a6be24596a1346818c9da22db44ef1fa5932c",
+    "state": "User complete package bytes unchanged"
+  },
+  {
+    "id": "sf2-panflute",
+    "name": "排箫",
+    "instrumentKey": "sf2-engine",
+    "artwork": "instrument_sf2_panflute.png",
+    "assetName": "sf2-panflute.fytonepack",
+    "sha256": "246068642e8efc2291f7a05f7c979ca8b8933ff8cbe86620bcc88c3a56ea5d7a",
+    "xmlSha256": "92e7899346a886a5a2aa959cd6390838ea2177ffa464aab719af6ae7992ae152",
+    "resource": {
+      "file": "747986ecdfc068c1b9c5f66caf49fc36343e20bc92b969680bd0d1bf754357be.sf2",
+      "sha256": "747986ecdfc068c1b9c5f66caf49fc36343e20bc92b969680bd0d1bf754357be",
+      "bytes": 10009678,
+      "originalName": "Milton_Pan_flute.SF2"
+    },
+    "dependencies": [
+      {
+        "role": "instrument",
+        "name": "FengYin SF2",
+        "manufacturer": "FengYin",
+        "version": "1.1.48",
+        "format": "VST3",
+        "uid": 496060686,
+        "bypassed": false
+      },
+      {
+        "role": "effect",
+        "name": "Fresh Air",
+        "manufacturer": "Slate Digital",
+        "version": "1.0.8",
+        "format": "VST3",
+        "uid": 759120715,
+        "bypassed": false
+      },
+      {
+        "role": "effect",
+        "name": "KeySpace",
+        "manufacturer": "KeySolutions",
+        "version": "1.0.1",
+        "format": "VST3",
+        "uid": -1114464405,
+        "bypassed": false
+      }
+    ],
+    "sourceZipSha256": "62dfbfcaa1dcafbdf2d8301d22a9a496cde6ce26ca50cbefb617f018f84637b5",
+    "state": "User complete package bytes unchanged"
+  },
+  {
+    "id": "sf2-accordion",
+    "name": "手风琴",
+    "instrumentKey": "sf2-engine",
+    "artwork": "instrument_sf2_accordion.png",
+    "assetName": "sf2-accordion.fytonepack",
+    "sha256": "e53ae962dc7559f2bbe63c63c4a28ea2cc06036bec04695b5a579d6abc1f1817",
+    "xmlSha256": "28fc4bc2941df286611c27b3a8e5eec3cd06c4ab68e3643c755af9f879097a19",
+    "resource": {
+      "file": "184773de6b7634654aab1d0b7a15efedab834f9c49877904ebc61f8d52c650ee.sf2",
+      "sha256": "184773de6b7634654aab1d0b7a15efedab834f9c49877904ebc61f8d52c650ee",
+      "bytes": 31500,
+      "originalName": "手风琴.sf2"
+    },
+    "dependencies": [
+      {
+        "role": "instrument",
+        "name": "FengYin SF2",
+        "manufacturer": "FengYin",
+        "version": "1.1.48",
+        "format": "VST3",
+        "uid": 496060686,
+        "bypassed": false
+      },
+      {
+        "role": "effect",
+        "name": "Pro-R 2",
+        "manufacturer": "FabFilter",
+        "version": "2.0.6.0",
+        "format": "VST3",
+        "uid": -1817492129,
+        "bypassed": false
+      }
+    ],
+    "sourceZipSha256": "26a82a8b71cf9763f1921d36eaeedc1178dbabd4edba076ff996af6263c27ba8",
+    "state": "User complete package bytes unchanged"
+  },
+  {
+    "id": "sf2-electronic-1",
+    "name": "电音1",
+    "instrumentKey": "sf2-engine",
+    "artwork": "instrument_sf2_synth.png",
+    "assetName": "sf2-electronic-1.fytonepack",
+    "sha256": "2ee5a0b727528b60957f16e7d615aa6d52dd5eec9521ad8433764be762a1fbc7",
+    "xmlSha256": "1e254e658532f0b06caf840fcf30ebe6e727025c6900a053f8fe14a05c5140b1",
+    "resource": {
+      "file": "516804ceaef9593abf48e4d5f3a748521f0cb32d6dd7a742ba8b291870dd485d.sf2",
+      "sha256": "516804ceaef9593abf48e4d5f3a748521f0cb32d6dd7a742ba8b291870dd485d",
+      "bytes": 399200,
+      "originalName": "General_Midi_Optimized.sf2"
+    },
+    "dependencies": [
+      {
+        "role": "instrument",
+        "name": "FengYin SF2",
+        "manufacturer": "FengYin",
+        "version": "1.1.48",
+        "format": "VST3",
+        "uid": 496060686,
+        "bypassed": false
+      },
+      {
+        "role": "effect",
+        "name": "Pro-R 2",
+        "manufacturer": "FabFilter",
+        "version": "2.0.6.0",
+        "format": "VST3",
+        "uid": -1817492129,
+        "bypassed": false
+      },
+      {
+        "role": "effect",
+        "name": "Fresh Air",
+        "manufacturer": "Slate Digital",
+        "version": "1.0.8",
+        "format": "VST3",
+        "uid": 759120715,
+        "bypassed": false
+      }
+    ],
+    "sourceZipSha256": "8873b72532eb96aa04303adb664874794137337a99bf0f528f8fa4bc5cbbbc66",
+    "state": "User complete package bytes unchanged"
+  },
+  {
+    "id": "sf2-electronic-2",
+    "name": "电音2",
+    "instrumentKey": "sf2-engine",
+    "artwork": "instrument_sf2_synth.png",
+    "assetName": "sf2-electronic-2.fytonepack",
+    "sha256": "eb2fe19084a46f661403cbe1ab1e1fe71017a21453cb247afd786dcd36875bc7",
+    "xmlSha256": "7c916e51575d3c7f2a089b8b4cbf3a3c2f676068dcdf655d28533cb0211de054",
+    "resource": {
+      "file": "0935ec8364c1295fbf75b62644a167f3426772b296111bbce35aa42df7bd2048.sf2",
+      "sha256": "0935ec8364c1295fbf75b62644a167f3426772b296111bbce35aa42df7bd2048",
+      "bytes": 5440290,
+      "originalName": "LbCrs_Saw_Lead.sf2"
+    },
+    "dependencies": [
+      {
+        "role": "instrument",
+        "name": "FengYin SF2",
+        "manufacturer": "FengYin",
+        "version": "1.1.48",
+        "format": "VST3",
+        "uid": 496060686,
+        "bypassed": false
+      },
+      {
+        "role": "effect",
+        "name": "Fresh Air",
+        "manufacturer": "Slate Digital",
+        "version": "1.0.8",
+        "format": "VST3",
+        "uid": 759120715,
+        "bypassed": true
+      },
+      {
+        "role": "effect",
+        "name": "KeySpace",
+        "manufacturer": "KeySolutions",
+        "version": "1.0.1",
+        "format": "VST3",
+        "uid": -1114464405,
+        "bypassed": false
+      }
+    ],
+    "sourceZipSha256": "ff8d1337941029b72fe00dd291b0140f377354ec2cabcbca42bcfe86343764c3",
+    "state": "User complete package bytes unchanged"
+  },
+  {
+    "id": "sf2-harmonica",
+    "name": "口琴",
+    "instrumentKey": "sf2-engine",
+    "artwork": "instrument_sf2_harmonica.png",
+    "assetName": "sf2-harmonica.fytonepack",
+    "sha256": "2cdc6208b39b4e7d0a77b3620a6c855e226cc1b807ba20d4afd81623c3e6c3f0",
+    "xmlSha256": "9d19c5510a7684b67ede2674a7ebf91c8fed0203ec58e90e18c0ccaa2d09c2dd",
+    "resource": {
+      "file": "5067b7e6857a841b48b1ea16ce840a90cc4d6ff3c656a90c67b7bcadc826d7a9.sf2",
+      "sha256": "5067b7e6857a841b48b1ea16ce840a90cc4d6ff3c656a90c67b7bcadc826d7a9",
+      "bytes": 3331700,
+      "originalName": "Hohner_Silverstar_Harmonica.sf2"
+    },
+    "dependencies": [
+      {
+        "role": "instrument",
+        "name": "FengYin SF2",
+        "manufacturer": "FengYin",
+        "version": "1.1.48",
+        "format": "VST3",
+        "uid": 496060686,
+        "bypassed": false
+      },
+      {
+        "role": "effect",
+        "name": "Fresh Air",
+        "manufacturer": "Slate Digital",
+        "version": "1.0.8",
+        "format": "VST3",
+        "uid": 759120715,
+        "bypassed": false
+      },
+      {
+        "role": "effect",
+        "name": "KeySpace",
+        "manufacturer": "KeySolutions",
+        "version": "1.0.1",
+        "format": "VST3",
+        "uid": -1114464405,
+        "bypassed": false
+      }
+    ],
+    "sourceZipSha256": "452f7efd81cb4aff4804c59d6d7102c4bc73583f176f7058310a1feee581c996",
+    "state": "User complete package bytes unchanged"
+  },
+  {
+    "id": "sf2-ocarina",
+    "name": "陶笛",
+    "instrumentKey": "sf2-engine",
+    "artwork": "instrument_sf2_ocarina.png",
+    "assetName": "sf2-ocarina.fytonepack",
+    "sha256": "9361136182a1dbcf525f218926c9ab0c068773c536b91fbe595e8da09706aeb5",
+    "xmlSha256": "0b8a32226cea01fcb5d9b23c65f930284162e1238766a843c9860bc49765ec9c",
+    "resource": {
+      "file": "9c252d2b03964a263225d3d3c43f2cb6f1cdbb95beef98d5487ec657a8af492d.sf2",
+      "sha256": "9c252d2b03964a263225d3d3c43f2cb6f1cdbb95beef98d5487ec657a8af492d",
+      "bytes": 5107862,
+      "originalName": "azteka_2_.sf2"
+    },
+    "dependencies": [
+      {
+        "role": "instrument",
+        "name": "FengYin SF2",
+        "manufacturer": "FengYin",
+        "version": "1.1.48",
+        "format": "VST3",
+        "uid": 496060686,
+        "bypassed": false
+      },
+      {
+        "role": "effect",
+        "name": "Pro-R 2",
+        "manufacturer": "FabFilter",
+        "version": "2.0.6.0",
+        "format": "VST3",
+        "uid": -1817492129,
+        "bypassed": false
+      }
+    ],
+    "sourceZipSha256": "af591d2e9cdc7fbf7e5f354ee9c4ca82d9dc3cbb9e0de580a6b918a16cf339ab",
+    "state": "User complete package bytes unchanged"
+  },
+  {
+    "id": "sf2-beixiao",
+    "name": "北箫",
+    "instrumentKey": "sf2-engine",
+    "artwork": "instrument_kong_xiao.png",
+    "assetName": "sf2-beixiao.fytonepack",
+    "sha256": "fe19f3e94618f9f9321a2d76424aa2ba310bed1fc67eda08b01d2ce86fef44f6",
+    "xmlSha256": "36deccb2970461f66a6a046a92518e12155182dc3c8881e1fc91d3650cacc585",
+    "resource": {
+      "file": "942dd51a3ce5a7bb9deef936222e69abe82c8f80fe4bdd11a01540618c65e476.sf2",
+      "sha256": "942dd51a3ce5a7bb9deef936222e69abe82c8f80fe4bdd11a01540618c65e476",
+      "bytes": 8407906,
+      "originalName": "Beixiao__Pattingthestar_ver._.sf2"
+    },
+    "dependencies": [
+      {
+        "role": "instrument",
+        "name": "FengYin SF2",
+        "manufacturer": "FengYin",
+        "version": "1.1.48",
+        "format": "VST3",
+        "uid": 496060686,
+        "bypassed": false
+      },
+      {
+        "role": "effect",
+        "name": "Pro-R 2",
+        "manufacturer": "FabFilter",
+        "version": "2.0.6.0",
+        "format": "VST3",
+        "uid": -1817492129,
+        "bypassed": false
+      },
+      {
+        "role": "effect",
+        "name": "Fresh Air",
+        "manufacturer": "Slate Digital",
+        "version": "1.0.8",
+        "format": "VST3",
+        "uid": 759120715,
+        "bypassed": false
+      }
+    ],
+    "sourceZipSha256": "5fe58728507c84cefb85df6be16270b7b32eac49681c7c88ae8e3a7e9706ae72",
+    "state": "User complete package bytes unchanged"
+  }
+]

@@ -36,12 +36,11 @@ class Release146Tuning(unittest.TestCase):
         preset = self.preset('kontakt-kensa.fytonepack')
         self.assertEqual(preset.get('name'), '肯萨')
         self.assertEqual(preset.get('instrumentKey'), 'kontakt-kensa')
-        effects=preset.findall('SERIAL_EFFECT');self.assertEqual(len(effects),1)
-        self.assertEqual(ET.fromstring(effects[0].findtext('DESCRIPTION')).get('manufacturer'),'FabFilter')
-        # Accepted 1115 export, after live user verification of soft onset/legato.
-        # Host display name and unused bypassed effect are outside this state.
+        effects=preset.findall('SERIAL_EFFECT');self.assertEqual(len(effects),2)
+        self.assertEqual([(ET.fromstring(e.findtext('DESCRIPTION')).get('name'),e.get('bypassed')) for e in effects],[('KeySpace','0'),('Pro-R 2','1')])
+        # Superseded by the user-confirmed complete 1130 state. No new tuning.
         digest = hashlib.sha256(codec.decode(preset.findtext('INSTRUMENT_STATE'))).hexdigest()
-        self.assertEqual(digest, '29015bd719f0b21c18cb4070a82d175dced937748d2af60ea43b77a64e0cbb19')
+        self.assertEqual(digest, '031d606403fcf2599219f294df111a89baf1b127b46823acd8bc154f11f188ec')
 
 
 if __name__ == '__main__':

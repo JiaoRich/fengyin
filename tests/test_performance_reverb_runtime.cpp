@@ -61,6 +61,9 @@ void testPerformanceReverbPlugin(const juce::String& path,const juce::String& ou
     // exact package in the actual plugin, not only its metadata or a fake effect.
     int count=0,maxLatency=0;
     for(const auto& tone:fengyin::publishedToneCatalog) {
+        // The nine submitted SF2 chains keep their own mix and effects. They
+        // have separate actual full-chain checks, never the old 20% policy.
+        if(tone.kind==fengyin::PublishedToneKind::sf2Package)continue;
         auto preset=fengyin::TonePackage::read(root.getChildFile("assets/tone-packages/"+juce::String(tone.assetName.data())),error);
         assert(preset && preset->performanceReverb && std::abs(preset->reverbMix-.2f)<.0001f);
         juce::PluginDescription required;

@@ -41,7 +41,7 @@ class DjRelease(unittest.TestCase):
     self.assertEqual(row['directMaster'],row['track']==7)
  def test_separate_identity_and_original_packages(self):
   catalog=(R/'native/Source/PublishedToneCatalog.h').read_text(encoding='utf-8')
-  names=re.findall(r'\{ "([^"]+)",\s*"([^"]+)",\s*"([^"]+)"',catalog)
+  names=re.findall(r'\{ "((?!sf2-)[^"]+)",\s*"([^"]+)",\s*"([^"]+)"',catalog)
   self.assertEqual(len(names),60)
   rows=json.loads((R/'assets/tone-packages/release-144-audit.json').read_text(encoding='utf-8'))['tones']
   self.assertEqual([n[0] for n in names if not n[0].startswith('dj-source-')],[r['id'] for r in CURRENT.values() if not r['id'].startswith('dj-source-')])

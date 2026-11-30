@@ -29,7 +29,7 @@ class AttackControlPolicyTests(unittest.TestCase):
                     expected=0.666666686534882 if preset.get('instrumentKey') in ('violin','cello') else 1.0
                     self.assertAlmostEqual(float(controls[0].get('value')),expected,places=6)
                 else:
-                    self.assertIn(preset.get('pluginBrand'),['kong','kontakt'])
+                    self.assertIn(preset.get('pluginBrand'),['kong','kontakt','sf2'])
                     self.assertEqual(controls,[])  # SWAM enums must not be invented for Qin.
                 manifest = json.loads(archive.read('manifest.json'))
                 for entry in manifest['files']:

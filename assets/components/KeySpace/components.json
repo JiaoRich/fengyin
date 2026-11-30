@@ -1,0 +1,10 @@
+{
+  "source": "user-provided-20261130",
+  "installationOrder": ["Setup KeySpace v1.0.1.exe", "R2R System v1.5.3.exe"],
+  "files": [
+    {"file": "Setup KeySpace v1.0.1.exe", "version": "1.0.1", "bytes": 21331370, "sha256": "9c6cc33cb82a6dc87ee21094adfc76682723c2151526bdd72176b07e63efa776", "peMachine": "x64", "authenticodeDirectoryPresent": false},
+    {"file": "R2R System v1.5.3.exe", "version": "1.5.3", "bytes": 26151822, "sha256": "8b8a9327104ddee27076ef8b14c05004af78f1c9590c684d217b0682dd34a06f", "peMachine": "x86", "authenticodeDirectoryPresent": false}
+  ],
+  "staticInspection": "Both Inno Setup 7.0.0.3; local innoextract1.9 cannot decode this newer header. PE resources and source SHA inspected without execution. This is not payload safety or Windows installation validation.",
+  "windowsInstallationVerified": false
+}

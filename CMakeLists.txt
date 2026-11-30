@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(FengYin VERSION 1.1.48 LANGUAGES C CXX)
+project(FengYin VERSION 1.1.49 LANGUAGES C CXX)
 option(FENGYIN_ARCHIVED_VIDEO_RECORDING "Build archived video-recording diagnostics, never for release" OFF)
 add_compile_definitions(FENGYIN_RELEASE_VERSION="${PROJECT_VERSION}")
 
@@ -117,6 +117,15 @@ juce_add_binary_data(FengYinWebAssets SOURCES
     assets/tone-packages/folk-bangdi.fytonepack
     assets/tone-packages/folk-jinghu.fytonepack
     assets/tone-packages/kontakt-kensa.fytonepack
+    assets/tone-packages/sf2-trombone.fytonepack
+    assets/tone-packages/sf2-whistle.fytonepack
+    assets/tone-packages/sf2-panflute.fytonepack
+    assets/tone-packages/sf2-accordion.fytonepack
+    assets/tone-packages/sf2-electronic-1.fytonepack
+    assets/tone-packages/sf2-electronic-2.fytonepack
+    assets/tone-packages/sf2-harmonica.fytonepack
+    assets/tone-packages/sf2-ocarina.fytonepack
+    assets/tone-packages/sf2-beixiao.fytonepack
     assets/tone-packages/kong/erhu.kam
     assets/tone-packages/kong/guzheng.kam
     assets/tone-packages/kong/hulusi.kam
@@ -171,6 +180,12 @@ juce_add_binary_data(FengYinWebAssets SOURCES
     assets/instruments/instrument_kong_sanxian.png
     assets/instruments/instrument_kong_xiao.png
     assets/instruments/instrument_kong_banhu.png
+    assets/instruments/instrument_sf2_whistle.png
+    assets/instruments/instrument_sf2_panflute.png
+    assets/instruments/instrument_sf2_accordion.png
+    assets/instruments/instrument_sf2_synth.png
+    assets/instruments/instrument_sf2_harmonica.png
+    assets/instruments/instrument_sf2_ocarina.png
 )
 
 target_sources(FengYin PRIVATE

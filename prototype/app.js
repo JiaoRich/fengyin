@@ -669,6 +669,7 @@ window.FENGYIN_TONE_MEDIA = {
     "artwork": "instrument_bass_trombone.png",
     "voiceId": "V014_14"
   },
+  "sf2-trombone": {"name":"长号2","artwork":"instrument_tenor_trombone.png","voiceId":"TONE_149_SF2_TROMBONE"},
   "flute": {
     "name": "长笛",
     "artwork": "instrument_flute.png",
@@ -679,6 +680,8 @@ window.FENGYIN_TONE_MEDIA = {
     "artwork": "instrument_piccolo.png",
     "voiceId": "V014_16"
   },
+  "sf2-whistle": {"name":"哨笛","artwork":"instrument_sf2_whistle.png","voiceId":"TONE_149_SF2_WHISTLE"},
+  "sf2-panflute": {"name":"排箫","artwork":"instrument_sf2_panflute.png","voiceId":"TONE_149_SF2_PANFLUTE"},
   "clarinet": {
     "name": "单簧管1",
     "artwork": "instrument_clarinet.png",
@@ -724,6 +727,11 @@ window.FENGYIN_TONE_MEDIA = {
     "artwork": "instrument_cello.png",
     "voiceId": "TONE_147_CELLO2"
   },
+  "sf2-accordion": {"name":"手风琴","artwork":"instrument_sf2_accordion.png","voiceId":"TONE_149_SF2_ACCORDION"},
+  "sf2-electronic-1": {"name":"电音1","artwork":"instrument_sf2_synth.png","voiceId":"TONE_149_SF2_ELECTRONIC_1"},
+  "sf2-electronic-2": {"name":"电音2","artwork":"instrument_sf2_synth.png","voiceId":"TONE_149_SF2_ELECTRONIC_2"},
+  "sf2-harmonica": {"name":"口琴","artwork":"instrument_sf2_harmonica.png","voiceId":"TONE_149_SF2_HARMONICA"},
+  "sf2-ocarina": {"name":"陶笛","artwork":"instrument_sf2_ocarina.png","voiceId":"TONE_149_SF2_OCARINA"},
   "dj-source-35": {
     "name": "#马头琴",
     "artwork": "instrument_cello.png",
@@ -779,6 +787,7 @@ window.FENGYIN_TONE_MEDIA = {
     "artwork": "instrument_kong_xiao.png",
     "voiceId": "TONE_DONGXIAO"
   },
+  "sf2-beixiao": {"name":"北箫","artwork":"instrument_kong_xiao.png","voiceId":"TONE_149_SF2_BEIXIAO"},
   "kong-xun": {
     "name": "埙",
     "artwork": "instrument_kong_xun.png",
@@ -1369,6 +1378,121 @@ new ResizeObserver(entries => {
   entries[0].target.style.setProperty('--scan-span', Math.max(1, columns - 1));
 }).observe($('#preset-grid'));
 
+// Favorites refer to stable catalogue/preset IDs, independently of card order.
+const toneFavoriteKey = 'fengyin-tone-favorites-v1';
+const favoriteLimit = 20;
+const favoriteStar = '<svg class="favorite-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.1 3.8Q12 2 12.9 3.8L15.1 8.2 20 8.9Q22 9.2 20.6 10.6L17 14.1 17.8 19.1Q18.1 21.1 16.3 20.1L12 17.8 7.7 20.1Q5.9 21.1 6.2 19.1L7 14.1 3.4 10.6Q2 9.2 4 8.9L8.9 8.2Z"/></svg>';
+let favoriteIds=[], favoriteNames={}, favoriteCards=new Map(), favoriteLoad=null;
+let favoriteAnchor=null, favoriteFadeFrame=0, favoriteCurrent='';
+function readToneFavorites() {
+  try {
+    const saved=JSON.parse(localStorage.getItem(toneFavoriteKey));
+    const ids=Array.isArray(saved)?saved:saved?.ids;
+    favoriteIds=[...new Set((Array.isArray(ids)?ids:[]).filter(id=>typeof id==='string'&&/^(builtin|custom):.{1,200}$/.test(id)))].slice(0,favoriteLimit);
+    favoriteNames={};
+    for(const id of favoriteIds) if(typeof saved?.names?.[id]==='string') favoriteNames[id]=saved.names[id].slice(0,200);
+  } catch {favoriteIds=[];favoriteNames={};}
+}
+readToneFavorites();
+function saveToneFavorites() {
+  try {localStorage.setItem(toneFavoriteKey,JSON.stringify({version:1,ids:favoriteIds,names:favoriteNames}));return true;}
+  catch {return false;}
+}
+function updateFavoriteFade() {
+  const list=$('#favorite-slots'),max=Math.max(0,list.scrollHeight-list.clientHeight),top=Math.max(0,Math.min(list.scrollTop,max));
+  list.style.setProperty('--fade-top',`${Math.min(33,top)}px`);
+  list.style.setProperty('--fade-bottom',`${Math.min(33,max-top)}px`);
+}
+function scheduleFavoriteFade(){cancelAnimationFrame(favoriteFadeFrame);favoriteFadeFrame=requestAnimationFrame(updateFavoriteFade);}
+function revealFavorite(id) {
+  const list=$('#favorite-slots'),row=list.querySelector(`[data-favorite-id="${CSS.escape(id)}"]`);
+  if(!row)return;
+  const margin=38,top=row.offsetTop,bottom=top+row.offsetHeight,max=Math.max(0,list.scrollHeight-list.clientHeight);
+  if(top<list.scrollTop+(list.scrollTop>0?margin:0))list.scrollTop=Math.max(0,top-margin);
+  else if(bottom>list.scrollTop+list.clientHeight-(list.scrollTop<max?margin:0))list.scrollTop=Math.min(max,bottom-list.clientHeight+margin);
+  updateFavoriteFade();
+}
+function toggleToneFavorite(id) {
+  const card=favoriteCards.get(id);
+  if(!card&&!favoriteIds.includes(id))return;
+  const index=favoriteIds.indexOf(id),current=latestBackendState.activeToneVariantId;
+  if(index>=0) {
+    if(id===current)favoriteAnchor={id,position:index,previous:favoriteIds[(index-1+favoriteIds.length)%favoriteIds.length],next:favoriteIds[(index+1)%favoriteIds.length]};
+    else if(favoriteAnchor&&index<favoriteAnchor.position)favoriteAnchor.position--;
+    favoriteIds.splice(index,1);delete favoriteNames[id];
+  } else {
+    if(favoriteIds.length>=favoriteLimit)return toast('已收藏满20个，请先取消一个收藏');
+    favoriteIds.push(id);favoriteNames[id]=card.name;
+    if(id===current)favoriteAnchor=null;
+  }
+  const persisted=saveToneFavorites();renderPresets();
+  if(index<0)revealFavorite(id);
+  toast(persisted?(index>=0?'已取消收藏，当前音色保持不变':'已加入收藏'):'收藏暂时无法保存，关闭风吟后可能丢失，请检查磁盘空间');
+}
+function cycleToneFavorite(direction) {
+  if(toneLoadInFlight||latestBackendState.pluginLoading||latestBackendState.effectLoading)return;
+  const current=latestBackendState.activeToneVariantId,index=favoriteIds.indexOf(current);
+  let target;
+  if(index>=0) {
+    if(favoriteIds.length<2)return;
+    target=favoriteIds[(index+direction+favoriteIds.length)%favoriteIds.length];
+  } else {
+    if(!favoriteIds.length||favoriteAnchor?.id!==current)return;
+    const remembered=direction<0?favoriteAnchor.previous:favoriteAnchor.next;
+    const position=direction<0?favoriteAnchor.position-1:favoriteAnchor.position;
+    target=favoriteIds.includes(remembered)?remembered:favoriteIds[((position%favoriteIds.length)+favoriteIds.length)%favoriteIds.length];
+  }
+  const card=favoriteCards.get(target);
+  if(!card)return toast('此收藏音色已不可用，可取消收藏后重新添加');
+  favoriteLoad?.(card);
+}
+function renderToneFavorites(cards,load) {
+  favoriteCards=new Map(cards.map(c=>[c.id,c]));favoriteLoad=load;
+  const current=latestBackendState.activeToneVariantId||'',loaded=!!latestBackendState.pluginLoaded;
+  // Only a committed new loaded ID retires the cancelled-current anchor.
+  // A failed request or an intermediate loading/unloaded state does not.
+  if(loaded&&current&&favoriteAnchor&&favoriteAnchor.id!==current)favoriteAnchor=null;
+  const list=$('#favorite-slots'),scroll=list.scrollTop;
+  $('#favorite-count').textContent=`${favoriteIds.length} / ${favoriteLimit}`;
+  list.innerHTML=favoriteIds.map(id=>{
+    const card=favoriteCards.get(id),name=card?.name||favoriteNames[id]||'已移除的音色';
+    return `<div class="favorite-slot ${current===id?'active':''} ${card?'':'unavailable'}" data-favorite-id="${escapeHtml(id)}"><button type="button" class="favorite-load" title="${escapeHtml(name)}${card?'':'（已不可用）'}" ${current===id?'aria-current="true"':''}>${escapeHtml(name)}</button><button type="button" class="favorite-remove" title="取消收藏" aria-label="取消收藏${escapeHtml(name)}">×</button></div>`;
+  }).join('')+(favoriteIds.length<favoriteLimit?'<div class="favorite-slot empty"><button type="button" class="favorite-add">＋ 添加收藏</button></div>':'');
+  list.scrollTop=scroll;
+  const star=$('#performance-favorite'),index=favoriteIds.indexOf(current),card=favoriteCards.get(current);
+  star.innerHTML=favoriteStar;star.hidden=!loaded||!card;
+  star.setAttribute('aria-pressed',String(index>=0));star.title=index>=0?'取消收藏':'收藏当前音色';
+  star.setAttribute('aria-label',`${index>=0?'取消收藏':'收藏'}${card?.name||'当前音色'}`);
+  const retained=index<0&&favoriteAnchor?.id===current;
+  for(const selector of ['#favorite-prev','#favorite-next']){
+    const arrow=$(selector);arrow.hidden=!loaded||(index<0&&!retained);
+    arrow.disabled=toneLoadInFlight||!!latestBackendState.pluginLoading||!!latestBackendState.effectLoading||(retained?favoriteIds.length===0:favoriteIds.length<2);
+    arrow.title=arrow.disabled?'暂无其他可切换的收藏音色':selector.endsWith('prev')?'上一个收藏音色':'下一个收藏音色';
+  }
+  if(loaded&&current!==favoriteCurrent){favoriteCurrent=current;revealFavorite(current);}
+  updateFavoriteFade();scheduleFavoriteFade();
+}
+$('#performance-favorite').addEventListener('click',()=>toggleToneFavorite(latestBackendState.activeToneVariantId));
+$('#favorite-prev').addEventListener('click',()=>cycleToneFavorite(-1));
+$('#favorite-next').addEventListener('click',()=>cycleToneFavorite(1));
+$('#favorite-slots').addEventListener('click',event=>{
+  const row=event.target.closest('[data-favorite-id]'),id=row?.dataset.favoriteId;
+  if(event.target.closest('.favorite-remove')){
+    const position=favoriteIds.indexOf(id);toggleToneFavorite(id);
+    const next=favoriteIds[Math.min(position,favoriteIds.length-1)];
+    $('#favorite-slots').querySelector(next?`[data-favorite-id="${CSS.escape(next)}"] .favorite-load`:'.favorite-add')?.focus({preventScroll:true});
+  } else if(event.target.closest('.favorite-load')) {
+    const card=favoriteCards.get(id);
+    if(card)favoriteLoad?.(card);else toast('此音色已不可用，可取消收藏后重新添加');
+  } else if(event.target.closest('.favorite-add')){
+    showPage('sounds');toast('点击音色卡片右下角的星标添加收藏');
+  }
+});
+$('#favorite-slots').addEventListener('scroll',scheduleFavoriteFade,{passive:true});
+$('#favorite-slots').addEventListener('focusin',event=>{const id=event.target.closest('[data-favorite-id]')?.dataset.favoriteId;if(id)revealFavorite(id);});
+new ResizeObserver(scheduleFavoriteFade).observe($('#favorite-slots'));
+window.addEventListener('storage',event=>{if(event.key===toneFavoriteKey){readToneFavorites();renderPresets();}});
+
 function renderPresets() {
   if (toneCardDrag) return;
   $('#library-tabs').hidden=true; $('#library-context').hidden=true;
@@ -1377,7 +1501,7 @@ function renderPresets() {
   const ranks=new Map(Object.keys(globalThis.FENGYIN_TONE_MEDIA||{}).map((id,index)=>[id,index]));
   const orderedTones=[...publishedTones].sort((a,b)=>(ranks.get(a.id)??1e9)-(ranks.get(b.id)??1e9));
   for (const tone of orderedTones) {
-    const pluginIndex=availableInstruments.findIndex(p=>tone.kind==='kong' ? p.brand==='kong' : tone.kind==='kontakt' ? p.brand==='kontakt' : p.instrumentKey===tone.instrumentKey);
+    const pluginIndex=availableInstruments.findIndex(p=>tone.kind==='kong' ? p.brand==='kong' : tone.kind==='kontakt' ? p.brand==='kontakt' : tone.kind==='sf2' ? p.brand==='sf2' : p.instrumentKey===tone.instrumentKey);
     cards.push({id:`builtin:${tone.id}`,catalogId:tone.id,name:tone.name,
       pluginIndex,styleId:tone.styleId,instrumentKey:tone.instrumentKey,kind:tone.kind,index:-1,missing:pluginIndex<0});
   }
@@ -1397,7 +1521,8 @@ function renderPresets() {
   }
   if (savedRanks.size) cards.sort((a,b)=>(savedRanks.get(a.id)??cards.length)-(savedRanks.get(b.id)??cards.length));
   $('#preset-grid').innerHTML=cards.map(c=>`<section class="instrument-preset-card compact ${(c.djSource || c.catalogId?.startsWith('dj-source-'))?'dj-source-card':''} ${latestBackendState.activeToneVariantId===c.id?'active':''}" data-card-key="${escapeHtml(c.id)}" tabindex="0" role="button">
-    <h3>${escapeHtml(c.name)}</h3><span class="card-drag-handle" draggable="true" title="拖动排序" aria-label="拖动排序">⠿</span>
+    <h3 title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</h3><span class="card-drag-handle" draggable="true" title="拖动排序" aria-label="拖动排序">⠿</span>
+    <button class="tone-favorite" type="button" aria-pressed="${favoriteIds.includes(c.id)}" aria-label="${favoriteIds.includes(c.id)?'取消收藏':'收藏'}${escapeHtml(c.name)}" title="${favoriteIds.includes(c.id)?'取消收藏':'收藏'}">${favoriteStar}</button>
     ${c.index>=0?'<button class="delete-tone" type="button">删除</button>':''}
     ${c.missing?'<small>缺少音源</small>':toneLoadInFlight&&pendingPresetNavigation?.name===c.name?'<small>正在加载…</small>':''}</section>`).join('');
   function load(c) {
@@ -1415,10 +1540,12 @@ function renderPresets() {
   }
   $$('#preset-grid .instrument-preset-card').forEach((el,i)=>{
     el.onclick=e=>{
+      if(e.target.closest('.tone-favorite')){toggleToneFavorite(cards[i].id);$('#preset-grid').querySelector(`[data-card-key="${CSS.escape(cards[i].id)}"] .tone-favorite`)?.focus({preventScroll:true});return;}
       if(e.target.closest('.card-drag-handle')) return;
       if(e.target.closest('.delete-tone')){nativeEvent('deletePreset',{id:cards[i].presetId});return;} load(cards[i]);};
     el.onkeydown=e=>{if(e.target===el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();load(cards[i]);}};
   });
+  renderToneFavorites(cards,load);
   let quick=$('#quick-tones');
   if(!quick){quick=document.createElement('div');quick.id='quick-tones';document.body.appendChild(quick);}
   quick.innerHTML=cards.map((c,i)=>`<button class="${latestBackendState.activeToneVariantId===c.id?'active':''}" data-tone="${i}">${escapeHtml(c.name)}${c.missing?' · 缺少音源':''}</button>`).join('');
@@ -1448,46 +1575,12 @@ function renderPresets() {
   }
 }
 renderPresets();
-let quickHoverTimer;
-let quickReopenBlocked = false;
 function closeQuickTones() {
-  clearTimeout(quickHoverTimer);
   $('#quick-tones')?.classList.remove('open');
   document.body.classList.remove('quick-tones-open');
-  quickReopenBlocked = !!document.querySelector('.nav-item[data-page="sounds"]:hover');
 }
-{
-  const entry=document.querySelector('.nav-item[data-page="sounds"]');
-  const backdrop=document.createElement('div');
-  // Keep the backdrop in the same stacking context as the sidebar. A body-level
-  // overlay otherwise covers the entire z-index:1 app shell, including the
-  // supposedly higher sidebar, and synthesizes repeated leave/enter events.
-  backdrop.id='quick-tones-backdrop';$('.app-shell').appendChild(backdrop);
-  backdrop.onclick=closeQuickTones;
-  const hide=()=>{clearTimeout(quickHoverTimer);quickHoverTimer=setTimeout(()=>{
-    if(entry.matches(':hover') || $('#quick-tones')?.matches(':hover'))return;
-    closeQuickTones();
-  },250);};
-  entry.addEventListener('mouseenter',()=>{
-    clearTimeout(quickHoverTimer);
-    if(quickReopenBlocked || compactMode)return;
-    clearTimeout(quickHoverTimer);quickHoverTimer=setTimeout(()=>{
-      const panel=$('#quick-tones');if(!panel)return;
-      const rect=entry.getBoundingClientRect();
-      panel.style.left=`${rect.right+8}px`;panel.style.top='16px';
-      panel.style.transformOrigin=`left ${rect.top+rect.height/2-16}px`;
-      panel.classList.add('open');document.body.classList.add('quick-tones-open');
-      panel.onmouseenter=()=>clearTimeout(quickHoverTimer);panel.onmouseleave=hide;
-    },180);
-  });
-  entry.addEventListener('mouseleave',()=>{quickReopenBlocked=false;hide();});
-  entry.addEventListener('click',closeQuickTones);
-  document.addEventListener('keydown',e=>{
-    if(e.key==='Escape' && $('#quick-tones')?.classList.contains('open')){
-      e.stopImmediatePropagation();closeQuickTones();
-    }
-  },true);
-}
+// Tone selection stays on the ordinary page; pointer hover must not open an overlay.
+document.querySelector('.nav-item[data-page="sounds"]').addEventListener('click',closeQuickTones);
 
 function updateLibraryContext() {
   const isKong = activeLibraryTab === 'kong';
@@ -2699,7 +2792,7 @@ window.__JUCE__?.backend?.addEventListener('backendState', state => {
   renderBendRange(state);
   $$('#music-tempo [data-tempo]').forEach(button=>{const active=Number(button.dataset.tempo)===Number(state.musicTempoMode??1);button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
   $('#music-tempo').title='调整自动颤音介入和风吟混响预延迟；咬颤保持音色方案设置。';
-  if(!localStorage.getItem('fy-music-tempo-v1-guide')){localStorage.setItem('fy-music-tempo-v1-guide','yes');toast('乐曲速度默认中速：慢速低于80，中速80至120，快速高于120 BPM。可调整自动颤音和混响预延迟。');window.fengyinVoice?.say('MT_GUIDE');}
+  if(!localStorage.getItem('fy-music-tempo-v1-guide')){localStorage.setItem('fy-music-tempo-v1-guide','yes');toast('颤音速度默认中速：慢速低于80，中速80至120，快速高于120 BPM。可调整自动颤音和混响预延迟。');window.fengyinVoice?.say('MT_GUIDE');}
   if (!sessionStorage.getItem('fy-performance-key-v3-notice')) {
     sessionStorage.setItem('fy-performance-key-v3-notice','yes');
     toast('演奏调模式：请先将电吹管设置为C调，再选择演奏调。');
@@ -2856,7 +2949,7 @@ window.__JUCE__?.backend?.addEventListener('backendState', state => {
       renderToneStyleSwitcher();
     }
   }
-  const nextPresetSignature = JSON.stringify([publishedTones,savedPresets, availableInstruments, state.kongInstruments, state.kongLibrary, !!state.scanning,state.activeToneVariantId,!!state.pluginLoading]);
+  const nextPresetSignature = JSON.stringify([publishedTones,savedPresets, availableInstruments, state.kongInstruments, state.kongLibrary, !!state.scanning,state.activeToneVariantId,!!state.pluginLoading,!!state.pluginLoaded,!!state.effectLoading]);
   if (nextPresetSignature !== presetListSignature) {
     presetListSignature = nextPresetSignature;
     renderPresets();
@@ -2928,6 +3021,7 @@ window.__JUCE__?.backend?.addEventListener('containerInstrumentResult', result =
 });
 function completeToneLoad(){
   toneLoadInFlight=false;
+  queueMicrotask(renderPresets);
   const next=queuedToneLoad;queuedToneLoad=null;
   if(next)setTimeout(next,100);
 }
@@ -3090,7 +3184,7 @@ nativeEvent('requestSuperLowLatencyStatus');
 renderSmartAdapter({});
 renderTechniqueMappings();
 clearInstrumentArtwork();
-$('.prototype-note').textContent = '风吟 1.1.48 · 本地运行，不会上传个人资料。';
+$('.prototype-note').textContent = '风吟 1.1.49 · 本地运行，不会上传个人资料。';
 if (!window.__JUCE__?.backend?.emitEvent) {
   availableInstruments = [
     {name:'SWAM Violin',label:'SWAM Violin',chineseName:'小提琴',instrumentKey:'violin',brand:'swam',isSwam:true},

@@ -5,7 +5,7 @@
   #define OutputDir "."
 #endif
 #ifndef AppVersion
-  #define AppVersion "1.1.48"
+  #define AppVersion "1.1.49"
 #endif
 #ifndef ChineseMessages
   #define ChineseMessages "compiler:Languages\ChineseSimplified.isl"
@@ -48,7 +48,9 @@ Name: "desktopicon"; Description: "在桌面创建快捷方式"; GroupDescriptio
 Name: "C:\fengyin\SF2"; Permissions: users-modify; Flags: uninsneveruninstall
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "MicrosoftEdgeWebView2RuntimeInstallerX64.exe,sf2-resources\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Hash-named submitted resources are shared with user SF2 imports. Keep on uninstall.
+Source: "{#SourceDir}\sf2-resources\*.sf2"; DestDir: "C:\fengyin\SF2"; Flags: ignoreversion uninsneveruninstall
 Source: "{#SourceDir}\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
 [Icons]
@@ -56,6 +58,7 @@ Name: "{group}\风吟"; Filename: "{app}\FengYin.exe"
 Name: "{group}\安装 ASIO4ALL 低延迟组件"; Filename: "{app}\components\ASIO4ALL\ASIO4ALL_2_22.exe"
 Name: "{group}\安装 VB-CABLE 网页声音组件"; Filename: "{app}\components\VB-CABLE\VBCABLE_Setup_x64.exe"
 Name: "{group}\安装 Fresh Air 音色效果器"; Filename: "{app}\components\Fresh Air\Setup Fresh Air v1.0.8.exe"
+Name: "{group}\修复肯萨 KeySpace 组件"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\components\KeySpace\Install-KeySpace.ps1"" -PackageDirectory ""{app}\components\KeySpace"""
 Name: "{autodesktop}\风吟"; Filename: "{app}\FengYin.exe"; Tasks: desktopicon
 
 [InstallDelete]
@@ -257,6 +260,9 @@ begin
   if CurStep <> ssPostInstall then Exit;
   PrepareVCRuntime();
   PrepareFabFilter();
+  WizardForm.StatusLabel.Caption := '正在安装肯萨 KeySpace 音色组件…';
+  RunRequiredComponent('{sys}\WindowsPowerShell\v1.0\powershell.exe',
+    '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{app}\components\KeySpace\Install-KeySpace.ps1" -PackageDirectory "{app}\components\KeySpace"', '');
   { Capture the interactive user's defaults, not the elevated administrator's. }
   if not ExecAsOriginalUser(ExpandConstant('{app}\FengYinAudioWatchdog.exe'), '--snapshot-install', '',
       SW_HIDE, ewWaitUntilTerminated, ResultCode) then

@@ -2141,6 +2141,7 @@ void MainComponent::timerCallback()
             item->setProperty("styleId", utf8(tone.styleId.data()));
             item->setProperty("kind", (tone.kind == fengyin::PublishedToneKind::kongProject || tone.kind == fengyin::PublishedToneKind::kongPackage) ? "kong"
                 : tone.kind == fengyin::PublishedToneKind::kontaktPackage ? "kontakt"
+                : tone.kind == fengyin::PublishedToneKind::sf2Package ? "sf2"
                 : tone.kind == fengyin::PublishedToneKind::swamPackage ? "package" : "swam");
             item->setProperty("assetName", utf8(tone.assetName.data()));
             publishedTones.add(juce::var(item.release()));
@@ -2622,7 +2623,7 @@ void MainComponent::loadPublishedTone(const juce::String& catalogueId)
         return;
     }
 
-    if (definition->kind == fengyin::PublishedToneKind::swamPackage || definition->kind == fengyin::PublishedToneKind::kongPackage || definition->kind == fengyin::PublishedToneKind::kontaktPackage)
+    if (definition->kind == fengyin::PublishedToneKind::swamPackage || definition->kind == fengyin::PublishedToneKind::kongPackage || definition->kind == fengyin::PublishedToneKind::kontaktPackage || definition->kind == fengyin::PublishedToneKind::sf2Package)
     {
         std::optional<fengyin::SoundPreset> imported;
         if (const auto cached = publishedPresetCache.find(catalogueId); cached != publishedPresetCache.end())
