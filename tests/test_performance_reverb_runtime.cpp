@@ -57,24 +57,81 @@ void testPerformanceReverbPlugin(const juce::String& path,const juce::String& ou
         assert(energy>1);std::cout<<"Mix "<<value<<" energy "<<energy<<std::endl;
     }
     assert(out.getChildFile("description.xml").replaceWithText(description.createXml()->toString()));
-    // Every built-in ships a settled 20% component/controller state. Load each
-    // exact package in the actual plugin, not only its metadata or a fake effect.
-    int count=0,maxLatency=0;
-    for(const auto& tone:fengyin::publishedToneCatalog) {
-        // The nine submitted SF2 chains keep their own mix and effects. They
-        // have separate actual full-chain checks, never the old 20% policy.
-        if(tone.kind==fengyin::PublishedToneKind::sf2Package)continue;
+    // Test the audible insert of every published package, including chains
+    // which have a second, intentionally bypassed reverb or a following insert.
+    juce::OwnedArray<juce::PluginDescription> keyTypes;
+    auto keyPath=juce::SystemStats::getEnvironmentVariable("FENGYIN_KEYSPACE_VST3",{});
+    auto keyFile=juce::File(keyPath);
+    if(keyFile.getParentDirectory().getParentDirectory().getFileName()=="Contents")
+        keyFile=keyFile.getParentDirectory().getParentDirectory().getParentDirectory();
+    scanner.findAllTypesForFile(keyTypes,keyFile.getFullPathName());
+    assert(keyTypes.size() && fengyin::performanceReverbType(*keyTypes[0])==fengyin::PerformanceReverbType::keySpace);
+    auto keyPlugin=formats.createPluginInstance(*keyTypes[0],48000,128,error);
+    assert(keyPlugin);
+    keyPlugin->setPlayConfigDetails(2,2,48000,128);keyPlugin->prepareToPlay(48000,128);
+    int fabCount=0,keyCount=0;
+    juce::Array<juce::var> results;
+    for(const auto& tone:fengyin::publishedToneCatalog){
         auto preset=fengyin::TonePackage::read(root.getChildFile("assets/tone-packages/"+juce::String(tone.assetName.data())),error);
-        assert(preset && preset->performanceReverb && std::abs(preset->reverbMix-.2f)<.0001f);
-        juce::PluginDescription required;
-        const auto effectXml=juce::parseXML(preset->effects.back().descriptionXml);
-        assert(effectXml && required.loadFromXml(*effectXml));
-        std::cout<<tone.id.data()<<" Pro-R2 required="<<required.version<<" scanned="<<description.version<<std::endl;
-        assert(required.uniqueId==description.uniqueId && fengyin::djEffectVersionCompatible(required,description));
-        const auto& bytes=preset->effects.back().state;p->setStateInformation(bytes.getData(),int(bytes.getSize()));
-        flush();assert(std::abs(mix->getValue()-.2f)<.0001f);maxLatency=std::max(maxLatency,p->getLatencySamples());++count;
+        assert(preset);
+        fengyin::applyPublishedReverbDefault(tone.kind,*preset);
+        assert(preset->performanceReverb && std::abs(preset->reverbMix-.2f)<1e-5f);
+        int targets=0;
+        for(const auto& fx:preset->effects){
+            auto xml=juce::parseXML(fx.descriptionXml);juce::PluginDescription required;
+            assert(xml && required.loadFromXml(*xml));
+            auto kind=fengyin::performanceReverbType(required);
+            if(fx.bypassed || kind==fengyin::PerformanceReverbType::other)continue;
+            ++targets;
+            const bool isFab=kind==fengyin::PerformanceReverbType::proR2;
+            auto& actual=isFab?*p:*keyPlugin;
+            assert(required.uniqueId==(isFab?description.uniqueId:keyTypes[0]->uniqueId));
+            actual.setStateInformation(fx.state.getData(),int(fx.state.getSize()));
+            auto* wet=fengyin::performanceMixParameter(required,actual);assert(wet);
+            auto process=[&](){juce::AudioBuffer<float> data(2,128);data.clear();juce::MidiBuffer events;actual.processBlock(data,events);};
+            process();
+            for(float value:{.2f,0.f,.8f,1.f,.2f}){
+                std::vector<float> original;
+                for(auto* param:actual.getParameters())original.push_back(param->getValue());
+                wet->setValueNotifyingHost(value);process();
+                assert(std::abs(wet->getValue()-value)<.0002f);
+                size_t j=0;for(auto* param:actual.getParameters()){
+                    if(param!=wet && !param->isMetaParameter() && param->isAutomatable())
+                        assert(std::abs(param->getValue()-original[j])<1e-5f);
+                    ++j;
+                }
+            }
+            auto response=[&](float wetValue){
+                // Fresh plugin instance per measurement excludes previous tails.
+                auto instance=formats.createPluginInstance(isFab?description:*keyTypes[0],48000,128,error);assert(instance);
+                instance->setPlayConfigDetails(2,2,48000,128);instance->prepareToPlay(48000,128);
+                instance->setStateInformation(fx.state.getData(),int(fx.state.getSize()));
+                auto* param=fengyin::performanceMixParameter(required,*instance);assert(param);
+                param->setValueNotifyingHost(wetValue);
+                std::vector<float> signal;juce::MidiBuffer events;juce::AudioBuffer<float> audio(2,128);
+                for(int block=0;block<200;++block){
+                    audio.clear();
+                    if(block>=8 && block<22)for(int n=0;n<128;++n)
+                        for(int ch=0;ch<2;++ch)audio.setSample(ch,n,.2f*std::sin(float(128*block+n)*.071f));
+                    instance->processBlock(audio,events);
+                    auto* data=audio.getReadPointer(0);
+                    signal.insert(signal.end(),data,data+128);
+                }
+                instance->releaseResources();return signal;
+            };
+            auto dry=response(0),room=response(.8f);double difference=0;
+            for(size_t j=0;j<dry.size();++j){assert(std::isfinite(dry[j]) && std::isfinite(room[j]));difference+=std::pow(double(dry[j])-room[j],2);}
+            assert(difference>1e-6);
+            juce::DynamicObject::Ptr row=new juce::DynamicObject();
+            row->setProperty("id",juce::String(tone.id.data()));row->setProperty("effect",required.name);row->setProperty("pcmDifference",difference);
+            results.add(juce::var(row.get()));
+            if(isFab)++fabCount;else ++keyCount;
+        }
+        assert(targets==1);
     }
-    assert(count==60);std::cout<<"60 exact package Pro-R2 states restored at 20%; maximum reported latency samples="<<maxLatency<<std::endl;
+    assert(fabCount==63 && keyCount==6 && results.size()==69);
+    assert(out.getChildFile("all-69-reverb.json").replaceWithText(juce::JSON::toString(juce::var(results))));
+    keyPlugin->releaseResources();
     p->releaseResources();
     testActualReverbHost(description,roundtrip);
     std::cout<<"Actual Pro-R2 production async host restore, immediate save, 0/20/80/100%, bypass and failed replacement PASS"<<std::endl;

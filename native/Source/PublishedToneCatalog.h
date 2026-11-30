@@ -7,6 +7,17 @@ namespace fengyin
 {
 enum class PublishedToneKind { swamStyle, swamPackage, kongProject, kongPackage, kontaktPackage, sf2Package };
 
+// Built-in defaults apply at catalogue selection only. Imported and user-saved
+// programs retain their own Mix, including zero. Keep original package bytes.
+template<class Preset>
+inline void applyPublishedReverbDefault(PublishedToneKind kind, Preset& preset)
+{
+    if (kind == PublishedToneKind::sf2Package) {
+        preset.performanceReverb = true;
+        preset.reverbMix = .2f;
+    }
+}
+
 struct PublishedToneDefinition
 {
     std::string_view id;

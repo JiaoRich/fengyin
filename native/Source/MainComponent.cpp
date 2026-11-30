@@ -2640,6 +2640,7 @@ void MainComponent::loadPublishedTone(const juce::String& catalogueId)
         publishedPresetCache[catalogueId] = *imported;
         }
         auto preset = *imported;
+        fengyin::applyPublishedReverbDefault(definition->kind,preset);
         preset.id = utf8(definition->id.data());
         preset.name = utf8(definition->name.data());
         preset.studioDraft = false;

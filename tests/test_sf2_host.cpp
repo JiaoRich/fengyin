@@ -29,7 +29,7 @@ static void verifyPortableEffectResolution() {
 }
 // A newer official runtime must restore the actual saved knob values, not
 // merely accept a nonempty state or render a default reverb preset.
-static void assertKeySpaceParameters(const juce::MemoryBlock& saved,const juce::MemoryBlock& captured) {
+static void assertKeySpaceParameters(const juce::MemoryBlock& saved,const juce::MemoryBlock& captured,double expectedMix=-1) {
  auto component=[](const juce::MemoryBlock& bytes) {
     auto outer=juce::AudioProcessor::getXmlFromBinary(bytes.getData(),int(bytes.getSize()));
     assert(outer && outer->hasTagName("VST3PluginState"));
@@ -46,7 +46,8 @@ static void assertKeySpaceParameters(const juce::MemoryBlock& saved,const juce::
     }
     const auto id=param->getStringAttribute("id");
     auto* restored=after->getChildByAttribute("id",id);assert(restored);
-    const auto delta=std::abs(param->getDoubleAttribute("value")-restored->getDoubleAttribute("value"));
+    const auto wanted=(id=="reverbMix" && expectedMix>=0)?expectedMix:param->getDoubleAttribute("value");
+    const auto delta=std::abs(wanted-restored->getDoubleAttribute("value"));
     if(delta>1e-5)std::cerr<<"KeySpace parameter not restored: "<<id<<" delta="<<delta<<std::endl;
     assert(delta<=1e-5);++checked;
  }
@@ -365,10 +366,18 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
         }
         // This is the same transactional options used by MainComponent::loadPreset:
         // the actual private VST3 and ALL of this exact package's serial effects.
+        applyPublishedReverbDefault(tone.kind,*preset);
         PluginHostEngine::Sf2LoadOptions exact{preset->effects,preset->performanceReverb,preset->reverbMix};
         if(dryDiagnostic){exact.effects.clear();exact.performanceReverb=false;exact.reverbMix=0;}
         std::cout<<"Loading submitted package: "<<tone.id.data()<<" effects="<<exact.effects.size()<<std::endl;
         load(preset->instrumentState,true,exact);Sf2HostTestAccess::prepare(*host);Sf2HostTestAccess::render(*host,10);
+        if(!dryDiagnostic){
+            assert(host->performanceReverbAvailable());
+            for(float value:{.2f,0.f,.8f,1.f,.2f}){
+                assert(host->setPerformanceReverbMix(value));
+                Sf2HostTestAccess::render(*host,3);assert(std::abs(host->getPerformanceReverbMix()-value)<.0002f);
+            }
+        }
         auto captured=host->captureInstrumentState();const auto actual=sf2::State::decode(captured.getData(),int(captured.getSize()));
         assert(actual && actual->ready && actual->hash==expected->hash && actual->bank==expected->bank && actual->program==expected->program);
         // A supported decimal 0.01 step can round by one float ULP during
@@ -379,7 +388,7 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
         for(size_t i=0;i<effects.size();++i){
             assert(effects[i].bypassed==preset->effects[i].bypassed);assert(effects[i].state.getSize()>32);
             if(juce::parseXML(preset->effects[i].descriptionXml)->getStringAttribute("name")=="KeySpace")
-                sf2_test::assertKeySpaceParameters(preset->effects[i].state,effects[i].state);
+                sf2_test::assertKeySpaceParameters(preset->effects[i].state,effects[i].state,.2);
         }
         double peak=0;host->breathChanged(.8f,stamp());host->noteOn(69,.01f,stamp());const auto first=Sf2HostTestAccess::render(*host,200,&peak);
         assert(first>1e-8);
@@ -413,11 +422,12 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
         kensaMaster->setToneStyle(settings);host->setMasterOutputService(kensaMaster.get());
         PluginHostEngine::Sf2LoadOptions options{kensa->effects,kensa->performanceReverb,kensa->reverbMix};
         load(vstState(state),true,options);Sf2HostTestAccess::prepare(*host);
+        assert(host->performanceReverbAvailable());assert(host->setPerformanceReverbMix(.8f));Sf2HostTestAccess::render(*host,8);
         const auto effects=host->captureEffectChain();assert(effects.size()==kensa->effects.size());int checked=0;
         for(size_t i=0;i<effects.size();++i) {
             assert(effects[i].bypassed==kensa->effects[i].bypassed);
             if(juce::parseXML(kensa->effects[i].descriptionXml)->getStringAttribute("name")=="KeySpace") {
-                sf2_test::assertKeySpaceParameters(kensa->effects[i].state,effects[i].state);++checked;
+                sf2_test::assertKeySpaceParameters(kensa->effects[i].state,effects[i].state,.8);++checked;
             }
         }
         assert(checked==1);host->breathChanged(.8f,stamp());host->noteOn(69,.8f,stamp());assert(Sf2HostTestAccess::render(*host)>1e-8);

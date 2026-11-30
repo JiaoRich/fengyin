@@ -263,6 +263,9 @@ private:
         juce::AudioProcessorGraph::Node::Ptr node;
         juce::PluginDescription description;
     };
+    static int findReverbSlot(const std::vector<EffectSlot>&,const juce::AudioProcessorGraph::Node* previous=nullptr);
+    bool protectedReverbSlot(size_t index) const noexcept;
+    juce::AudioProcessorGraph::Node* controlledReverbNode=nullptr; // Owned by effectNodes.
     std::vector<EffectSlot> effectNodes;
     MasterOutputService* masterOutputService = nullptr;
     bool performanceReverbEnabled = false; // Message thread, changed while graph paused.

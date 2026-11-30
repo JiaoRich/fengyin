@@ -37,4 +37,37 @@ inline juce::AudioProcessorParameter* proR2MixParameter(juce::AudioProcessor& pr
     }
     return nullptr;
 }
+
+enum class PerformanceReverbType { other, proR2, keySpace };
+inline PerformanceReverbType performanceReverbType(const juce::PluginDescription& d)
+{
+    if(d.manufacturerName.trim().equalsIgnoreCase("FabFilter") && d.name.containsIgnoreCase("Pro-R 2"))
+        return PerformanceReverbType::proR2;
+    if(d.manufacturerName.trim().equalsIgnoreCase("KeySolutions") && d.name.trim().equalsIgnoreCase("KeySpace"))
+        return PerformanceReverbType::keySpace;
+    return PerformanceReverbType::other;
+}
+inline juce::AudioProcessorParameter* performanceMixParameter(const juce::PluginDescription& d,juce::AudioProcessor& processor)
+{
+    const auto type=performanceReverbType(d);
+    if(type==PerformanceReverbType::proR2)return proR2MixParameter(processor);
+    if(type!=PerformanceReverbType::keySpace)return nullptr;
+    // KeySpace stores its linear 0..1 wet/dry parameter as reverbMix.
+    // JUCE VST3 exposes the hashed parameter ID in the host, not the XML name.
+    const auto hash=static_cast<juce::uint32>(juce::String("reverbMix").hashCode());
+    juce::AudioProcessorParameter* named=nullptr;
+    for(auto* parameter:processor.getParameters()){
+        auto* hosted=dynamic_cast<juce::HostedAudioProcessorParameter*>(parameter);
+        if(hosted){
+            const auto id=hosted->getParameterID();
+            if(id=="reverbMix" || id==juce::String(hash) || id==juce::String(hash & 0x7fffffffU))return parameter;
+        }
+        const auto name=parameter->getName(128).trim().toLowerCase().retainCharacters("abcdefghijklmnopqrstuvwxyz");
+        if(name=="mix" || name=="reverbmix" || name=="drywet" || name=="wetdry"){
+            if(named)return nullptr;
+            named=parameter;
+        }
+    }
+    return named;
+}
 }

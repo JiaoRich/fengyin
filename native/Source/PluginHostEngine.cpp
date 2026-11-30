@@ -597,7 +597,7 @@ void PluginHostEngine::parkCurrentContainer()
     for (const auto& effect : effectNodes) graph->removeNode(effect.node->nodeID);
     effectNodes.clear();
     if(instrumentToneNode)graph->removeNode(instrumentToneNode->nodeID);
-    instrumentToneNode=nullptr;performanceReverbMix=nullptr;
+    instrumentToneNode=nullptr;controlledReverbNode=nullptr;performanceReverbMix=nullptr;
     auto entry = std::make_shared<CachedContainer>();
     entry->graph = std::move(graph);
     entry->instrument = instrumentNode;
@@ -621,6 +621,7 @@ void PluginHostEngine::loadSf2Async(const juce::PluginDescription& description,d
         juce::AudioProcessorGraph::Node::Ptr instrument,output,midi,tone;
         std::vector<EffectSlot> effects;
         std::vector<juce::PluginDescription> descriptions;
+        int reverbSlot=-1;
         juce::AudioProcessorParameter* mix=nullptr;
         LoadCallback done;
     };
@@ -657,17 +658,20 @@ void PluginHostEngine::loadSf2Async(const juce::PluginDescription& description,d
                 });return;
         }
         if(options.performanceReverb) {
-            if(prepared->effects.empty() || !masterOutputService
-                || prepared->effects.back().description.manufacturerName!="FabFilter"
-                || !prepared->effects.back().description.name.containsIgnoreCase("Pro-R 2")
-                || !(prepared->mix=proR2MixParameter(*prepared->effects.back().node->getProcessor()))) {
+            prepared->reverbSlot=findReverbSlot(prepared->effects);
+            if(!masterOutputService || prepared->reverbSlot<0 ||
+               !(prepared->mix=performanceMixParameter(prepared->effects[size_t(prepared->reverbSlot)].description,
+                    *prepared->effects[size_t(prepared->reverbSlot)].node->getProcessor()))) {
                 fail(juce::String::fromUTF8("SF2 混响依赖未完整恢复，原音色保留"));return;
             }
             prepared->tone=prepared->graph->addNode(std::make_unique<InstrumentToneProcessor>(*masterOutputService));
             prepared->mix->setValueNotifyingHost(juce::jlimit(0.f,1.f,options.reverbMix));
         }
         std::vector<juce::AudioProcessorGraph::Node::Ptr> chain;
-        for(const auto& effect:prepared->effects){if(options.performanceReverb && &effect==&prepared->effects.back())chain.push_back(prepared->tone);chain.push_back(effect.node);}
+        for(const auto& effect:prepared->effects)chain.push_back(effect.node);
+        // These SF2 packages originally ran FengYin tone processing after their
+        // serial inserts. Keep that order and only omit its second reverb.
+        if(options.performanceReverb)chain.push_back(prepared->tone);
         if(!prepared->graph->addConnection({{prepared->midi->nodeID,juce::AudioProcessorGraph::midiChannelIndex},
              {prepared->instrument->nodeID,juce::AudioProcessorGraph::midiChannelIndex}})
              || !connectSerialEffects(*prepared->graph,prepared->instrument,chain,prepared->output)) {
@@ -692,6 +696,7 @@ void PluginHostEngine::loadSf2Async(const juce::PluginDescription& description,d
                 graph=std::move(prepared->graph);instrumentNode=prepared->instrument;audioOutputNode=prepared->output;midiInputNode=prepared->midi;
                 effectNodes=std::move(prepared->effects);instrumentToneNode=prepared->tone;
                 performanceReverbEnabled=options.performanceReverb;performanceReverbMix=prepared->mix;
+                controlledReverbNode=prepared->reverbSlot>=0?effectNodes[size_t(prepared->reverbSlot)].node.get():nullptr;
                 currentDescription=description;sf2Mode.store(true);setKongExpressionMode(false);
                 player.instrumentEffectsInGraph.store(options.performanceReverb);player.detailedTiming.instrument.store(instrumentNode->getProcessor());
                 resolveTechniqueParameters();resolveInstrumentModelParameter();releaseBaseline=captureToneParameters();previousReleaseParameters.clear();
@@ -771,7 +776,7 @@ void PluginHostEngine::unload()
     effectEditorWindow.reset();
     effectNodes.clear();
     djTrackNode=nullptr;djBusNode=nullptr;djOutputNode=nullptr;djSource={};djSourceActive.store(false);djBreathRoute.store(0);
-    instrumentToneNode=nullptr;performanceReverbMix=nullptr;performanceReverbEnabled=false;
+    instrumentToneNode=nullptr;controlledReverbNode=nullptr;performanceReverbMix=nullptr;performanceReverbEnabled=false;
     player.instrumentEffectsInGraph.store(false,std::memory_order_release);
     instrumentNode = nullptr;
     audioOutputNode = nullptr;
@@ -1074,7 +1079,8 @@ void PluginHostEngine::loadEffectAsync(const juce::PluginDescription& descriptio
             const ScopedGraphPause pause(graph.get());
             auto effectNode = graph->addNode(std::move(instance));
             // New inserts belong before the preserved source return bus.
-            const auto insertAt = (usesDjSource() || performanceReverbEnabled) && !effectNodes.empty() ? effectNodes.size()-1 : effectNodes.size();
+            size_t insertAt=effectNodes.size();
+            for(size_t i=0;i<effectNodes.size();++i)if(protectedReverbSlot(i)){insertAt=i;break;}
             effectNodes.insert(effectNodes.begin()+static_cast<std::ptrdiff_t>(insertAt), { effectNode, description });
             if (! rebuildConnections())
             {
@@ -1149,7 +1155,7 @@ juce::var PluginHostEngine::describeEffectChain() const
         row->setProperty("version", effect.description.version);
         row->setProperty("bypassed", effect.node->isBypassed());
         row->setProperty("latencySamples", effect.node->getProcessor()->getLatencySamples());
-        row->setProperty("fixedBus", (usesDjSource() || performanceReverbEnabled) && &effect == &effectNodes.back());
+        row->setProperty("fixedBus", protectedReverbSlot(size_t(&effect-effectNodes.data())));
         result.add(juce::var(row));
     }
     return result;
@@ -1158,7 +1164,7 @@ juce::var PluginHostEngine::describeEffectChain() const
 bool PluginHostEngine::removeEffectAt(int index)
 {
     if (index < 0 || static_cast<size_t>(index) >= effectNodes.size() || ! graph) return false;
-    if ((usesDjSource() || performanceReverbEnabled) && static_cast<size_t>(index)+1 == effectNodes.size()) return false;
+    if (protectedReverbSlot(size_t(index))) return false;
     ++effectLoadGeneration;
     const ScopedGraphPause pause(graph.get());
     effectEditorWindow.reset();
@@ -1173,8 +1179,7 @@ bool PluginHostEngine::moveEffect(int index, int destination)
 {
     if (index < 0 || destination < 0 || static_cast<size_t>(index) >= effectNodes.size()
         || static_cast<size_t>(destination) >= effectNodes.size()) return false;
-    if ((usesDjSource() || performanceReverbEnabled) && (static_cast<size_t>(index)+1 == effectNodes.size()
-        || static_cast<size_t>(destination)+1 == effectNodes.size())) return false;
+    if (protectedReverbSlot(size_t(index)) || protectedReverbSlot(size_t(destination))) return false;
     ++effectLoadGeneration;
     const ScopedGraphPause pause(graph.get());
     auto slot = effectNodes[static_cast<size_t>(index)];
@@ -1374,18 +1379,38 @@ bool PluginHostEngine::configureDjSource(const DjSourceProfile& profile)
     return true;
 }
 
+int PluginHostEngine::findReverbSlot(const std::vector<EffectSlot>& slots,const juce::AudioProcessorGraph::Node* previous)
+{
+    int active=-1, first=-1, prior=-1, activeCount=0;
+    for(size_t i=0;i<slots.size();++i){
+        const auto& slot=slots[i];
+        if(performanceReverbType(slot.description)==PerformanceReverbType::other)continue;
+        if(first<0)first=static_cast<int>(i);
+        if(slot.node.get()==previous)prior=static_cast<int>(i);
+        if(!slot.node->isBypassed()){active=static_cast<int>(i);++activeCount;}
+    }
+    if(activeCount==1)return active;
+    if(prior>=0 && (activeCount==0 || !slots[size_t(prior)].node->isBypassed()))return prior;
+    return activeCount==0?first:-1;
+}
+bool PluginHostEngine::protectedReverbSlot(size_t i) const noexcept
+{
+    return i<effectNodes.size() && ((usesDjSource() && i+1==effectNodes.size())
+        || (performanceReverbEnabled && effectNodes[i].node.get()==controlledReverbNode));
+}
+
 void PluginHostEngine::configurePerformanceReverb(bool enabled)
 {
     const ScopedGraphPause pause(graph.get());
     performanceReverbEnabled=enabled;
+    controlledReverbNode=nullptr;
     performanceReverbMix=nullptr;
     player.instrumentEffectsInGraph.store(false,std::memory_order_release);
 }
 
 bool PluginHostEngine::performanceReverbAvailable() const noexcept
 {
-    return performanceReverbEnabled && performanceReverbMix && !effectNodes.empty()
-        && !effectNodes.back().node->isBypassed();
+    return performanceReverbEnabled && performanceReverbMix && controlledReverbNode && !controlledReverbNode->isBypassed();
 }
 float PluginHostEngine::getPerformanceReverbMix() const noexcept
 {
@@ -1406,9 +1431,12 @@ bool PluginHostEngine::rebuildConnections()
     performanceReverbMix=nullptr;
     player.instrumentEffectsInGraph.store(false,std::memory_order_release);
     if(performanceReverbEnabled) {
-        if(effectNodes.empty() || effectNodes.back().description.manufacturerName!="FabFilter"
-            || !effectNodes.back().description.name.containsIgnoreCase("Pro-R 2")) return false;
-        performanceReverbMix=proR2MixParameter(*effectNodes.back().node->getProcessor());
+        const int target=findReverbSlot(effectNodes,controlledReverbNode);
+        controlledReverbNode=nullptr;
+        if(target<0)return false;
+        auto& slot=effectNodes[size_t(target)];
+        controlledReverbNode=slot.node.get();
+        performanceReverbMix=performanceMixParameter(slot.description,*slot.node->getProcessor());
         if(!performanceReverbMix) return false;
         if(!usesDjSource() && !instrumentToneNode) {
             if(!masterOutputService)return false;
@@ -1434,9 +1462,10 @@ bool PluginHostEngine::rebuildConnections()
     }
     std::vector<juce::AudioProcessorGraph::Node::Ptr> chain;
     for (const auto& slot : effectNodes) {
-        if(performanceReverbEnabled && &slot==&effectNodes.back())chain.push_back(instrumentToneNode);
+        if(performanceReverbEnabled && !sf2Mode.load() && &slot==&effectNodes.back())chain.push_back(instrumentToneNode);
         chain.push_back(slot.node);
     }
+    if(performanceReverbEnabled && sf2Mode.load())chain.push_back(instrumentToneNode);
     player.instrumentEffectsInGraph.store(performanceReverbEnabled,std::memory_order_release);
     return midiConnected && connectSerialEffects(*graph, instrumentNode, chain, audioOutputNode);
 }

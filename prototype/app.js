@@ -2846,7 +2846,7 @@ window.__JUCE__?.backend?.addEventListener('backendState', state => {
     const mix=['#performance-reverb','#reverb-mix'].includes(id);
     const oldRoom=['#reverb-room','#reverb-damping','#reverb-width'].includes(id);
     control.disabled=mix ? (externalReverb?!reverbReady:sourceEffects) : sourceEffects || (externalReverb&&oldRoom);
-    control.title=externalReverb&&oldRoom?'请在调音师的肥波混响界面调节':control.disabled?'当前效果尚不可调节':'';
+    control.title=externalReverb&&oldRoom?'请在调音师中打开此方案的混响插件调节':control.disabled?'当前效果尚不可调节':'';
     if(mix)control.max=externalReverb?'100':'60';
   }
   $$('[data-expert]').forEach(control=> {

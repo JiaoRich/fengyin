@@ -165,7 +165,9 @@ $FabFilterEvidence = Join-Path $ProjectRoot "fabfilter-install-test\first.json"
 if (-not (Test-Path -LiteralPath $FabFilterEvidence)) { throw "Missing actual FabFilter installation evidence" }
 $FabFilterPlugin = (Get-Content -LiteralPath $FabFilterEvidence -Raw | ConvertFrom-Json).plugin
 if (-not (Test-Path -LiteralPath $FabFilterPlugin)) { throw "Installed Pro-R 2 plugin is missing" }
-Invoke-Checked "60 exact package Pro-R2 Mix and full state restore" {
+$env:FENGYIN_KEYSPACE_VST3 = (Get-Content -LiteralPath (Join-Path $ProjectRoot "keyspace-install-test/installed.json") -Raw | ConvertFrom-Json).plugin
+if (-not (Test-Path -LiteralPath $env:FENGYIN_KEYSPACE_VST3)) { throw "Actual KeySpace plugin missing" }
+Invoke-Checked "All 69 actual active reverb routes, parameter isolation and wet/dry PCM" {
     & (Join-Path $BuildDir "Release\FengYinDjHostTests.exe") --reverb-plugin $FabFilterPlugin (Join-Path $BuildDir "evidence\performance-reverb")
 }
 $Sf2TestSource = Join-Path $BuildDir '音源 中文😀测试.sf2'
