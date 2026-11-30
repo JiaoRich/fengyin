@@ -24,5 +24,5 @@ jobs:
           github-token: ${{ github.token }}
           run-id: 46507715561
       - name: Run verified final installer and check installed files
-        shell: pwsh
+        shell: powershell
         run: ./scripts/ci_actual_installer.ps1

@@ -1,4 +1,5 @@
-$ErrorActionPreference='Stop'
+﻿$ErrorActionPreference='Stop'
+Write-Host "Installer parent: $($PSVersionTable.PSEdition), $($PSVersionTable.PSVersion)"
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Disposable CI account required' }
 $setup=@(Get-ChildItem tested-installer -File -Filter '*.exe')
 if ($setup.Count -ne 1 -or (Get-FileHash -LiteralPath $setup[0].FullName).Hash -ne 'b07e5d99e853ca1b82c6c77a5579bf86bcc9e36cd6c26928dd412ea4e8a86c23') { throw 'Installer SHA mismatch' }
