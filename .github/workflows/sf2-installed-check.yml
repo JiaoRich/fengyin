@@ -14,7 +14,7 @@ jobs:
         with:
           lfs: true
       - name: Exact submitted SF2, production host and actual effect chains
-        shell: powershell
+        shell: pwsh
         run: ./scripts/test-submitted-sf2-windows.ps1 *>&1 | Tee-Object submitted-sf2-check.log
       - uses: actions/upload-artifact@v5
         if: always()

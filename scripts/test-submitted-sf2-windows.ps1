@@ -1,6 +1,9 @@
 # Independent Windows validation while speech assets are being regenerated.
 # This does not skip or replace the final full-release Python/native gates.
 $ErrorActionPreference='Stop'
+# Native stderr warnings are not exit failures. Every native exit code below
+# is still checked; PowerShell exceptions remain terminating.
+$PSNativeCommandUseErrorActionPreference=$false
 $env:PYTHONUTF8='1'
 $Root=Split-Path -Parent $PSScriptRoot
 $Build=Join-Path $Root 'build-submitted-sf2'
