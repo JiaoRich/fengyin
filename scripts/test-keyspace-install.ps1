@@ -8,8 +8,16 @@ Copy-Item -LiteralPath (Join-Path $Directory 'Setup KeySpace v1.0.1.exe') -Desti
 [IO.File]::WriteAllBytes((Join-Path $Bad 'R2R System v1.5.3.exe'),[byte[]](0,1,2,3))
 $Log=Join-Path $env:ProgramData 'FengYin\InstallLogs\KeySpace-install.log'
 $Before=if(Test-Path -LiteralPath $Log){[IO.File]::ReadAllText($Log)}else{''}
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./installer/Install-KeySpace.ps1 -PackageDirectory $Bad
-if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq 3010) {throw 'Corrupt component was incorrectly accepted'}
+$SavedErrorPreference=$ErrorActionPreference
+try {
+    # Windows PowerShell 5.1 can promote a child process' stderr to a terminating
+    # NativeCommandError. This is an intentional negative control: capture it,
+    # then assert its exit/log and that no actual installer was launched.
+    $ErrorActionPreference='Continue'
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./installer/Install-KeySpace.ps1 -PackageDirectory $Bad *> (Join-Path $Directory 'rejected-input.log')
+    $RejectedExit=$LASTEXITCODE
+} finally {$ErrorActionPreference=$SavedErrorPreference}
+if ($RejectedExit -eq 0 -or $RejectedExit -eq 3010) {throw 'Corrupt component was incorrectly accepted'}
 $After=[IO.File]::ReadAllText($Log)
 if ($After.Substring($Before.Length) -match 'Starting ') {throw 'Preflight started an installer before validating both hashes'}
 @{corruptSecondRejected=$true;noInstallerStarted=$true} | ConvertTo-Json | Set-Content "$Directory/preflight.json" -Encoding UTF8

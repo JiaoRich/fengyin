@@ -228,6 +228,17 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
         juce::String importedHash;
         assert(sf2::importResource(root.getChildFile("assets/sf2/"+expected->hash+".sf2"),importedHash).wasOk());
         assert(importedHash==expected->hash);
+        std::unique_ptr<MasterOutputService> exactMaster;
+        if(!dryDiagnostic) {
+            exactMaster=std::make_unique<MasterOutputService>();exactMaster->setSampleRate(48000);
+            ToneStyleSettings settings;
+            settings.tone=preset->eqTone;settings.warmth=preset->warmth;settings.reverbMix=preset->reverbMix;
+            settings.compressionThreshold=preset->compressionThreshold;settings.compressionRatio=preset->compressionRatio;
+            settings.saturation=preset->saturation;settings.harshControl=preset->harshControl;
+            settings.reverbRoomSize=preset->reverbRoomSize;settings.reverbDamping=preset->reverbDamping;settings.reverbWidth=preset->reverbWidth;
+            settings.outputGain=preset->outputGain;settings.bass=preset->bass;settings.air=preset->air;
+            exactMaster->setToneStyle(settings);host->setMasterOutputService(exactMaster.get());
+        }
         // This is the same transactional options used by MainComponent::loadPreset:
         // the actual private VST3 and ALL of this exact package's serial effects.
         PluginHostEngine::Sf2LoadOptions exact{preset->effects,preset->performanceReverb,preset->reverbMix};
@@ -250,7 +261,7 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
         exact.effects=roundtrip->effects;host->resetPerformance();Sf2HostTestAccess::render(*host);
         load(roundtrip->instrumentState,true,exact);Sf2HostTestAccess::prepare(*host);Sf2HostTestAccess::render(*host,10);
         host->breathChanged(.8f,stamp());host->noteOn(69,.01f,stamp());assert(Sf2HostTestAccess::render(*host)>1e-8);
-        host->resetPerformance();Sf2HostTestAccess::render(*host);host->unload();assert(copy.deleteFile());++count;
+        host->resetPerformance();Sf2HostTestAccess::render(*host);host->unload();host->setMasterOutputService(nullptr);assert(copy.deleteFile());++count;
         std::cout<<tone.id.data()<<" exact submitted SF2, "<<(dryDiagnostic?"DRY instrument only (effects deliberately not tested)":"actual effects/state")<<", low-velocity first note, package export/reload and PCM passed energy="<<first<<" peak="<<peak<<std::endl;
     }
     assert(count==9);
