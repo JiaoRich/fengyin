@@ -125,19 +125,58 @@ struct Sf2HostTestAccess {
     }
     return result;
  }
- static double render(PluginHostEngine& host,int blocks=200,double* peak=nullptr) {
+ static double render(PluginHostEngine& host,int blocks=200,double* peak=nullptr,juce::OutputStream* capture=nullptr) {
     double energy=0;juce::AudioBuffer<float> audio(2,128);juce::MidiBuffer midi;
     for(int b=0;b<blocks;++b) {
         // Use production collector/player so queued controller reset/order are exercised.
         const juce::AudioIODeviceCallbackContext context{};
         host.player.audioDeviceIOCallbackWithContext(nullptr,0,audio.getArrayOfWritePointers(),2,128,context);
         for(int ch=0;ch<2;++ch)for(int n=0;n<128;++n){const auto v=audio.getSample(ch,n);assert(std::isfinite(v));if(peak)*peak=std::max(*peak,double(std::abs(v)));if(b>blocks/2)energy+=v*v;}
+        if(capture)for(int n=0;n<128;++n)for(int ch=0;ch<2;++ch)capture->writeFloat(audio.getSample(ch,n));
     }
     return energy;
  }
  static void prepare(PluginHostEngine& host) {
     static sf2_test::Device device;
     host.player.audioDeviceAboutToStart(&device);
+ }
+ // Diagnostic only: identical notes, CC11 and callback path for every package.
+ // Float PCM keeps an over-range original measurable instead of clipping it
+ // during integer WAV encoding. This never applies gain to production audio.
+ static void measureLevels(PluginHostEngine& host,const juce::String& id,const sf2::State& saved) {
+    const auto folder=juce::SystemStats::getEnvironmentVariable("FENGYIN_SF2_LEVELS_DIR",{});
+    if(folder.isEmpty())return;
+    const juce::File root(folder);assert(root.createDirectory().wasOk());
+    juce::Array<juce::var> rows;
+    auto stamp=[](){return juce::Time::getMillisecondCounterHiRes();};
+    for(float breath:{.25f,.5f,.8f,1.f}) {
+        const auto file=root.getChildFile(id+"-"+juce::String(juce::roundToInt(breath*100))+".f32");assert(file.deleteFile());
+        auto stream=file.createOutputStream();assert(stream);double peak=0;
+        for(int note:{60,67,74}) {
+            host.resetPerformance();render(host,1125);
+            host.breathChanged(breath,stamp());host.noteOn(note,.01f,stamp());
+            render(host,750,&peak,stream.get());
+        }
+        stream->flush();juce::DynamicObject::Ptr row=new juce::DynamicObject;
+        row->setProperty("breath",breath);row->setProperty("peak",peak);row->setProperty("pcm",file.getFileName());rows.add(juce::var(row.get()));
+    }
+    host.resetPerformance();render(host,1125);double sweepPeak=0;
+    // Chromatic range plus realistic overlapping legato transitions at full
+    // breath. Both source transients and the complete reverb tail are included.
+    for(int note=48;note<=84;++note) {
+        host.breathChanged(1,stamp());host.noteOn(note,.01f,stamp());
+        if(note>48)host.noteOff(note-1,stamp());
+        render(host,375,&sweepPeak);
+    }
+    host.resetPerformance();render(host,1875,&sweepPeak);assertIdle(host);
+    juce::DynamicObject::Ptr result=new juce::DynamicObject;
+    result->setProperty("id",id);result->setProperty("gain",saved.gain);result->setProperty("boostDb",saved.boostDb);result->setProperty("dynamics",saved.dynamics);
+    result->setProperty("sampleRate",48000);result->setProperty("channels",2);result->setProperty("fader",.8);result->setProperty("levels",rows);result->setProperty("fullBreathChromaticLegatoPeak",sweepPeak);
+    assert(root.getChildFile(id+".json").replaceWithText(juce::JSON::toString(juce::var(result.get()))));
+    if(juce::SystemStats::getEnvironmentVariable("FENGYIN_SF2_LEVELS_BOUNDED",{})=="1") {
+        assert(sweepPeak>0 && sweepPeak<=.71);
+        for(const auto& row:rows)assert(double(row.getProperty("peak",0))<=.71);
+    }
  }
 };
 }
@@ -339,6 +378,7 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
         exact.effects=roundtrip->effects;host->resetPerformance();Sf2HostTestAccess::render(*host);
         load(roundtrip->instrumentState,true,exact);Sf2HostTestAccess::prepare(*host);Sf2HostTestAccess::render(*host,10);
         host->breathChanged(.8f,stamp());host->noteOn(69,.01f,stamp());assert(Sf2HostTestAccess::render(*host)>1e-8);
+        Sf2HostTestAccess::measureLevels(*host,juce::String(tone.id.data()),*expected);
         host->resetPerformance();Sf2HostTestAccess::render(*host);host->unload();host->setMasterOutputService(nullptr);assert(copy.deleteFile());++count;
         std::cout<<tone.id.data()<<" exact submitted SF2, "<<(dryDiagnostic?"DRY instrument only (effects deliberately not tested)":"actual effects/state")<<", low-velocity first note, package export/reload and PCM passed energy="<<first<<" peak="<<peak<<std::endl;
     }

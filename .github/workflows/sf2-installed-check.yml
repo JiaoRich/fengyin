@@ -36,6 +36,7 @@ jobs:
             keyspace-install-test/logs/
             fabfilter-install-test/*.json
             build-submitted-sf2/Testing/Temporary/LastTest.log
+            sf2-level-evidence/
           if-no-files-found: warn
           retention-days: 7
   sf2-installed:
