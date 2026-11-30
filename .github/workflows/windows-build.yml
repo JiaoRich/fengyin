@@ -31,4 +31,7 @@ jobs:
         run: |
           python -m pip install playwright==1.51.0 pywinauto psutil
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python scripts/ci_catalogue_probe.py evidence-318
+          $exe = (Get-ChildItem evidence-318 -Recurse -Filter FengYin.exe | Where-Object {$_.Directory.Name -eq 'actual-application'} | Select-Object -First 1).FullName
+          if (-not $exe) { throw 'Actual packaged test executable missing' }
+          $env:PYTHONIOENCODING='utf-8'
+          python scripts/ci_catalogue_probe.py "$exe" catalogue-evidence

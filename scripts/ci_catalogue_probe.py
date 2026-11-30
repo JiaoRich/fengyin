@@ -1,53 +1,153 @@
-"""Inspect the real release window in a disposable Windows user profile."""
-import json, os, subprocess, sys, time
+"""Exercise the shipping app using Windows UI Automation and its normal user profile."""
+import json
+import os
 from pathlib import Path
-import psutil
+import subprocess
+import sys
+import time
+
+from playwright.sync_api import sync_playwright
 from pywinauto import Desktop
-sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-if os.environ.get("GITHUB_ACTIONS") != "true": raise SystemExit('CI only')
-root=Path(sys.argv[1]);exe=next(root.rglob('actual-application/FengYin.exe')).resolve()
-desktop=Desktop(backend="uia")
-app=subprocess.Popen([str(exe)],cwd=exe.parent)
-def controls():
-    out=[]
-    for window in desktop.windows(process=app.pid,visible_only=False):
-        out.extend([window, *window.descendants()])
-    return out
-def list_controls(nodes):
-    return [(w.element_info.control_type,w.element_info.automation_id,w.window_text()[:95]) for w in nodes if w.element_info.control_type in ("Button","Hyperlink","Document","Window","CheckBox","Edit","Custom","Pane")][:170]
-def find(nodes,name):
-    return next((w for w in nodes if w.element_info.control_type in ('Button','Hyperlink','CheckBox') and name in w.window_text()),None)
-def invoke(control):
-    print('invoke',control.window_text(),flush=True)
-    try:control.iface_invoke.Invoke()
-    except Exception:
-        control.set_focus();control.type_keys('{SPACE}')
-try:
-    advanced=set()
-    for n in range(55):
-        if app.poll() is not None:raise RuntimeError('app closed '+str(app.returncode))
-        nodes=controls()
-        if n in [2,10,25]:
-            print('UI',list_controls(nodes),flush=True)
-            print('WebView processes:',[(p.name(), [arg for arg in p.cmdline() if arg.startswith(('--remote-debug','--user-data-dir','--webview-exe-name','--force-renderer-accessibility'))]) for p in psutil.Process(app.pid).children(recursive=True) if p.name()=='msedgewebview2.exe'][:4],flush=True)
-        button=next((b for s in ('暂不引导','开始1小时完整试用','音色方案') if s not in advanced and (b:=find(nodes,s)) is not None),None)
-        if button:
-            name=button.window_text()
-            invoke(button)
-            advanced.update(s for s in ('暂不引导','开始1小时完整试用','音色方案') if s in name)
-            time.sleep(1)
-            continue
-        fav=find(nodes,'收藏肯萨')
-        if fav:
-            invoke(fav);time.sleep(1)
-            path=Path(os.environ["APPDATA"])/"FengYin"/"tone-favorites.json"
-            if path.exists():
-                print('FAVORITES',path.read_text(encoding='utf-8-sig'),flush=True)
-                print('CATALOGUE',list_controls(controls())[:100],flush=True)
-                break
-        time.sleep(.5)
-    else:
-        print('FINAL UI',list_controls(controls()),flush=True)
-        raise RuntimeError('Production UI control unavailable')
-finally:
-    if app.poll() is None:app.terminate();app.wait(timeout=20)
+
+
+def until(description, operation, timeout=45):
+    deadline = time.monotonic() + timeout
+    last_error = None
+    while time.monotonic() < deadline:
+        try:
+            value = operation()
+            if value:
+                return value
+        except (OSError, RuntimeError) as error:
+            last_error = error
+        time.sleep(.25)
+    raise AssertionError(f"Timed out waiting for {description}; last error {last_error}")
+
+
+class AppWindow:
+    def __init__(self, exe, cwd):
+        self.process = subprocess.Popen([str(exe)], cwd=cwd)
+        self.desktop = Desktop(backend="uia")
+
+    def document(self):
+        if self.process.poll() is not None:
+            raise AssertionError(f"Application exited with {self.process.returncode}")
+        for window in self.desktop.windows(process=self.process.pid, visible_only=True):
+            docs = window.descendants(control_type="Document", auto_id="RootWebArea")
+            if docs:
+                return docs[0]
+        return None
+
+    def matching(self, name=None, role="Button", auto_id=None):
+        document = self.document()
+        if document is None:
+            return []
+        criteria = {"control_type": role}
+        if auto_id is not None:
+            criteria["auto_id"] = auto_id
+        if name is not None:
+            criteria["title"] = name
+        return document.descendants(**criteria)
+
+    def control(self, name=None, role="Button", auto_id=None, timeout=45):
+        return until(name or auto_id, lambda: next(iter(self.matching(name, role, auto_id)), None), timeout)
+
+    def click(self, name=None, auto_id=None):
+        button = self.control(name, auto_id=auto_id)
+        button.iface_invoke.Invoke()
+
+    def open_catalogue(self):
+        until("WebView document", self.document)
+        def open_or_find():
+            for name in ("暂不引导", "开始1小时完整试用"):
+                prompts = self.matching(name)
+                if prompts:
+                    prompts[0].iface_invoke.Invoke()
+                    return False
+            if self.matching("收藏肯萨") or self.matching("取消收藏肯萨"):
+                return True
+            buttons = self.matching("♫ 音色方案")
+            if buttons:
+                buttons[0].iface_invoke.Invoke()
+            return False
+        until("real catalogue star in the WebView", open_or_find, 75)
+
+    def close(self):
+        subprocess.run(["powershell","-NoProfile","-Command",
+                        f"if (-not (Get-Process -Id {self.process.pid}).CloseMainWindow()) {{ exit 1 }}"], check=True)
+        assert self.process.wait(timeout=30) == 0
+
+    def cleanup(self):
+        if self.process.poll() is None:
+            self.process.terminate()
+            self.process.wait(timeout=20)
+
+
+def decode_artwork(profile):
+    # Open the exact HTML and image resources extracted by the production
+    # executable, using a separate Edge process with its own temporary profile.
+    page_file = profile / "web-runtime" / "prototype" / "index.html"
+    assert page_file.is_file()
+    with sync_playwright() as runner:
+        browser = runner.chromium.launch(channel="msedge", headless=True)
+        try:
+            page = browser.new_page()
+            page.goto(page_file.as_uri())
+            result = page.evaluate("""async () => {
+              const rows = Object.entries(window.FENGYIN_TONE_MEDIA);
+              for (const [id, item] of rows) {
+                const img = new Image(); img.src = '../assets/instruments/' + item.artwork;
+                await img.decode();
+                if (!img.naturalWidth) throw Error(id);
+              }
+              return rows.length;
+            }""")
+            assert result == 69
+            return result
+        finally:
+            browser.close()
+
+
+TONES = [("口琴", "builtin:sf2-harmonica"), ("排箫", "builtin:sf2-panflute"), ("肯萨", "builtin:kontakt-kensa")]
+PROFILE = "FengYin"
+
+
+def run(exe, destination):
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        raise RuntimeError("Run only on a disposable Windows CI account")
+    destination.mkdir(parents=True, exist_ok=True)
+    profile = Path(os.environ["APPDATA"]) / PROFILE
+    prefs = profile / "tone-favorites.json"
+    assert not prefs.exists(), "This test requires a fresh favorites profile"
+    report = {"actualExeBoots": 0, "addRemovePersisted": False}
+    for boot in range(3):
+        app = AppWindow(exe, exe.parent if boot == 1 else destination)
+        try:
+            app.open_catalogue()
+            if not boot:
+                report["catalogueArtworkDecoded"] = decode_artwork(profile)
+            selected = [i for _, i in TONES] if boot == 1 else []
+            for name, tone_id in TONES:
+                was_selected = boot == 1
+                label = ("取消收藏" if was_selected else "收藏") + name
+                app.control(label)
+                if boot < 2:
+                    app.click(label)
+                    if was_selected:
+                        selected.remove(tone_id)
+                    else:
+                        selected.append(tone_id)
+                    until("saved " + label, lambda: prefs.is_file() and
+                          json.loads(prefs.read_text(encoding="utf-8-sig"))["ids"] == selected)
+            app.close()
+            report["actualExeBoots"] += 1
+            assert json.loads(prefs.read_text(encoding="utf-8-sig"))["ids"] == selected
+        finally:
+            app.cleanup()
+    report["addRemovePersisted"] = True
+    (destination / "result.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
+    print(report, flush=True)
+
+
+if __name__ == "__main__":
+    run(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
