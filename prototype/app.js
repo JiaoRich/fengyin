@@ -93,8 +93,8 @@ function applyWindowMode(compact) {
   if(compact) setNativeVideoExpanded(false);
   compactMode = !!compact;
   document.body.classList.toggle('compact-mode', compactMode);
-  $('#window-mode-toggle').textContent = compactMode ? '全屏' : '精简模式';
-  (compactMode ? $('.window-mode-bar') : $('.system-pills')).appendChild($('#window-mode-toggle'));
+  (compactMode ? $('.window-mode-bar') : $('#mode-slot')).appendChild($('#stage-modes'));
+  window.stageUi?.windowMode(compactMode);
   (compactMode ? $('.window-mode-bar') : $('.system-pills')).appendChild(windowControls);
   closeQuickTones();
   if (compactMode) showPage('play');
@@ -110,7 +110,7 @@ function reportNativeDragRegion() {
 }
 new ResizeObserver(reportNativeDragRegion).observe($('.window-mode-bar'));
 $('#window-mode-toggle').onclick = () => nativeEvent('setCompactMode', {compact:!compactMode});
-$('.system-pills').appendChild($('#window-mode-toggle'));
+
 $('.system-pills').appendChild(windowControls);
 window.__JUCE__?.backend?.addEventListener('windowModeChanged', applyWindowMode);
 document.addEventListener('keydown', e => {
@@ -933,6 +933,7 @@ function toast(message) {
 
 function showPage(page) {
   if(page==='audio')page='settings';
+  if(page==='sounds' && window.stageUi?.inShow())page='plans';
   closeRecordingMenu();
   if(page!=='play')$('#record-success').hidden=true;
   if (compactMode) page = 'play';
@@ -944,9 +945,12 @@ function showPage(page) {
   if($('#bend-range-dialog'))$('#bend-range-dialog').hidden=true;
   $$('.nav-item,.page').forEach(el => el.classList.remove('active'));
   const button = $(`.nav-item[data-page="${page}"]`);
-  button.classList.add('active');
+  button?.classList.add('active');
   $(`#page-${page}`).classList.add('active');
-  $('#page-title').textContent = titles[page];
+  $('#page-title').textContent = window.stageUi?.title(page) || titles[page];
+  document.body.dataset.currentPage=page;
+  if(page==='plans')document.querySelector('[data-page=sounds]')?.classList.add('active');
+  if(page==='chain')document.querySelector('[data-page=settings]')?.classList.add('active');
   if (page === 'settings') nativeEvent('requestAudioSettings');
   if (page === 'sounds') promptForKongLibraryIfNeeded();
   updateVideoPresentation();
@@ -1587,6 +1591,7 @@ function renderPresets() {
       b.addEventListener('focus',startScroll);
       b.addEventListener('blur',stopScroll);
     });
+    window.stageUi?.compactList();
   }
 }
 renderPresets();
@@ -2608,7 +2613,6 @@ function updateBuiltinEffects() {
   nativeEvent('setBuiltinEffects', {eq:eq/100,warmth:warmth/100,reverb:reverb/100});
 }
 ['#eq-tone','#reverb-mix'].forEach(id => $(id).addEventListener('input', updateBuiltinEffects));
-$('#wind-status-pill')?.addEventListener('click', () => openMidiConnection());
 const audioControls = ['#audio-driver-select','#audio-output-select','#audio-rate-select','#audio-buffer-select'].map(id => $(id));
 let audioSettingsApplying = false;
 
@@ -2870,14 +2874,10 @@ window.__JUCE__?.backend?.addEventListener('backendState', state => {
   if (!techniqueDialog.hidden) renderTechniqueMappings();
   const sideTitle = document.querySelector('.sidebar-status b');
   const sideText = document.querySelector('.sidebar-status small');
-  const windStatusPill = $('#wind-status-pill');
-  const windStatusText = $('#wind-status-text');
   if (sideTitle) sideTitle.textContent = connected ? `${state.deviceName || '电吹管'} · ${String(state.deviceIdentifier||'').startsWith('ble:')?'蓝牙':'USB'}` : '尚未连接电吹管';
   if (sideText) sideText.textContent = !connected ? '点击连接'
     : state.noteReceived ? '气息与音符信号正常'
     : Number(state.breath || 0) > 0.02 ? '已收到气息，尚未收到音符' : '已连接，等待吹奏信号';
-  if (windStatusText) windStatusText.textContent = connected ? '电吹管已连接' : '未连接电吹管';
-  if (windStatusPill) windStatusPill.classList.toggle('disconnected', !connected);
   currentPluginLoaded = !!state.pluginLoaded;
   const sound = $('#sound-name');
   if (sound) sound.textContent = currentPluginLoaded
@@ -3780,7 +3780,7 @@ function renderMidiConnection(state){
   const live=$('#midi-device-list');live.replaceChildren();available.forEach(row=>live.append(buildRow(row,false)));if(!available.length){const empty=document.createElement('p');empty.className='midi-empty';empty.textContent=!state.supported?'当前蓝牙不可用，可使用 USB 连接':state.scanning?'正在搜索蓝牙电吹管…':'尚未发现其他蓝牙电吹管';live.append(empty);}
   const h=$('#midi-history-list');h.replaceChildren();history.forEach(row=>h.append(buildRow(row,true)));$('#midi-history').hidden=!history.length;$('#midi-history-title').textContent=`历史设备（${history.length}）`;
  }
- const status=state.inputConnected?`${usb?'USB':'蓝牙'} · ${state.inputName||'电吹管'}`:'连接电吹管';$('#compact-midi-connect').textContent=state.inputConnected?'管理连接':'连接电吹管';$('#compact-midi-connect').title=status;$('#wind-status-pill').title=status;$('.sidebar-status').setAttribute('aria-label',state.inputConnected?`管理连接：${status}`:'点击连接电吹管');
+ const status=state.inputConnected?`${usb?'USB':'蓝牙'} · ${state.inputName||'电吹管'}`:'连接电吹管';$('#compact-midi-connect').textContent=state.inputConnected?'管理连接':'连接电吹管';$('#compact-midi-connect').title=status;$('.sidebar-status').setAttribute('aria-label',state.inputConnected?`管理连接：${status}`:'点击连接电吹管');
 }
 $('.sidebar-status')?.addEventListener('click',openMidiConnection);$('.sidebar-status')?.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openMidiConnection();}});$('#compact-midi-connect').addEventListener('click',openMidiConnection);
 $('#midi-search').onclick=()=>{midiNotice='';midiMenu='';midiCommand(midiConnectionState.scanning?'stopScan':'scan');};$('#midi-connection-close').onclick=closeMidiConnection;$('#midi-connection-done').onclick=closeMidiConnection;

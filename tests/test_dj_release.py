@@ -49,7 +49,8 @@ class DjRelease(unittest.TestCase):
   for r in rows:self.assertEqual(changes[r['id']]['oldSHA'],r['sha256'])
   installer=(R/'installer/FengYin.iss').read_text(encoding='utf-8')
   self.assertIn('DefaultDirName={autopf}\\风吟',installer)
-  self.assertIn('BA041761-FF1B-4F84-B055-AE70EC8C883B',installer)
+  self.assertNotIn('BA041761-FF1B-4F84-B055-AE70EC8C883B',installer)
+  self.assertIn('EC978A20-D542-4111-9CC9-AD2EC60F519B',installer)
   for f in ('MainComponent.cpp','MidiInputService.cpp','SoundPresetStore.cpp'):
    self.assertNotIn('FengYinDJ',(R/'native/Source'/f).read_text(encoding='utf-8'))
  def test_runtime_source_routes_cannot_use_standard_normalization(self):

@@ -56,6 +56,7 @@ public:
 
     std::vector<juce::MidiDeviceInfo> getAvailableDevices() const;
     const std::vector<juce::MidiDeviceInfo>& getLastAvailableDevices() const { return availableDeviceCache; }
+    void reservePedal(const juce::String& id){excludedPedal=id;if(id.isNotEmpty() && connectedIdentifier==id)disconnect();}
     bool connect(const juce::String& identifier);
     void disconnect();
     void attachExternal(const juce::String& identifier, const juce::String& name);
@@ -131,6 +132,7 @@ private:
     int portRecoveryAttempts = 0;
     juce::String failedPortIdentifier;
 
+    juce::String excludedPedal;
     std::vector<juce::MidiDeviceInfo> availableDeviceCache;
     std::unique_ptr<juce::MidiInput> input;
     bool externalConnected = false, automaticConnectionSuspended = false;

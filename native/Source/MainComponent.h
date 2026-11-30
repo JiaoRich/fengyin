@@ -8,6 +8,7 @@
 #include "TestSynthEngine.h"
 #include "PluginCatalogService.h"
 #include "PluginHostEngine.h"
+#include "StagePedal.h"
 #include "SoundPresetStore.h"
 #include "VideoPlayerPanel.h"
 #include "LicenseService.h"
@@ -161,6 +162,19 @@ private:
     fengyin::TestSynthEngine testSynth;
     fengyin::VoicePromptService voicePrompts;
     fengyin::PluginCatalogService pluginCatalog;
+    fengyin::StageSession stage;
+    fengyin::StagePedal pedal{stage};
+    int lastStageGroup=-1;
+    std::map<juce::String,std::bitset<128>> stageRangeCache;
+    juce::AudioPluginFormatManager stageFormats;
+    uint64_t stageRequest = 0;
+    float ordinaryGain = .9f;
+    void loadStagePlan(const juce::var& payload);
+    void buildStageLayer(std::shared_ptr<fengyin::StageBank>,int,int,juce::var,uint64_t);
+    void sendStageResult(uint64_t,bool,const juce::String&);
+    void applyStageControls(const juce::var&);
+    std::optional<fengyin::SoundPreset> stagePreset(const juce::String&);
+    void leaveStage();
     fengyin::PluginHostEngine pluginHost;
     fengyin::SoundPresetStore presetStore;
     fengyin::LicenseService license;

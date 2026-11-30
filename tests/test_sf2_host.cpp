@@ -1,4 +1,6 @@
 #include "PluginHostEngine.h"
+#include "StagePedal.h"
+#include "PerformanceReverb.h"
 #include "TonePackage.h"
 #include "InstrumentDisplayName.h"
 #include "MidiInputService.h"
@@ -194,6 +196,98 @@ struct Sf2HostTestAccess {
 };
 }
 
+static void testStageSound(const juce::PluginDescription& description, const juce::MemoryBlock& state)
+{
+    using namespace fengyin;
+    sf2_test::Device device;
+    const juce::CriticalSection callbackLock;
+    StageSession stage;
+    StagePedal pedal(stage);
+    auto bank = std::make_shared<StageBank>();
+    for (int group = 0; group < 2; ++group) {
+        auto voices = std::make_unique<StageGroup>();
+        for (int slot = 0; slot < (group == 0 ? 3 : 1); ++slot) {
+            auto layer = std::make_unique<StageLayer>();
+            bool done = false, loaded = false;
+            layer->host.loadAsync(description, 48000, 128, state, [&](bool ok, const juce::String&) { loaded = ok; done = true; });
+            const auto until = juce::Time::getMillisecondCounterHiRes() + 45000;
+            while (!done && juce::Time::getMillisecondCounterHiRes() < until)
+                juce::MessageManager::getInstance()->runDispatchLoopUntil(5);
+            assert(done && loaded);
+            layer->playable.set();
+            layer->rangeKnown = true;
+            voices->layers[size_t(slot)] = std::move(layer);
+        }
+        bank->groups.push_back(std::move(voices));
+    }
+    const auto fxPath = juce::SystemStats::getEnvironmentVariable("FENGYIN_SF2_TEST_REVERB", {});
+    if (fxPath.isNotEmpty()) {
+        juce::VST3PluginFormat format;
+        juce::OwnedArray<juce::PluginDescription> types;
+        format.findAllTypesForFile(types, fxPath);
+        assert(types.size() == 1);
+        juce::String error;
+        bank->reverb = format.createInstanceFromDescription(*types[0], 48000, 128, error);
+        assert(bank->reverb);
+        bank->mix = proR2MixParameter(*bank->reverb);
+        assert(bank->mix);
+    }
+    auto* const sharedReverb = bank->reverb.get();
+    stage.installOnDevice(bank, 0, device, callbackLock);
+    stage.setMix(.2f);
+    assert(!bank->mix || std::abs(bank->mix->getValue() - .2f) < 1e-5f);
+    stage.setMix(0);
+    auto& voices = bank->groups.front()->layers;
+    voices[1]->octave.store(12);
+    voices[2]->octave.store(-12);
+    voices[2]->delayMs.store(32);
+    auto energy = [&](int blocks) {
+        juce::AudioBuffer<float> result(2, 128);
+        double power = 0;
+        for (int i = 0; i < blocks; ++i) {
+            assert(stage.render(result.getArrayOfWritePointers(), 2, 128, {}));
+            for (int ch = 0; ch < 2; ++ch) for (int n = 0; n < 128; ++n) {
+                const auto sample = result.getSample(ch, n);
+                assert(std::isfinite(sample));
+                power += static_cast<double>(sample) * sample;
+            }
+        }
+        return power;
+    };
+    auto stamp = [] { return juce::Time::getMillisecondCounterHiRes() * .001; };
+    assert(stage.incomingNoteChannel(1));
+    stage.breathChanged(.8f, stamp());
+    stage.noteOn(69, .8f, stamp());
+    assert(voices[0]->sounding[69] == 69 && voices[1]->sounding[69] == 81 && voices[2]->sounding[69] == 57);
+    assert(energy(50) > 1e-7);
+    stage.noteOff(69, stamp());
+    for (auto& layer : voices) assert(layer->sounding[69] == -1);
+    stage.setKey(2);
+    voices[1]->playable.reset(83);
+    stage.noteOn(69, .8f, stamp());
+    assert(voices[0]->sounding[69] == 71 && voices[1]->octave.load() == 0 && voices[1]->sounding[69] == 71);
+    assert(stage.rangeWarning.load() == 1);
+    assert(stage.incomingNoteChannel(2) && stage.selected() == 1);
+    assert(!stage.incomingNoteChannel(3) && stage.selected() == 1);
+    stage.noteOn(69, .8f, stamp());
+    assert(energy(50) > 1e-7);
+    stage.followChannel.store(false);
+    assert(pedal.open({}, 64, 65));
+    for (int group : {0, 1}) {
+        pedal.receive(juce::MidiMessage::controllerEvent(1, 65, 127));
+        assert(stage.selected() == group);
+        pedal.receive(juce::MidiMessage::controllerEvent(1, 65, 100));
+        pedal.receive(juce::MidiMessage::controllerEvent(1, 65, 0));
+        assert(stage.selected() == group);
+    }
+    pedal.receive(juce::MidiMessage::controllerEvent(1, 64, 127));
+    assert(stage.selected() == 0 && sharedReverb == stage.current()->reverb.get());
+    stage.resetPerformance();
+    energy(20);
+    bank->stop();
+    std::cout << "Stage SF2 real PCM, shared FX, 3 layers, key, octaves, CC pedal and channel switching passed" << std::endl;
+}
+
 void testSf2Host(const juce::String& pluginPath,const juce::File& source)
 {
  sf2_test::verifyPortableEffectResolution();
@@ -217,6 +311,7 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
     root.createNewChildElement("IComponent")->addTextElement(state.encode().toBase64Encoding());
     juce::MemoryBlock bytes;juce::AudioProcessor::copyXmlToBinary(root,bytes);return bytes;
  };
+ testStageSound(description,vstState(state));
  load(vstState(state),true);
  auto* original=host->getPlugin();assert(original);
  assert(original->getParameters().size()>=4);

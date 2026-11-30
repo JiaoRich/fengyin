@@ -19,7 +19,7 @@ MidiInputService::MidiInputService(bool persistSettings)
     juce::PropertiesFile::Options options;
     options.applicationName = "FengYinMidi";
     options.filenameSuffix = ".settings";
-    options.folderName = "FengYin";
+    options.folderName = "FengYinPerformanceTest";
     options.osxLibrarySubFolder = "Application Support";
     properties.setStorageParameters(options);
     if (auto* settingsFile = properties.getUserSettings()) {
@@ -37,11 +37,14 @@ MidiInputService::~MidiInputService()
 std::vector<juce::MidiDeviceInfo> MidiInputService::getAvailableDevices() const
 {
     const auto devices = juce::MidiInput::getAvailableDevices();
-    return { devices.begin(), devices.end() };
+    std::vector<juce::MidiDeviceInfo> usable;
+    for(const auto& d:devices)if(d.identifier!=excludedPedal)usable.push_back(d);
+    return usable;
 }
 
 bool MidiInputService::connect(const juce::String& identifier)
 {
+    if(identifier==excludedPedal && identifier.isNotEmpty())return false;
     disconnect();
     failedPortIdentifier.clear(); portRecoveryAttempts = 0; nextPortRecoveryMs = 0;
     for (const auto& device : juce::MidiInput::getAvailableDevices())
@@ -149,22 +152,22 @@ void MidiInputService::refreshAndConnectFirstAvailable()
 {
     if (input != nullptr || externalConnected || automaticConnectionSuspended)
         return;
-    const auto devices = juce::MidiInput::getAvailableDevices();
-    availableDeviceCache.assign(devices.begin(), devices.end());
-    if (devices.isEmpty()) return;
+    const auto devices = getAvailableDevices();
+    availableDeviceCache=devices;
+    if (devices.empty()) return;
     if (auto* settingsFile = properties.getUserSettings())
     {
         const auto preferred = settingsFile->getValue("preferredDevice");
         for (const auto& device : devices)
             if (device.identifier == preferred && connect(preferred)) return;
     }
-    connect(devices.getFirst().identifier);
+    connect(devices.front().identifier);
 }
 
 void MidiInputService::pollConnection()
 {
-    const auto devices = juce::MidiInput::getAvailableDevices();
-    availableDeviceCache.assign(devices.begin(), devices.end());
+    const auto devices = getAvailableDevices();
+    availableDeviceCache=devices;
     // Refresh the selectable USB list even while BLE owns the active input.
     if (externalConnected) return;
     const auto now = juce::Time::getMillisecondCounterHiRes();
@@ -219,8 +222,8 @@ void MidiInputService::pollConnection()
             }
     }
     // 上次使用的设备不在时仍应接入当前唯一/首个电吹管，避免换品牌后界面一直显示未连接。
-    if (! devices.isEmpty())
-        connect(devices.getFirst().identifier);
+    if (! devices.empty())
+        connect(devices.front().identifier);
 }
 
 MidiSnapshot MidiInputService::getSnapshot() const noexcept
@@ -1005,11 +1008,15 @@ void MidiInputService::handleIncomingMidiMessage(juce::MidiInput*, const juce::M
     if (message.isNoteOn())
     {
         const auto sourceNote = message.getNoteNumber();
-        const auto outputNote = juce::jlimit(0, 127, sourceNote + transposeSemitones.load(std::memory_order_relaxed));
+        if (sink && !sink->incomingNoteChannel(message.getChannel())) return;
+        const auto outputNote = sink && sink->usesGroupKeys() ? sourceNote
+            : juce::jlimit(0, 127, sourceNote + transposeSemitones.load(std::memory_order_relaxed));
         { const juce::SpinLock::ScopedLockType lock(noteMapLock);
           if (activeOutputNotes[static_cast<size_t>(sourceNote)] < 0) ++activeNoteCount;
           activeOutputNotes[static_cast<size_t>(sourceNote)] = outputNote;
-          activeSourceChannels[static_cast<size_t>(sourceNote)] |= uint16_t(1u << (message.getChannel()-1)); }
+          auto& sources = activeSourceChannels[static_cast<size_t>(sourceNote)];
+          if (sink && sink->usesGroupKeys()) sources = 0;
+          sources |= uint16_t(1u << (message.getChannel()-1)); }
         lastNote.store(outputNote, std::memory_order_relaxed);
         const auto currentBreath = breath.load(std::memory_order_relaxed);
         auto safeVelocity = message.getFloatVelocity();
@@ -1028,7 +1035,9 @@ void MidiInputService::handleIncomingMidiMessage(juce::MidiInput*, const juce::M
         auto outputNote = juce::jlimit(0, 127, message.getNoteNumber() + transposeSemitones.load(std::memory_order_relaxed));
         { const juce::SpinLock::ScopedLockType lock(noteMapLock);
           const auto sourceNote = static_cast<size_t>(message.getNoteNumber());
-          activeSourceChannels[sourceNote] &= uint16_t(~(1u << (message.getChannel()-1)));
+          const auto channelMask = uint16_t(1u << (message.getChannel()-1));
+          if (sink && sink->usesGroupKeys() && !(activeSourceChannels[sourceNote] & channelMask)) return;
+          activeSourceChannels[sourceNote] &= uint16_t(~channelMask);
           if (activeSourceChannels[sourceNote] != 0) return;
           if (activeOutputNotes[sourceNote] >= 0) outputNote = activeOutputNotes[sourceNote];
           activeOutputNotes[sourceNote] = -1;

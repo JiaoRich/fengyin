@@ -17,6 +17,7 @@
 
 #include "MidiPerformanceSink.h"
 #include "RecordingService.h"
+#include "StageAudioSource.h"
 #include "AccompanimentAudioService.h"
 #include "MasterOutputService.h"
 #include "DjSourceRouting.h"
@@ -40,6 +41,8 @@ class RecordingAudioProcessorPlayer final : public juce::AudioProcessorPlayer
     friend struct Sf2HostTestAccess;
     friend struct PluginHostEngineTestAccess;
 public:
+    StageAudioSource* stageSource = nullptr;
+    bool stageLayer = false;
     RecordingAudioProcessorPlayer() {
         resetMidi.ensureSize(256 * 1024);
         // Our upstream queue is bounded and drained only when the graph can run.
@@ -106,6 +109,13 @@ public:
     PluginHostEngine();
     ~PluginHostEngine() override;
 
+    void setStageSource(StageAudioSource* source) { player.stageSource = source; }
+    void makeStageLayer() { player.stageLayer = true; }
+    void prepareStageDevice(juce::AudioIODevice* device) { player.audioDeviceAboutToStart(device); }
+    void stopStageDevice() { player.audioDeviceStopped(); }
+    void renderStageLayer(float* const* out, int n, const juce::AudioIODeviceCallbackContext& context) {
+        player.audioDeviceIOCallbackWithContext(nullptr, 0, out, 2, n, context);
+    }
     bool configureDjSource(const DjSourceProfile& profile);
     void configurePerformanceReverb(bool enabled);
     bool usesPerformanceReverb() const noexcept { return performanceReverbEnabled; }

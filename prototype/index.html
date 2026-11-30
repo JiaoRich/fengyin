@@ -325,9 +325,8 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
       <nav id="nav">
         <button class="nav-item active" data-page="play"><span>◉</span>开始演奏</button>
         <button class="nav-item" data-page="sounds"><span>♫</span>音色方案</button>
-        <button class="nav-item" data-page="chain"><span>◇</span>定制音色</button>
-        <button class="nav-item" data-page="wind"><span>✦</span>智能适配</button>
-        <button class="nav-item" data-page="settings"><span>⚙</span>高级设置</button>
+
+
       </nav>
       <section id="tone-favorites" aria-label="我的收藏">
         <div class="favorites-heading"><span>我的收藏</span><small id="favorite-count">0 / 20</small></div>
@@ -337,16 +336,17 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
         <span class="status-dot"></span>
         <div><b>尚未连接电吹管</b><small>点击连接</small></div>
       </div>
+        <button class="nav-item" data-page="wind"><span>✦</span>智能适配</button>
       </div>
     </aside>
 
     <main>
-      <div class="window-mode-bar"><div class="compact-brand"><strong>风吟 · 精简模式</strong><span>更好用的智能软音源平台 · 公众号：风吟软音源</span></div><button id="compact-midi-connect" type="button">连接电吹管</button><button id="window-mode-toggle" type="button">精简模式</button></div>
+      <div class="window-mode-bar"><div class="compact-brand"><strong>风吟 · 精简模式</strong></div><button id="compact-midi-connect" type="button">连接电吹管</button></div>
       <header>
         <div><p class="eyebrow" id="time-greeting">您好</p><h1 id="page-title">开始演奏</h1></div>
-        <div class="top-brand-message" aria-label="风吟品牌说明"><strong>更好用的智能软音源平台</strong><span>公众号：风吟软音源</span></div>
-        <div class="system-pills">
-          <span id="wind-status-pill" class="disconnected"><i class="ok"></i><b id="wind-status-text">未连接电吹管</b></span><span>延迟 <b id="latency">7 ms</b></span><span>CPU <b id="cpu">18%</b></span>
+        <div id="mode-slot"><div id="stage-modes" role="group" aria-label="显示模式"><button data-mode="normal" aria-pressed="true">普通模式</button><button data-mode="show">演出模式</button><button id="window-mode-toggle" data-mode="compact">精简模式</button></div></div>
+        <div class="system-pills"><span class="readout">延迟 <b id="latency">—</b></span><span class="readout">CPU <b id="cpu">—</b></span>
+        <button class="nav-item" data-page="settings"><span>⚙</span>高级设置</button>
         </div>
       </header>
 
@@ -424,6 +424,7 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
         </div>
       </section>
 
+      <section class="page" id="page-plans"><div class="panel glass"><div class="tone-library-heading"><h2>演出方案</h2><button id="stage-new">＋ 添加方案</button></div><div class="preset-grid" id="stage-list"></div></div></section>
       <section class="page" id="page-sounds"><div class="panel glass"><div class="library-tabs" id="library-tabs" role="tablist" aria-label="音源系列" hidden><button class="library-tab active" type="button" role="tab" aria-selected="true" data-library="swam">西洋乐器 · SWAM</button><button class="library-tab" type="button" role="tab" aria-selected="false" data-library="kong">中国民乐 · 空音</button></div><div class="library-context" id="library-context" hidden><i></i><strong id="library-context-title">已识别 SWAM 音源</strong><b id="library-context-status">本地音源</b></div><div class="tone-library-heading"><h2>音色方案</h2></div><div class="preset-grid" id="preset-grid"></div></div></section>
       <section class="page" id="page-chain"><div class="panel glass"><div class="custom-tone-empty" id="custom-tone-empty"><button class="primary-button" id="start-custom-tone" type="button">定制我的音色</button></div><div class="custom-tone-editor" id="custom-tone-editor" hidden><section class="custom-tone-step"><span>第一步</span><h3>选择音源</h3><div class="custom-source-row"><select id="instrument-select" aria-label="选择乐器音源"><option value="">请选择音源</option></select><button id="open-instrument" type="button" disabled>打开界面</button></div><span class="load-state" id="instrument-load-state">请选择一个乐器音源</span><span class="plugin-status" id="plugin-status"></span></section><section class="custom-tone-step" id="custom-effects-step" hidden><span>第二步</span><h3>设置效果链</h3></section><button id="scan-swam" hidden><b id="scan-title">扫描音源</b><span id="scan-label">扫描</span></button><button id="load-instrument" hidden>加载音源</button><select id="chain-style-select" hidden disabled></select><input id="tone-warmth" hidden type="range" value="20"><b id="tone-warmth-label" hidden>20%</b><button id="tone-expert" hidden></button><input id="eq-tone" hidden type="range" min="-100" max="100" value="0"><span id="eq-label" hidden>自然</span><input id="reverb-mix" hidden type="range" min="0" max="60" value="18"><span id="reverb-label" hidden>强度 18%</span><select id="effect-select" hidden></select><button id="load-effect" hidden></button><button id="open-effect" hidden></button><button id="remove-effect" hidden></button><span id="effect-load-state" hidden></span></div></div></section>
       <section class="page" id="page-wind"><div class="panel glass adapter-panel adapter-v2">
@@ -528,5 +529,6 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
   <script src="app.js?v=0165-qin-exact-kam"></script>
   <script src="voice-catalog.js"></script>
   <script src="voice-guide.js"></script>
+  <script src="stage.js"></script>
 </body>
 </html>

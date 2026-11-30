@@ -109,7 +109,7 @@ class HostRegressionTests(unittest.TestCase):
         self.assertIn("midi.pollConnection();", MAIN)
         self.assertIn("lastNote.store(-1", MIDI)
         self.assertIn("'已收到气息，尚未收到音符'", JS)
-        preferred_block = MIDI.split("if (preferred.isNotEmpty())", 1)[1].split("if (! devices.isEmpty())", 1)[0]
+        preferred_block = MIDI.split("if (preferred.isNotEmpty())", 1)[1].split("if (! devices.empty())", 1)[0]
         self.assertNotIn("        return;\n    }", preferred_block)
 
     def test_breath_is_raw_passthrough_and_precedes_note_on(self):

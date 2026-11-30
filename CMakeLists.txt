@@ -56,6 +56,7 @@ juce_add_binary_data(FengYinWebAssets SOURCES
     prototype/index.html
     prototype/styles.css
     prototype/app.js
+    prototype/stage.js
     assets/fengyin-app-icon.png
     assets/tone-packages/dj-source-02.fytonepack
     assets/tone-packages/dj-source-03.fytonepack
@@ -192,6 +193,7 @@ target_sources(FengYin PRIVATE
     native/Source/VlcPlaybackEngine.cpp
     native/Source/VlcVideoSurface.cpp
     native/Source/Main.cpp
+    native/Source/StageSession.cpp
     native/Source/MainComponent.cpp
     native/Source/MainComponent.h
     native/Source/WindowRecordingService.cpp
@@ -623,7 +625,7 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME bluetooth_midi_lifecycle COMMAND FengYinBluetoothMidiTests)
     set_tests_properties(bluetooth_midi_lifecycle PROPERTIES TIMEOUT 20)
-    add_executable(FengYinDjHostTests tests/test_dj_host.cpp tests/test_performance_reset_delivery.cpp native/Source/MidiInputService.cpp tests/test_performance_reverb_runtime.cpp
+    add_executable(FengYinDjHostTests native/Source/StageSession.cpp tests/test_dj_host.cpp tests/test_performance_reset_delivery.cpp native/Source/MidiInputService.cpp tests/test_performance_reverb_runtime.cpp
         native/Source/PluginHostEngine.cpp native/Source/SwamExpressionCurve.cpp
         native/Source/RecordingService.cpp native/Source/AccompanimentAudioService.cpp
         native/Source/MasterOutputService.cpp native/Source/SoundPresetStore.cpp)

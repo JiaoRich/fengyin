@@ -1,5 +1,7 @@
 #include "../Sf2/Sf2State.h"
 #include "MainComponent.h"
+#include "PerformanceReverb.h"
+#include "StagePitchRange.h"
 #include "RecordingPaths.h"
 #include "SimpleTechniquePolicy.h"
 #include "TonePackage.h"
@@ -27,7 +29,7 @@ const auto licensePublicKey = juce::String("5,d47f8d2272ed935eb504695cc78aa24a67
 juce::File favoriteFile()
 {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("FengYin").getChildFile("tone-favorites.json");
+        .getChildFile("FengYinPerformanceTest").getChildFile("tone-favorites.json");
 }
 
 bool validFavorites(const juce::var& saved)
@@ -314,6 +316,8 @@ MainComponent::MainComponent() : license(licensePublicKey), machineCode(license.
 
 MainComponent::~MainComponent()
 {
+    ++stageRequest;
+    pedal.close();
     stopTimer();
     bluetoothMidi.onChange = {};
     bluetoothMidi.shutdown();
@@ -327,6 +331,7 @@ MainComponent::~MainComponent()
     recorder.stop();
     midi.setPerformanceSink(nullptr);
     pluginHost.detach();
+    stage.clear(audio.getDeviceManager());
     audio.getDeviceManager().removeAudioCallback(&testSynth);
 }
 
@@ -345,11 +350,13 @@ void MainComponent::setWebPresentationVisible(bool visible)
 
 void MainComponent::setupWebInterface()
 {
+    juce::addDefaultFormatsToManager(stageFormats);
+    pluginHost.setStageSource(&stage);
     auto options = juce::WebBrowserComponent::Options{}
         .withBackend(juce::WebBrowserComponent::Options::Backend::webview2)
         .withWinWebView2Options(juce::WebBrowserComponent::Options::WinWebView2{}
             .withUserDataFolder(juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                .getChildFile("FengYin").getChildFile("WebView2"))
+                .getChildFile("FengYinPerformanceTest").getChildFile("WebView2"))
             .withStatusBarDisabled()
             .withBackgroundColour(juce::Colour(0xff07101d)))
         .withNativeIntegrationEnabled()
@@ -396,6 +403,34 @@ void MainComponent::setupWebInterface()
             updateVlcPlayback();
             emitAudioSettingsState();
             emitSuperLowLatencyState();
+        })
+        .withEventListener("stageLoad",[this](juce::var v){if(isActivated)loadStagePlan(v);else sendStageResult(0,false,utf8("请先激活或开始试用"));})
+        .withEventListener("stageLeave",[this](juce::var){leaveStage();})
+        .withEventListener("stageGroup",[this](juce::var v){if(stage.active()){stage.select(int(v["group"]));lastWebStateAtMs=0;}})
+        .withEventListener("stagePedalDevices",[this](juce::var){
+            webInterface->emitEventIfBrowserIsVisible("stagePedals",fengyin::StagePedal::devices());
+        })
+        .withEventListener("stagePedalSetup",[this](juce::var v){
+            auto device=v["device"].toString();
+            midi.reservePedal(device);
+            const bool ok=pedal.open(device,int(v.getProperty("prev",-1)),int(v.getProperty("next",-1)));
+            if(!ok){juce::DynamicObject::Ptr msg=new juce::DynamicObject();msg->setProperty("ok",false);
+                msg->setProperty("message",utf8("脚踏尚未连接，接好后请重新选择"));
+                webInterface->emitEventIfBrowserIsVisible("stagePedalResult",juce::var(msg.get()));}
+        })
+        .withEventListener("stagePedalLearn",[this](juce::var v){pedal.learn.store(int(v["direction"])<0?-1:1);})
+        .withEventListener("stageStoreRead",[this](juce::var){
+            auto file=favoriteFile().getSiblingFile("performance-plans.json");
+            webInterface->emitEventIfBrowserIsVisible("stageStored",juce::JSON::parse(file.loadFileAsString()));
+        })
+        .withEventListener("stageStoreWrite",[this](juce::var v){
+            if(!v.isObject() || !v["plans"].isArray() || v["plans"].size()>512)return;
+            auto file=favoriteFile().getSiblingFile("performance-plans.json");
+            juce::TemporaryFile temp(file);
+            auto data=juce::JSON::toString(v,true);
+            if(data.length()>4000000 || file.getParentDirectory().createDirectory().failed()
+                || !temp.getFile().replaceWithText(data) || !temp.overwriteTargetFileWithTemporary())
+                webInterface->emitEventIfBrowserIsVisible("editorResult",utf8("演出方案保存失败，请检查磁盘空间"));
         })
         .withEventListener("midiConnection", [this](juce::var payload) { handleMidiConnectionAction(payload); })
         .withEventListener("requestBackendState",[this](juce::var){lastWebStateAtMs=0;})
@@ -498,7 +533,7 @@ void MainComponent::setupWebInterface()
         .withEventListener("setMusicTempo", [this](juce::var payload)
         {
             const int mode=fengyin::MusicTempoPolicy::valid(static_cast<int>(payload.getProperty("mode",1)));
-            midi.setMusicTempoMode(mode);pluginHost.setMusicTempoMode(mode);
+            midi.setMusicTempoMode(mode);pluginHost.setMusicTempoMode(mode);stage.setTempo(mode);
             masterOutput.setReverbPreDelay(fengyin::MusicTempoPolicy::forMode(mode).predelayMs);
         })
         .withEventListener("openPlugin", [this](juce::var)
@@ -603,7 +638,8 @@ void MainComponent::setupWebInterface()
         })
         .withEventListener("setKeyTranspose", [this](juce::var payload)
         {
-            if (isActivated)
+            if (isActivated && stage.active()) stage.setKey(int(payload["targetKey"]));
+            else if (isActivated)
                 midi.setTargetKey(static_cast<int>(payload.getProperty("targetKey", 0)));
         })
         .withEventListener("setBreathSensitivity", [this](juce::var payload)
@@ -720,7 +756,8 @@ void MainComponent::setupWebInterface()
         {
             if (!isActivated || pluginLoading || effectLoading) return;
             const auto value=static_cast<float>(static_cast<double>(payload.getProperty("value", 0.2)));
-            if(pluginHost.usesPerformanceReverb())pluginHost.setPerformanceReverbMix(value);
+            if(stage.active())stage.setMix(value);
+            else if(pluginHost.usesPerformanceReverb())pluginHost.setPerformanceReverbMix(value);
             else masterOutput.setReverbMix(value);
         })
         .withEventListener("setToneStyle", [this](juce::var payload)
@@ -937,7 +974,7 @@ void MainComponent::setupWebInterface()
         })
         .withEventListener("exportAudioPathDiagnostic", [this](juce::var)
         {
-            const auto folder = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("FengYin");
+            const auto folder = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("FengYinPerformanceTest");
             const auto destination = juce::File::getSpecialLocation(juce::File::userDesktopDirectory)
                 .getNonexistentChildFile(utf8("风吟音频链路诊断-") + juce::Time::getCurrentTime().formatted("%Y%m%d-%H%M%S"), ".txt");
             const auto contents = juce::String("FengYin audio-path diagnostic v1\nExported: ")
@@ -1008,9 +1045,9 @@ void MainComponent::setupWebInterface()
 juce::File MainComponent::prepareLocalWebInterface()
 {
     const auto root = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                          .getChildFile("FengYin").getChildFile("web-runtime");
+                          .getChildFile("FengYinPerformanceTest").getChildFile("web-runtime");
     juce::StringArray files {
-        "prototype/index.html", "prototype/styles.css", "prototype/app.js", "prototype/voice-catalog.js", "prototype/voice-guide.js", "assets/fengyin-app-icon.png"
+        "prototype/index.html", "prototype/styles.css", "prototype/app.js", "prototype/stage.js", "prototype/voice-catalog.js", "prototype/voice-guide.js", "assets/fengyin-app-icon.png"
     };
     for (int i = 0; i < BinaryData::namedResourceListSize; ++i)
     {
@@ -1241,6 +1278,7 @@ std::optional<juce::WebBrowserComponent::Resource> MainComponent::getWebResource
     juce::String mime;
     if (requested == "index.html") { data = BinaryData::index_html; size = BinaryData::index_htmlSize; mime = "text/html"; }
     else if (requested == "styles.css") { data = BinaryData::styles_css; size = BinaryData::styles_cssSize; mime = "text/css"; }
+    else if (requested == "stage.js") { data=BinaryData::stage_js;size=BinaryData::stage_jsSize;mime="text/javascript"; }
     else if (requested == "app.js") { data = BinaryData::app_js; size = BinaryData::app_jsSize; mime = "text/javascript"; }
     else if (requested == "voice-catalog.js") { data = BinaryData::voicecatalog_js; size = BinaryData::voicecatalog_jsSize; mime = "text/javascript"; }
     else if (requested == "voice-guide.js") { data = BinaryData::voiceguide_js; size = BinaryData::voiceguide_jsSize; mime = "text/javascript"; }
@@ -1575,7 +1613,7 @@ void MainComponent::logAudioDiagnostic(const fengyin::AudioDeviceStatus& status)
     if(now<nextAudioDiagnosticMs)return;
     nextAudioDiagnosticMs=now+5000;
     const bool detailed=pluginHost.isStageTimingEnabled();
-    const auto folder=juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("FengYin");
+    const auto folder=juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("FengYinPerformanceTest");
     folder.createDirectory();
     const auto log=folder.getChildFile(detailed?"audio-timing-diagnostic.log":"audio-source-diagnostic.log");
     if(log.getSize()>(detailed?16*1024*1024:256*1024))log.replaceWithText("");
@@ -1638,6 +1676,20 @@ void MainComponent::logAudioDiagnostic(const fengyin::AudioDeviceStatus& status)
 
 void MainComponent::timerCallback()
 {
+    if(webInterface && webInterfaceReady){
+        if(stage.active() && lastStageGroup!=stage.selected()){
+            lastStageGroup=stage.selected();auto bank=stage.current();
+            midi.setTechniqueContext(bank->groups[size_t(lastStageGroup)]->layers[0]->preset.instrumentKey);
+            lastWebStateAtMs=0;
+        }
+        const int code=pedal.learned.exchange(-1);
+        if(code>=0){juce::DynamicObject::Ptr msg=new juce::DynamicObject();
+            msg->setProperty("ok",code!=8192);msg->setProperty("code",code==8192?-1:code%4096);
+            msg->setProperty("direction",code>=4096?-1:1);
+            if(code==8192)msg->setProperty("message",utf8("上一个和下一个需要使用不同的踏键"));
+            webInterface->emitEventIfBrowserIsVisible("stagePedalResult",juce::var(msg.get()));}
+    }
+
     updateVlcPlayback();
     if(performanceNotesEnabled) {
         const auto now=juce::Time::getMillisecondCounterHiRes()*.001;
@@ -1946,7 +1998,10 @@ void MainComponent::timerCallback()
         state->setProperty("systemOutputRecordingSupported",false);
        #endif
         state->setProperty("transposeSemitones", midi.getTransposeSemitones());
-        state->setProperty("targetKey", midi.getTargetKey());
+        state->setProperty("targetKey",stage.active()?stage.key():midi.getTargetKey());
+        state->setProperty("stageId",stage.planId());
+        state->setProperty("stageGroup",stage.selected());
+        state->setProperty("stageRangeWarning",stage.rangeWarning.exchange(-1));
         state->setProperty("growlSensitivity", midi.getGrowlSensitivity());
         state->setProperty("automaticBreathDetection", false);
         state->setProperty("djSourceChain",pluginHost.usesDjSource());
@@ -1954,7 +2009,8 @@ void MainComponent::timerCallback()
         const float effectiveReverb=externalReverb?pluginHost.getPerformanceReverbMix():masterOutput.getReverbMix();
         state->setProperty("externalReverb",externalReverb);
         state->setProperty("reverbAvailable",externalReverb?pluginHost.performanceReverbAvailable():true);
-        state->setProperty("reverbMix",effectiveReverb);
+        state->setProperty("reverbMix",stage.active()?stage.getMix():effectiveReverb);
+        if(stage.active()){state->setProperty("reverbAvailable",true);state->setProperty("externalReverb",true);}
         const auto tempo=fengyin::MusicTempoPolicy::forMode(midi.getMusicTempoMode());
         state->setProperty("musicTempoMode",midi.getMusicTempoMode());state->setProperty("musicTempoBpm",tempo.bpm);
         state->setProperty("reverbPreDelayMs",tempo.predelayMs);
@@ -1979,7 +2035,7 @@ void MainComponent::timerCallback()
         state->setProperty("toneSettings", juce::var(toneObject.release()));
         const auto currentPluginName = pluginHost.hasPlugin() ? pluginHost.getPluginName() : juce::String();
         state->setProperty("pluginName", pluginHost.hasPlugin() ? currentPluginName : utf8("安全测试音源"));
-        state->setProperty("pluginLoaded", pluginHost.hasPlugin());
+        state->setProperty("pluginLoaded", stage.active() || pluginHost.hasPlugin());
         state->setProperty("pluginIdentifier", pluginHost.getPluginIdentifier());
         state->setProperty("pluginLoading", pluginLoading);
         state->setProperty("pluginBrand", currentPluginBrand);
@@ -2590,6 +2646,7 @@ void MainComponent::loadKongInstrument(const juce::String& instrumentKey, const 
 
 void MainComponent::loadPublishedTone(const juce::String& catalogueId)
 {
+    leaveStage();
     const fengyin::PublishedToneDefinition* definition = nullptr;
     for (const auto& candidate : fengyin::publishedToneCatalog)
         if (catalogueId == utf8(candidate.id.data())) { definition = &candidate; break; }
@@ -3491,7 +3548,7 @@ void MainComponent::deleteSelectedPreset()
 
 void MainComponent::tryAutoLoadDefaultPreset()
 {
-    if (attemptedDefaultPreset || ! isActivated || pluginCatalog.getPlugins().isEmpty()) return;
+    if (stage.active() || attemptedDefaultPreset || ! isActivated || pluginCatalog.getPlugins().isEmpty()) return;
     const auto defaultId = presetStore.getDefaultId();
     if (defaultId.isEmpty()) return;
     attemptedDefaultPreset = true;
@@ -3553,7 +3610,7 @@ void MainComponent::showRecordingManager()
 juce::File MainComponent::getOnboardingMarkerFile()
 {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("FengYin").getChildFile("setup-complete.txt");
+        .getChildFile("FengYinPerformanceTest").getChildFile("setup-complete.txt");
 }
 
 void MainComponent::showSetupGuide(bool automatic)
@@ -3774,6 +3831,7 @@ void MainComponent::loadSelectedPreset(std::function<void(bool, const juce::Stri
 void MainComponent::loadPreset(fengyin::SoundPreset preset,
                               std::function<void(bool, const juce::String&)> completion)
 {
+    leaveStage();
     interruptIdleVideoPreparation();
     if (pluginLoading || sf2ResourceResolving)
     {
@@ -4129,7 +4187,7 @@ namespace
 juce::File bendPreferencesFile()
 {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("FengYin").getChildFile("bend-ranges.json");
+        .getChildFile("FengYinPerformanceTest").getChildFile("bend-ranges.json");
 }
 juce::var readBendPreferences()
 {
@@ -4279,6 +4337,7 @@ void MainComponent::refreshLicenseUi()
 
     if (featureAudioEnabled != isActivated)
     {
+        if(!isActivated)leaveStage();
         if (! isActivated)
         {
             if (recorder.isRecording()) recorder.stop();
@@ -4423,10 +4482,11 @@ void MainComponent::updateRecordingPerformanceGate()
     if(pause==recordingPerformancePaused)return;
     recordingPerformancePaused=pause;
     if(pause){
+        if(stage.active())stage.resetPerformance();
         midi.setPerformanceSink(nullptr);
         if(pluginHost.hasPlugin())pluginHost.resetPerformance();else testSynth.resetPerformance();
     }else if(isActivated&&!pluginLoading&&!effectLoading){
-        if(pluginHost.hasPlugin())midi.setPerformanceSink(&pluginHost);else midi.setPerformanceSink(&testSynth);
+        if(stage.active())midi.setPerformanceSink(&stage);else if(pluginHost.hasPlugin())midi.setPerformanceSink(&pluginHost);else midi.setPerformanceSink(&testSynth);
     }
     lastWebStateAtMs=0;
 }
@@ -4913,3 +4973,213 @@ void MainComponent::reconcileMidiInputs()
         lastWebStateAtMs = 0;
     }
 }
+
+std::optional<fengyin::SoundPreset> MainComponent::stagePreset(const juce::String& key)
+{
+    if(key.startsWith("custom:")){
+        auto preset=presetStore.findById(key.substring(7));
+        if(preset && preset->published && !preset->studioDraft)return preset;
+        return {};
+    }
+    const auto id=key.fromFirstOccurrenceOf("builtin:",false,false);
+    for(const auto& item:fengyin::publishedToneCatalog)if(id==utf8(item.id.data())){
+        if(auto it=publishedPresetCache.find(id);it!=publishedPresetCache.end())return it->second;
+        auto bytes=embeddedToneAsset(item.assetName);
+        juce::TemporaryFile tmp(".fytonepack");
+        if(!bytes.data || !tmp.getFile().replaceWithData(bytes.data,size_t(bytes.size)))return {};
+        juce::String error;
+        auto preset=fengyin::TonePackage::read(tmp.getFile(),error);
+        if(preset)publishedPresetCache[id]=*preset;
+        return preset;
+    }
+    return {};
+}
+void MainComponent::sendStageResult(uint64_t request,bool ok,const juce::String& message)
+{
+    if(!webInterface || (request && request!=stageRequest))return;
+    juce::DynamicObject::Ptr info=new juce::DynamicObject();
+    info->setProperty("ok",ok);info->setProperty("message",message);
+    info->setProperty("id",stage.planId());info->setProperty("group",stage.selected());
+    webInterface->emitEventIfBrowserIsVisible("stageResult",juce::var(info.get()));lastWebStateAtMs=0;
+}
+void MainComponent::leaveStage()
+{
+    ++stageRequest;
+    if(!stage.active())return;
+    midi.setPerformanceSink(nullptr);stage.resetPerformance();
+    stage.clear(audio.getDeviceManager());masterOutput.setGain(ordinaryGain);
+    midi.setTechniqueContext(currentInstrumentKey);
+    if(isActivated && !recordingPerformancePaused){
+        if(pluginHost.hasPlugin())midi.setPerformanceSink(&pluginHost);
+        else {pluginHost.detach();audio.getDeviceManager().addAudioCallback(&testSynth);midi.setPerformanceSink(&testSynth);}
+    }
+    lastWebStateAtMs=0;
+}
+void MainComponent::applyStageControls(const juce::var& payload)
+{
+    auto live=stage.current();if(!live)return;
+    const auto plan=payload["plan"];const auto groups=plan["groups"];
+    for(int g=0;g<groups.size();++g){
+        auto& group=*live->groups[size_t(g)];group.key.store(fengyin::PitchKey::normalise(int(groups[g]["key"])));
+        const auto layers=groups[g]["layers"];
+        for(int i=0;i<layers.size();++i)if(auto* l=group.layers[size_t(i)].get()){
+            const int oct=int(layers[i]["octave"]);
+            l->octave.store(i && (oct==-12 || oct==12)?oct:0);
+            l->delayMs.store(i?juce::jlimit(0,50,int(layers[i]["delay"])):0);
+            l->gain.store(i?juce::jlimit(0,100,int(layers[i].getProperty("gain",100)))*.01f:1.f);
+        }
+    }
+    stage.followChannel.store(plan.getProperty("switchMode","channel").toString()=="channel");
+    stage.select(int(payload["group"]));
+    masterOutput.setGain(juce::jlimit(0,100,int(plan.getProperty("volume",90)))*.01f);
+    stage.setMix(juce::jlimit(0,100,int(plan.getProperty("reverb",20)))*.01f);
+    stage.setTempo(midi.getMusicTempoMode());
+}
+void MainComponent::loadStagePlan(const juce::var& payload)
+{
+    const auto ticket=++stageRequest;
+    const auto plan=payload["plan"];const auto groups=plan["groups"];
+    if(!groups.isArray() || groups.size()<1 || groups.size()>16 || plan["id"].toString().isEmpty()){
+        sendStageResult(ticket,false,utf8("请先添加主音色"));return;
+    }
+    auto bank=std::make_shared<fengyin::StageBank>();bank->id=plan["id"].toString();
+    juce::Array<juce::var> layout;
+    for(int g=0;g<groups.size();++g){
+        const auto layers=groups[g]["layers"];juce::Array<juce::var> ids;
+        if(!layers.isArray() || layers.size()<1 || layers.size()>3){sendStageResult(ticket,false,utf8("请先选择主音色"));return;}
+        for(int i=0;i<layers.size();++i)ids.add(layers[i]["tone"].toString());
+        layout.add(juce::var(ids));
+    }
+    bank->layout=juce::JSON::toString(juce::var(layout),true);
+    if(auto active=stage.current();active && active->id==bank->id && active->layout==bank->layout){
+        applyStageControls(payload);sendStageResult(ticket,true,{});return;
+    }
+    for(int g=0;g<groups.size();++g){
+        auto group=std::make_unique<fengyin::StageGroup>();const auto layers=groups[g]["layers"];
+        for(int i=0;i<layers.size();++i){
+            auto preset=stagePreset(layers[i]["tone"].toString());
+            if(!preset){sendStageResult(ticket,false,utf8("音色组")+juce::String(g+1)+utf8("尚未选择有效音色"));return;}
+            auto layer=std::make_unique<fengyin::StageLayer>();auto& p=layer->preset=*preset;
+            auto xml=juce::parseXML(p.instrumentDescriptionXml);juce::PluginDescription saved;
+            const bool valid=xml && saved.loadFromXml(*xml);
+            for(const auto& candidate:cachedInstrumentPlugins){
+                if(candidate.createIdentifierString()!=p.pluginIdentifier &&
+                   !(valid && candidate.uniqueId==saved.uniqueId && candidate.pluginFormatName==saved.pluginFormatName &&
+                     candidate.manufacturerName.trim().equalsIgnoreCase(saved.manufacturerName.trim())))continue;
+                layer->instrument=candidate;break;
+            }
+            auto fail=[&](const juce::String& reason){sendStageResult(ticket,false,p.name+utf8("：")+reason);};
+            if(layer->instrument.name.isEmpty()){if(!pluginCatalog.getProgress().scanning)startPluginScan();fail(utf8("未找到音源，请在扫描完成后重试"));return;}
+            if(valid && p.pluginBrand=="swam" && saved.version!=layer->instrument.version){
+                if(saved.version!="3.8.2" || layer->instrument.version!="3.9.4"){fail(utf8("SWAM 版本与方案不兼容"));return;}
+                layer->verifyMigration=true;
+            }
+            std::erase_if(p.effects,[](const auto& fx){
+                auto x=juce::parseXML(fx.descriptionXml);juce::PluginDescription d;
+                return x && d.loadFromXml(*x) && ((d.name=="Pro-R 2" && d.manufacturerName.containsIgnoreCase("FabFilter")) ||
+                    (d.name=="KeySpace" && d.manufacturerName.equalsIgnoreCase("KeySolutions")));
+            });
+            auto resolved=fengyin::resolvePresetEffects(p.effects,cachedEffectPlugins,true);
+            if(!resolved.success){fail(utf8("缺少效果器 ")+resolved.required.name);return;}
+            if(p.pluginBrand=="sf2"){
+                auto sf=fengyin::sf2::State::decode(p.instrumentState.getData(),int(p.instrumentState.getSize()));
+                if(!sf || !fengyin::sf2::resourceFile(sf->hash).existsAsFile()){fail(utf8("缺少方案引用的 SF2 文件"));return;}
+                layer->setSoundFontRange(fengyin::sf2::resourceFile(sf->hash),sf->bank,sf->program);
+            }
+            if(p.pluginBrand!="sf2"){layer->playable=fengyin::stageDeclaredNotes(p);layer->rangeKnown=layer->playable.any();}
+            group->layers[size_t(i)]=std::move(layer);
+        }
+        bank->groups.push_back(std::move(group));
+    }
+    buildStageLayer(bank,0,0,payload,ticket);
+}
+void MainComponent::buildStageLayer(std::shared_ptr<fengyin::StageBank> bank,int group,int slot,juce::var payload,uint64_t ticket)
+{
+    if(ticket!=stageRequest || !isActivated)return;
+    const auto device=audio.getStatus();const double rate=device.sampleRate>0?device.sampleRate:48000;
+    const int block=device.bufferSize>0?device.bufferSize:128;
+    const juce::Component::SafePointer<MainComponent> safe(this);
+    if(group==int(bank->groups.size())){
+        for(const auto& effect:cachedEffectPlugins)if(effect.name=="Pro-R 2" && effect.manufacturerName.containsIgnoreCase("FabFilter")){
+            stageFormats.createPluginInstanceAsync(effect,rate,block,[safe,bank,payload,ticket](auto fx,const juce::String& error){
+                if(!safe || safe->stageRequest!=ticket || !safe->isActivated)return;
+                if(!fx || !(bank->mix=fengyin::proR2MixParameter(*fx))){safe->sendStageResult(ticket,false,utf8("共享混响未就绪 ")+error);return;}
+                bank->reverb=std::move(fx);auto& devices=safe->audio.getDeviceManager();
+                if(!devices.getCurrentAudioDevice()){safe->sendStageResult(ticket,false,utf8("请先选择可用的声音输出"));return;}
+                if(!safe->stage.active())safe->ordinaryGain=safe->masterOutput.getGain();
+                safe->midi.setPerformanceSink(nullptr);
+                devices.removeAudioCallback(&safe->testSynth);
+                safe->pluginHost.resetPerformance();safe->pluginHost.attachTo(devices);
+                safe->lastStageGroup=-1;safe->stage.install(bank,int(payload["group"]),devices);
+                safe->applyStageControls(payload);
+                if(!safe->recordingPerformancePaused)safe->midi.setPerformanceSink(&safe->stage);
+                safe->sendStageResult(ticket,true,{});
+            });
+            return;
+        }
+        sendStageResult(ticket,false,utf8("未找到共享混响 Pro-R 2，请安装并完成扫描"));return;
+    }
+   #if JUCE_WINDOWS
+    MEMORYSTATUSEX memory{};
+    memory.dwLength = sizeof(memory);
+    if (GlobalMemoryStatusEx(&memory) && (memory.ullAvailPhys < 256ull*1024*1024 ||
+                                         memory.ullAvailPageFile < 384ull*1024*1024)) {
+        sendStageResult(ticket,false,utf8("内存不足，请减少音色组或辅助音色后重试"));return;
+    }
+   #endif
+    auto& layer=*bank->groups[size_t(group)]->layers[size_t(slot)];auto& p=layer.preset;
+    const bool kong=p.containerInstrument || p.pluginBrand=="kong";
+    const auto& saved=kong?p.samplerState:p.instrumentState;
+    if(kong && !saved.getSize()){sendStageResult(ticket,false,utf8("民乐音源状态不完整"));return;}
+    auto advance=[safe,bank,group,slot,payload,ticket](bool ok,const juce::String& error){
+        if(!safe || ticket!=safe->stageRequest)return;
+        if(!ok){safe->sendStageResult(ticket,false,error);return;}
+        int next=slot+1;int g=group;
+        if(next==3 || !bank->groups[size_t(g)]->layers[size_t(next)]){next=0;++g;}
+        juce::MessageManager::callAsync([safe,bank,g,next,payload,ticket]{if(safe)safe->buildStageLayer(bank,g,next,payload,ticket);});
+    };
+    auto advanceWithRange=[safe,bank,&layer,advance,ticket,slot](bool ok,const juce::String& message){
+        if(!safe || ticket!=safe->stageRequest)return;
+        if(!ok || !slot || layer.rangeKnown || layer.preset.pluginBrand=="sf2"){advance(ok,message);return;}
+        const auto& bytes=layer.preset.pluginBrand=="kong"?layer.preset.samplerState:layer.preset.instrumentState;
+        const auto cacheKey=layer.instrument.createIdentifierString()+layer.instrument.version+juce::SHA256(bytes).toHexString();
+        if(auto i=safe->stageRangeCache.find(cacheKey);i!=safe->stageRangeCache.end()){
+            layer.playable=i->second;layer.rangeKnown=layer.playable.any();advance(true,{});return;
+        }
+        safe->stageFormats.createPluginInstanceAsync(layer.instrument,48000,256,
+            [safe,bank,&layer,advance,ticket,cacheKey,bytes](auto clone,const juce::String&){
+                if(!safe || safe->stageRequest!=ticket)return;
+                if(!clone){advance(true,{});return;}
+                fengyin::StagePitchProbe::start(std::move(clone),bytes,[safe,ticket]{return safe && safe->stageRequest==ticket;},
+                    [safe,bank,&layer,advance,cacheKey](auto notes){
+                        layer.playable=notes;layer.rangeKnown=notes.any();
+                        if(notes.any())safe->stageRangeCache[cacheKey]=notes;
+                        advance(true,{});
+                    });
+            });
+    };
+    std::optional<fengyin::PluginHostEngine::Sf2LoadOptions> sf;
+    if(p.pluginBrand=="sf2")sf.emplace(fengyin::PluginHostEngine::Sf2LoadOptions{p.effects,false,0.f});
+    layer.host.loadAsync(layer.instrument,rate,block,saved,
+        [safe,bank,&layer,advance=advanceWithRange,rate,block,ticket](bool ok,const juce::String& error){
+            if(!safe || safe->stageRequest!=ticket)return;
+            if(!ok){advance(false,error);return;}
+            auto& p=layer.preset;auto& h=layer.host;
+            if(p.djSource.enabled && !h.configureDjSource(p.djSource)){advance(false,utf8("无法恢复原方案的控制映射"));return;}
+            h.setKongExpressionMode(p.pluginBrand=="kong");h.configureKongTechniqueProfile(p.pluginBrand=="kong"?p.instrumentKey:juce::String(),p.kongTechniques);
+            h.configureKontaktControls(p.pluginBrand=="kontakt" && p.instrumentKey=="kontakt-kensa");
+            if(!p.instrumentState.getSize() && !p.samplerState.getSize()){
+                if(p.instrumentModelName.isNotEmpty())h.selectInstrumentModel(h.getInstrumentModelNames().indexOf(p.instrumentModelName));
+                else if(p.instrumentModelIndex>=0)h.selectInstrumentModel(p.instrumentModelIndex);
+                if(h.restoreToneParameters(p.toneParameters)!=p.toneParameters.size()){advance(false,utf8("无法恢复音色参数"));return;}
+            }
+            if(p.pluginBrand=="swam" && !p.djSource.enabled)h.applyStandardSwamExpressionCurve(false,p.swamBreathGrowl);
+            auto s=fengyin::ToneStyleCatalog::find(p.instrumentKey,p.baseToneStyleId).settings;
+            s.tone=p.eqTone;s.warmth=p.warmth;s.bass=p.bass;s.air=p.air;s.outputGain=p.outputGain;
+            s.compressionThreshold=p.compressionThreshold;s.compressionRatio=p.compressionRatio;s.saturation=p.saturation;s.harshControl=p.harshControl;s.reverbMix=0;
+            layer.output.setToneStyle(s);layer.output.setSourceEffectsBypassed(p.djSource.enabled);
+            if(p.pluginBrand=="sf2"){advance(true,{});return;}
+            h.configurePerformanceReverb(false);h.restoreEffectChain(p.effects,rate,block,advance);
+        },layer.verifyMigration,p.djSource.enabled,sf);
+}
+

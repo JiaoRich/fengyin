@@ -12,7 +12,10 @@ class PrototypeStructureTests(unittest.TestCase):
     def test_all_primary_pages_exist(self):
         for page in ("play", "sounds", "chain", "wind", "settings"):
             self.assertIn(f'id="page-{page}"', HTML)
-            self.assertIn(f'data-page="{page}"', HTML)
+            if page == "chain":
+                self.assertIn("showPage('chain')", JS)
+            else:
+                self.assertIn(f'data-page="{page}"', HTML)
 
     def test_script_references_existing_ids(self):
         html_ids = set(re.findall(r'id="([^"]+)"', HTML + JS))
@@ -87,8 +90,8 @@ class PrototypeStructureTests(unittest.TestCase):
 
     def test_compact_mode_visual_polish_is_theme_driven(self):
         self.assertIn('class="compact-brand"', HTML)
-        self.assertIn("更好用的智能软音源平台", HTML)
-        self.assertIn("公众号：风吟软音源", HTML)
+        self.assertNotIn("更好用的智能软音源平台", HTML)
+        self.assertNotIn("公众号：风吟软音源", HTML)
         self.assertIn('class="compact-action-row"', HTML)
         self.assertIn("grid-template-columns:repeat(4,minmax(0,1fr))", HTML)
         self.assertIn("grid-template-columns:repeat(2,minmax(0,1fr))", HTML)
@@ -138,7 +141,8 @@ class PrototypeStructureTests(unittest.TestCase):
     def test_live_controls_have_real_behaviour(self):
         self.assertIn('id="recording-manager"', HTML)
         self.assertIn("nativeEvent('showRecordings')", JS)
-        self.assertIn('id="wind-status-text">未连接电吹管', HTML)
+        self.assertNotIn('id="wind-status-text"', HTML)
+        self.assertIn('class="sidebar-status" role="button"', HTML)
         self.assertIn('id="tone-style-switcher"', HTML)
         self.assertIn('id="tone-style-prev"', HTML)
         self.assertIn('id="tone-style-next"', HTML)
@@ -242,8 +246,8 @@ class PrototypeStructureTests(unittest.TestCase):
     def test_global_header_has_dynamic_greeting_and_no_duplicate_page_titles(self):
         self.assertIn('id="time-greeting"', HTML)
         self.assertIn('function updateTimeGreeting', JS)
-        self.assertIn('更好用的智能软音源平台', HTML)
-        self.assertIn('公众号：风吟软音源', HTML)
+        self.assertNotIn('更好用的智能软音源平台', HTML)
+        self.assertNotIn('公众号：风吟软音源', HTML)
         self.assertIn('.app-shell{position:relative;z-index:1;grid-template-columns:220px 1fr}', HTML)
         for page_id, title in (("page-chain", "定制音色"), ("page-audio", "声音设置"), ("page-settings", "软件设置")):
             page = HTML.split(f'id="{page_id}"', 1)[1].split('</section>', 1)[0]

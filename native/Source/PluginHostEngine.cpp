@@ -220,8 +220,9 @@ void RecordingAudioProcessorPlayer::audioDeviceIOCallbackWithContext(const float
     callbackCadence.record(static_cast<uint64_t>(nowSeconds * 1.0e9), numSamples);
     auto traceSink=detailedTiming.sink();
     const audioTrace::Session traceSession(timingEnabled?&traceSink:nullptr);
-    bool toneProcessedInGraph=instrumentEffectsInGraph.load(std::memory_order_acquire);
-    {
+    const bool stageRendered = stageSource && stageSource->render(outputs, numOutputs, numSamples, context);
+    bool toneProcessedInGraph=stageRendered || instrumentEffectsInGraph.load(std::memory_order_acquire);
+    if (!stageRendered) {
         bool processed = false;
         processorChangeGate.processIfAvailable([&]{
             auto* processor = getCurrentProcessor();
@@ -265,6 +266,11 @@ void RecordingAudioProcessorPlayer::audioDeviceIOCallbackWithContext(const float
             for(int channel=0;channel<numOutputs;++channel)
                 if(outputs[channel])juce::FloatVectorOperations::clear(outputs[channel],numSamples);
         }
+    }
+    if (stageLayer) {
+        if (masterOutput && !toneProcessedInGraph)
+            masterOutput->processInstrumentEffects(outputs, numOutputs, numSamples, false);
+        return;
     }
     const auto afterGraph = timingEnabled ? juce::Time::getMillisecondCounterHiRes()*.001 : 0.0;
     bool signal = false;
@@ -361,6 +367,7 @@ juce::String PluginHostEngine::takeCallbackCadenceReport()
 void RecordingAudioProcessorPlayer::audioDeviceAboutToStart(juce::AudioIODevice* device)
 {
     processorChangeGate.change([&] {
+        if (stageSource) stageSource->deviceStarted(device);
         callbackCadence.restart();
         juce::AudioProcessorPlayer::audioDeviceAboutToStart(device);
         getMidiMessageCollector().ensureStorageAllocated(256 * 1024);
@@ -376,6 +383,7 @@ void RecordingAudioProcessorPlayer::audioDeviceAboutToStart(juce::AudioIODevice*
 void RecordingAudioProcessorPlayer::audioDeviceStopped()
 {
     processorChangeGate.change([&] {
+        if (stageSource) stageSource->deviceStopped();
         if (accompaniment != nullptr)
             accompaniment->release();
         juce::AudioProcessorPlayer::audioDeviceStopped();
@@ -1449,6 +1457,13 @@ bool PluginHostEngine::rebuildConnections()
         { { midiInputNode->nodeID, juce::AudioProcessorGraph::midiChannelIndex },
           { instrumentNode->nodeID, juce::AudioProcessorGraph::midiChannelIndex } });
     if(usesDjSource()) {
+        if (player.stageLayer && djTrackNode && djOutputNode) {
+            std::vector<juce::AudioProcessorGraph::Node::Ptr> dry;
+            for (const auto& slot : effectNodes) dry.push_back(slot.node);
+            dry.push_back(djTrackNode);
+            dry.push_back(djOutputNode);
+            return midiConnected && connectSerialEffects(*graph, instrumentNode, dry, audioOutputNode);
+        }
         if(!djTrackNode||!djBusNode||!djOutputNode||effectNodes.empty())return false;
         // Legacy source packages preserve their parallel master send. The new
         // controllable insert owns dry/wet once, so it must not duplicate dry audio.
