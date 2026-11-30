@@ -72,6 +72,7 @@ void testPerformanceReverbPlugin(const juce::String& path,const juce::String& ou
     int fabCount=0,keyCount=0;
     juce::Array<juce::var> results;
     for(const auto& tone:fengyin::publishedToneCatalog){
+        std::cout << "Restoring factory reverb " << tone.id << std::endl;
         auto preset=fengyin::TonePackage::read(root.getChildFile("assets/tone-packages/"+juce::String(tone.assetName.data())),error);
         assert(preset);
         fengyin::applyPublishedReverbDefault(tone.kind,*preset);
@@ -125,6 +126,7 @@ void testPerformanceReverbPlugin(const juce::String& path,const juce::String& ou
             juce::DynamicObject::Ptr row=new juce::DynamicObject();
             row->setProperty("id",juce::String(tone.id.data()));row->setProperty("effect",required.name);row->setProperty("pcmDifference",difference);
             results.add(juce::var(row.get()));
+            std::cout << "Verified " << tone.id << ", wet/dry PCM difference " << difference << std::endl;
             if(isFab)++fabCount;else ++keyCount;
         }
         assert(targets==1);
