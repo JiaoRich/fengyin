@@ -6,6 +6,27 @@ permissions:
   contents: read
   actions: read
 jobs:
+  submitted-sf2-chains:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          lfs: true
+      - name: Exact submitted SF2, production host and actual effect chains
+        shell: powershell
+        run: ./scripts/test-submitted-sf2-windows.ps1 *>&1 | Tee-Object submitted-sf2-check.log
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: SF2-submitted-chain-evidence
+          path: |
+            submitted-sf2-check.log
+            keyspace-install-test/*.json
+            fabfilter-install-test/*.json
+            build-submitted-sf2/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
+          retention-days: 7
   sf2-installed:
     runs-on: windows-2022
     timeout-minutes: 35
