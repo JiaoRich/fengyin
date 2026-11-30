@@ -2,6 +2,11 @@
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Run this check on a disposable Windows job.' }
 
+# Windows Server runners start with both desktop audio services stopped.
+foreach ($service in @('AudioEndpointBuilder','Audiosrv')) {
+    Start-Service -Name $service -ErrorAction Stop
+    (Get-Service -Name $service).WaitForStatus('Running',[TimeSpan]::FromSeconds(30))
+}
 $setups = @(Get-ChildItem -LiteralPath 'dist/installer' -File -Filter '*.exe')
 if ($setups.Count -ne 1) { throw 'Expected one final installer.' }
 $setup = $setups[0]
@@ -30,6 +35,8 @@ if (!$process.HasExited -or $process.ExitCode -notin @(0, 3010)) { throw "Setup 
 Write-Host "Setup exit $($process.ExitCode). Inspect actual post-install outcome."
 Get-Content -LiteralPath $log -Tail 32
 Get-ChildItem "$env:ProgramData/FengYin/InstallLogs" -Filter '*.txt' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name; Get-Content -LiteralPath $_.FullName -Tail 4 }
+$journal=Join-Path $env:LOCALAPPDATA 'FengYin/audio-route-recovery.log'
+if(Test-Path $journal){Get-Content -LiteralPath $journal -Tail 6}
 Get-Service Audiosrv,AudioEndpointBuilder | Select-Object Name,Status,StartType | Format-Table
 $exe = Get-Item -LiteralPath (Join-Path $app 'FengYin.exe')
 if ($exe.VersionInfo.FileVersion -notlike "$version*") { throw "Wrong installed application version: $($exe.VersionInfo.FileVersion)" }
