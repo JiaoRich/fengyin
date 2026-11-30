@@ -6,7 +6,25 @@ $target=Join-Path $env:ProgramFiles '风吟'
 if(Test-Path $target){throw 'Expected a fresh application directory'}
 $log=Join-Path $env:RUNNER_TEMP 'fresh-install.log'
 $p=Start-Process -FilePath $setup[0].FullName -ArgumentList "/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$log`"" -PassThru
-if (!$p.WaitForExit(540000) -or $p.ExitCode -notin @(0,3010)){if(Test-Path $log){Get-Content $log -Tail 26};throw "Installer failed or timed out: $($p.ExitCode)"}
+$end=(Get-Date).AddMinutes(9)
+while (!$p.HasExited -and (Get-Date) -lt $end) {
+  $message=Get-ChildItem -Path "$env:ProgramData/FengYin/InstallLogs" -Filter '*-error.txt' -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($message -or ((Test-Path $log) -and (Select-String -Path $log -Pattern 'Message box \(Retry/Cancel\)' -Quiet))) {
+    if ($message) { Get-Content -LiteralPath $message.FullName -Raw }
+    Get-ChildItem "$env:ProgramData/FengYin/InstallLogs" -Filter '*.json' -ErrorAction SilentlyContinue | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw }
+    if(Test-Path $log){Get-Content $log -Tail 14}
+    $pkg=Join-Path $target 'components/VC-Runtime'
+    Write-Host "Installed runtime bundle contents:"
+    Get-ChildItem $pkg -ErrorAction SilentlyContinue | Select-Object Name,Length | Format-Table
+    $systemPS=Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+    & $systemPS -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $pkg 'Install-VCRuntime.ps1') -PackageDirectory $pkg -LogDirectory (Join-Path $env:RUNNER_TEMP 'direct-runtime-check')
+    Write-Host "Same installed payload launched directly, exit=$LASTEXITCODE"
+    throw 'Installer stopped at dependency prompt; see its own failure evidence above.'
+  }
+  Start-Sleep -Seconds 3
+  $p.Refresh()
+}
+if (!$p.HasExited -or $p.ExitCode -notin @(0,3010)){if(Test-Path $log){Get-Content $log -Tail 26};throw "Installer failed or timed out: $($p.ExitCode)"}
 $exe=Get-Item -LiteralPath (Join-Path $target 'FengYin.exe')
 if($exe.VersionInfo.FileVersion -notlike '1.1.50*'){throw 'Installed application version mismatch'}
 if(-not(Test-Path -LiteralPath (Join-Path $target 'dependencies-generation.txt'))){throw 'Missing postinstall marker'}
