@@ -35,6 +35,17 @@ if (!$process.HasExited -or $process.ExitCode -notin @(0, 3010)) { throw "Setup 
 Write-Host "Setup exit $($process.ExitCode). Inspect actual post-install outcome."
 Get-Content -LiteralPath $log -Tail 32
 Get-ChildItem "$env:ProgramData/FengYin/InstallLogs" -Filter '*.txt' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name; Get-Content -LiteralPath $_.FullName -Tail 4 }
+if(!(Test-Path -LiteralPath (Join-Path $app 'dependencies-generation.txt'))) {
+    $watchdog=Join-Path $app 'FengYinAudioWatchdog.exe'
+    $probe=Start-Process -FilePath $watchdog -ArgumentList '--snapshot-install' -WorkingDirectory $app -PassThru -Wait
+    Write-Host "Direct snapshot exit = $($probe.ExitCode), hex = $($probe.ExitCode.ToString('X8'))"
+    Get-ChildItem -LiteralPath $app -File | Where-Object {$_.Extension -in @('.dll','.exe')} | Select-Object Name,Length | Format-Table
+    foreach ($folder in @("$env:LOCALAPPDATA/FengYin","$env:SystemRoot/System32/config/systemprofile/AppData/Local/FengYin")) {
+        $recovery=Join-Path $folder 'audio-route-recovery.log'
+        if(Test-Path $recovery) { Write-Host "Watchdog result at $folder"; Get-Content $recovery -Tail 5}
+    }
+    Get-WinEvent -FilterHashtable @{LogName='Application';StartTime=(Get-Date).AddMinutes(-10);Id=1000,1001,1026} -ErrorAction SilentlyContinue | Where-Object {$_.Message -match 'FengYinAudioWatchdog'} | Select-Object -First 2 -ExpandProperty Message
+}
 $journal=Join-Path $env:LOCALAPPDATA 'FengYin/audio-route-recovery.log'
 if(Test-Path $journal){Get-Content -LiteralPath $journal -Tail 6}
 Get-Service Audiosrv,AudioEndpointBuilder | Select-Object Name,Status,StartType | Format-Table
