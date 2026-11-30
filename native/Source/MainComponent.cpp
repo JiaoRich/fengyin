@@ -7,6 +7,7 @@
 #include "KongProjectFile.h"
 #include "KongReleaseStates.h"
 #include "InstrumentDisplayName.h"
+#include "PresetEffectResolution.h"
 #include <algorithm>
 #include <cstring>
 #if JUCE_WINDOWS
@@ -3795,37 +3796,19 @@ void MainComponent::loadPreset(fengyin::SoundPreset preset,
     }
     // Resolve portable identities against this machine's scan, before replacing
     // the audible instrument. A missing dependency must not silently disappear.
-    for (auto& effect : preset.effects)
-    {
-        juce::PluginDescription required;
-        auto xml = juce::parseXML(effect.descriptionXml);
-        bool matched = false;
-        juce::String availableVersion;
-        if (xml && required.loadFromXml(*xml))
-            for (const auto& candidate : cachedEffectPlugins)
-                if (candidate.pluginFormatName == required.pluginFormatName
-                    && candidate.uniqueId == required.uniqueId
-                    && candidate.manufacturerName.trim().equalsIgnoreCase(required.manufacturerName.trim()))
-                {
-                    availableVersion = candidate.version;
-                    // Different versions may interpret opaque state differently.
-                    if (candidate.version != required.version
-                        && !((preset.djSource.enabled || preset.performanceReverb) && fengyin::djEffectVersionCompatible(required,candidate))) continue;
-                    effect.descriptionXml = candidate.createXml()->toString();
-                    matched = true;
-                    break;
-                }
-        if (! matched)
-        {
-            if (!pluginCatalog.getProgress().scanning) startPluginScan();
-            const auto message = availableVersion.isNotEmpty()
-                ? utf8("效果器版本不匹配：") + required.name + utf8("，需要 ") + required.version + utf8("，已扫描到 ") + availableVersion
-                : utf8("插件扫描列表中未找到所需效果器：") + required.name + " " + required.version
-                    + utf8("。已启动重新扫描，扫描完成后请重选音色；若仍失败请导出日志。");
-            pluginStatus.setText(message, juce::dontSendNotification);
-            if (completion) completion(false, message);
-            return;
-        }
+    const auto effectResolution = fengyin::resolvePresetEffects(preset.effects, cachedEffectPlugins,
+        preset.djSource.enabled || preset.performanceReverb);
+    if (!effectResolution.success) {
+        const auto& required = effectResolution.required;
+        const auto& availableVersion = effectResolution.availableVersion;
+        if (!pluginCatalog.getProgress().scanning) startPluginScan();
+        const auto message = availableVersion.isNotEmpty()
+            ? utf8("效果器版本不匹配：") + required.name + utf8("，需要 ") + required.version + utf8("，已扫描到 ") + availableVersion
+            : utf8("插件扫描列表中未找到所需效果器：") + required.name + " " + required.version
+                + utf8("。已启动重新扫描，扫描完成后请重选音色；若仍失败请导出日志。");
+        pluginStatus.setText(message, juce::dontSendNotification);
+        if (completion) completion(false, message);
+        return;
     }
 
     // A newly-created container instrument is already the live, audible

@@ -3,11 +3,30 @@
 #include "InstrumentDisplayName.h"
 #include "MidiInputService.h"
 #include "PublishedToneCatalog.h"
+#include "PresetEffectResolution.h"
 #include "../native/Sf2/Sf2State.h"
 #include <cassert>
 #include <iostream>
 
 namespace sf2_test {
+static void verifyPortableEffectResolution() {
+ juce::PluginDescription saved;saved.name="KeySpace";saved.manufacturerName="KeySolutions";saved.pluginFormatName="VST3";saved.uniqueId=123;saved.version="1.0.1";saved.fileOrIdentifier="C:\\old\\KeySpace.vst3";
+ const fengyin::EffectChainState original{saved.createXml()->toString(),juce::MemoryBlock("unchanged",9),true};
+ auto candidate=saved;candidate.version="1.0.4";candidate.fileOrIdentifier="C:\\new\\KeySpace.vst3";
+ auto check=[&](juce::PluginDescription installed,bool ok) {
+    fengyin::EffectChainStates states{original};const auto result=fengyin::resolvePresetEffects(states,juce::Array<juce::PluginDescription>{installed},false);assert(result.success==ok);
+    assert(states[0].state==original.state && states[0].bypassed);
+    if(ok)assert(juce::parseXML(states[0].descriptionXml)->getStringAttribute("file")==installed.fileOrIdentifier);
+ };
+ check(candidate,true);auto wrong=candidate;wrong.version="1.0.5";check(wrong,false);
+ wrong=candidate;wrong.uniqueId=124;check(wrong,false);wrong=candidate;wrong.manufacturerName="Other";check(wrong,false);
+ candidate.version="1.0.0";check(candidate,false);candidate.version=saved.version;check(candidate,true);
+ saved.name="Pro-R 2";saved.manufacturerName="FabFilter";saved.version="2.00";candidate=saved;candidate.version="2.06";
+ for(bool allowed:{false,true}) {
+    fengyin::EffectChainStates states{{saved.createXml()->toString(),original.state,false}};
+    assert(fengyin::resolvePresetEffects(states,juce::Array<juce::PluginDescription>{candidate},allowed).success==allowed);
+ }
+}
 // A newer official runtime must restore the actual saved knob values, not
 // merely accept a nonempty state or render a default reverb preset.
 static void assertKeySpaceParameters(const juce::MemoryBlock& saved,const juce::MemoryBlock& captured) {
@@ -88,6 +107,20 @@ public:
 namespace fengyin {
 struct Sf2HostTestAccess {
  static void addTestEffect(PluginHostEngine& host){host.formatManager.addFormat(std::make_unique<sf2_test::GainFormat>());}
+ static juce::Array<juce::PluginDescription> scanInstalledEffects(PluginHostEngine& host) {
+    juce::Array<juce::PluginDescription> result;
+    for(auto* format:host.formatManager.getFormats()) {
+        if(format->getName()!="VST3")continue;
+        for(const auto& path:format->searchPathsForPlugins(format->getDefaultLocationsToSearch(),true,false)) {
+            juce::OwnedArray<juce::PluginDescription> found;format->findAllTypesForFile(found,path);
+            for(const auto* description:found) {
+                result.add(*description);
+                std::cout<<"Installed effect scan: "<<description->name<<" manufacturer="<<description->manufacturerName<<" version="<<description->version<<" uid="<<description->uniqueId<<std::endl;
+            }
+        }
+    }
+    return result;
+ }
  static double render(PluginHostEngine& host,int blocks=200,double* peak=nullptr) {
     double energy=0;juce::AudioBuffer<float> audio(2,128);juce::MidiBuffer midi;
     for(int b=0;b<blocks;++b) {
@@ -107,6 +140,7 @@ struct Sf2HostTestAccess {
 
 void testSf2Host(const juce::String& pluginPath,const juce::File& source)
 {
+ sf2_test::verifyPortableEffectResolution();
  using namespace fengyin;
  auto host=std::make_unique<PluginHostEngine>();
  juce::VST3PluginFormat format;juce::OwnedArray<juce::PluginDescription> list;
@@ -242,6 +276,7 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
     assert(!dryDiagnostic); // Windows release gate MUST instantiate every effect.
    #endif
     const auto root=juce::File(submitted);
+    const auto installedEffects=dryDiagnostic?juce::Array<juce::PluginDescription>{}:Sf2HostTestAccess::scanInstalledEffects(*host);
     int count=0;
     for(const auto& tone:publishedToneCatalog) {
         if(tone.kind!=PublishedToneKind::sf2Package)continue;
@@ -249,6 +284,13 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
         auto preset=TonePackage::read(root.getChildFile("assets/tone-packages/"+juce::String(tone.assetName.data())),error);
         if(!preset)std::cerr<<tone.id.data()<<": "<<error<<std::endl;
         assert(preset && preset->pluginBrand=="sf2");
+        if(!dryDiagnostic) {
+            const auto originalEffects=preset->effects;
+            const auto resolution=resolvePresetEffects(preset->effects,installedEffects,preset->djSource.enabled||preset->performanceReverb);
+            if(!resolution.success)std::cerr<<"Effect scan/version resolution failed: "<<resolution.required.name<<" found "<<resolution.availableVersion<<std::endl;
+            assert(resolution.success);
+            for(size_t i=0;i<preset->effects.size();++i)assert(preset->effects[i].state==originalEffects[i].state && preset->effects[i].bypassed==originalEffects[i].bypassed);
+        }
         const auto expected=sf2::State::decode(preset->instrumentState.getData(),int(preset->instrumentState.getSize()));assert(expected);
         juce::String importedHash;
         assert(sf2::importResource(root.getChildFile("assets/sf2/"+expected->hash+".sf2"),importedHash).wasOk());
@@ -295,7 +337,8 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
     }
     assert(count==9);
     if(!dryDiagnostic) {
-        juce::String error;const auto kensa=TonePackage::read(root.getChildFile("assets/tone-packages/kontakt-kensa.fytonepack"),error);assert(kensa);
+        juce::String error;auto kensa=TonePackage::read(root.getChildFile("assets/tone-packages/kontakt-kensa.fytonepack"),error);assert(kensa);
+        assert(resolvePresetEffects(kensa->effects,installedEffects,kensa->djSource.enabled||kensa->performanceReverb).success);
         // Effect-only compatibility check: the fixture supplies the source
         // audio. This is explicitly not a Kontakt/library listening test.
         PluginHostEngine::Sf2LoadOptions options{kensa->effects,kensa->performanceReverb,kensa->reverbMix};
