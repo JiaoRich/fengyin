@@ -20,9 +20,15 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           name: 风吟-Windows-x64-安装包
-          path: tested-installer
+          path: dist/installer
           github-token: ${{ github.token }}
           run-id: 46507715561
+      - name: Prepare compatible signed reverb
+        shell: powershell
+        run: ./scripts/test-fabfilter-install.ps1
+      - name: Prepare UI Automation
+        shell: pwsh
+        run: python -m pip install playwright==1.51.0 pywinauto==0.6.9 psutil
       - name: Run verified final installer and check installed files
         shell: powershell
         run: ./scripts/ci_actual_installer.ps1
