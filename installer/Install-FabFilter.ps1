@@ -30,15 +30,27 @@ function Find-ProR {
     }
     return $null
 }
+$StagingDirectory=$null
+$Process=$null
 try {
     $Existing=Find-ProR
     $Action='existing-compatible-plugin'
     if (-not $Existing) {
         $Package=Join-Path $PackageDirectory 'ffpror206x64.exe'
+        # The vendor installer can stop at a hidden prompt if launched from a non-ASCII path.
+        # Stage only for the actual install, in a directory writable by administrators.
+        if ($Package -match '[^\x00-\x7F]') {
+            $Parent=[Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
+            $StagingDirectory=Join-Path $Parent ('FengYin-Setup-'+[guid]::NewGuid().ToString('N'))
+            [void][IO.Directory]::CreateDirectory($StagingDirectory)
+            $StagedPackage=Join-Path $StagingDirectory 'ffpror206x64.exe'
+            [IO.File]::Copy($Package,$StagedPackage)
+            $Package=$StagedPackage
+        }
         if ((Get-FileHash -LiteralPath $Package -Algorithm SHA256).Hash -ne 'D7FC0FB605CBA0B5D359E25CC497C99F292395285F7797964017C28CCC4A83A0') {throw 'Installer SHA256 mismatch'}
         $Signature=Get-AuthenticodeSignature -LiteralPath $Package
         if ($Signature.Status -ne 'Valid' -or $Signature.SignerCertificate.Subject -notmatch 'FabFilter') {throw 'Installer signature not verified'}
-        $Process=Start-Process -FilePath $Package -ArgumentList '/Unattended' -PassThru
+        $Process=Start-Process -FilePath $Package -WorkingDirectory (Split-Path -Parent $Package) -ArgumentList '/Unattended' -PassThru
         if (-not $Process.WaitForExit(180000)) {throw 'FabFilter installer exceeded 180 seconds; finish the official installer before retrying'}
         if ($Process.ExitCode -ne 0) {throw "FabFilter installer exit=$($Process.ExitCode)"}
         $Existing=Find-ProR
@@ -53,4 +65,14 @@ try {
     ($_ | Out-String) | Add-Content -LiteralPath $Log -Encoding UTF8
     Write-Error $_
     exit 1
+} finally {
+    if ($StagingDirectory -and (!$Process -or $Process.HasExited)) {
+        # Never recursively remove a directory or delete the binary while setup is running.
+        try {
+            [IO.File]::Delete((Join-Path $StagingDirectory 'ffpror206x64.exe'))
+            [IO.Directory]::Delete($StagingDirectory)
+        } catch {
+            ('Could not remove setup staging file: '+$_.Exception.Message) | Add-Content -LiteralPath $Log
+        }
+    }
 }
