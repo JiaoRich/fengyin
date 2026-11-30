@@ -512,220 +512,220 @@ window.FENGYIN_TONE_MEDIA = {
   "kontakt-kensa": {
     "name": "肯萨",
     "artwork": "instrument_soprano_sax.png",
-    "voiceId": "TONE_140_KONTAKT_KENSA"
+    "voiceId": "TONE_149_KONTAKT_KENSA"
   },
   "soprano-kenny": {
     "name": "原声高萨",
     "artwork": "instrument_soprano_sax.png",
-    "voiceId": "V014_01"
+    "voiceId": "TONE_149_SOPRANO_KENNY"
   },
   "soprano-pop": {
     "name": "明亮高萨",
     "artwork": "instrument_soprano_sax.png",
-    "voiceId": "V014_02"
+    "voiceId": "TONE_149_SOPRANO_POP"
   },
   "dj-source-02": {
     "name": "#清韵高萨",
     "artwork": "instrument_soprano_sax.png",
-    "voiceId": "TONE_TEST_02"
+    "voiceId": "TONE_149_DJ_SOURCE_02"
   },
   "dj-source-03": {
     "name": "#悠扬高萨",
     "artwork": "instrument_soprano_sax.png",
-    "voiceId": "TONE_TEST_03"
+    "voiceId": "TONE_149_DJ_SOURCE_03"
   },
   "alto-jazz": {
     "name": "爵士中萨",
     "artwork": "instrument_alto_sax.png",
-    "voiceId": "V014_03"
+    "voiceId": "TONE_149_ALTO_JAZZ"
   },
   "alto-deep": {
     "name": "深情中萨",
     "artwork": "instrument_alto_sax.png",
-    "voiceId": "V014_04"
+    "voiceId": "TONE_149_ALTO_DEEP"
   },
   "alto-pop": {
     "name": "流行中萨",
     "artwork": "instrument_alto_sax.png",
-    "voiceId": "V014_05"
+    "voiceId": "TONE_149_ALTO_POP"
   },
   "alto-silky": {
     "name": "浪漫中萨",
     "artwork": "instrument_alto_sax.png",
-    "voiceId": "NEW_TONE_GENERIC"
+    "voiceId": "TONE_149_ALTO_SILKY"
   },
   "alto-breath-growl": {
     "name": "嘶吼中萨",
     "artwork": "instrument_alto_sax.png",
-    "voiceId": "NEW_TONE_GENERIC"
+    "voiceId": "TONE_149_ALTO_BREATH_GROWL"
   },
   "alto-breathy": {
     "name": "气声中萨",
     "artwork": "instrument_alto_sax.png",
-    "voiceId": "NEW_TONE_GENERIC"
+    "voiceId": "TONE_149_ALTO_BREATHY"
   },
   "dj-source-05": {
     "name": "#明亮中萨",
     "artwork": "instrument_alto_sax.png",
-    "voiceId": "TONE_TEST_05"
+    "voiceId": "TONE_149_DJ_SOURCE_05"
   },
   "dj-source-06": {
     "name": "#温润中萨",
     "artwork": "instrument_alto_sax.png",
-    "voiceId": "TONE_TEST_06"
+    "voiceId": "TONE_149_DJ_SOURCE_06"
   },
   "dj-source-07": {
     "name": "#丝滑中萨",
     "artwork": "instrument_alto_sax.png",
-    "voiceId": "TONE_TEST_07"
+    "voiceId": "TONE_149_DJ_SOURCE_07"
   },
   "tenor-mellow": {
     "name": "醇厚次中萨",
     "artwork": "instrument_tenor_sax.png",
-    "voiceId": "V014_06"
+    "voiceId": "TONE_149_TENOR_MELLOW"
   },
   "tenor-warm": {
     "name": "温暖次中萨",
     "artwork": "instrument_tenor_sax.png",
-    "voiceId": "V014_07"
+    "voiceId": "TONE_149_TENOR_WARM"
   },
   "tenor-silky": {
     "name": "浪漫次中萨",
     "artwork": "instrument_tenor_sax.png",
-    "voiceId": "NEW_TONE_GENERIC"
+    "voiceId": "TONE_149_TENOR_SILKY"
   },
   "tenor-breath-growl": {
     "name": "嘶吼次中萨",
     "artwork": "instrument_tenor_sax.png",
-    "voiceId": "NEW_TONE_GENERIC"
+    "voiceId": "TONE_149_TENOR_BREATH_GROWL"
   },
   "dj-source-10": {
     "name": "#原声次中萨",
     "artwork": "instrument_tenor_sax.png",
-    "voiceId": "TONE_TEST_10"
+    "voiceId": "TONE_149_DJ_SOURCE_10"
   },
   "dj-source-13": {
     "name": "#丝滑次中萨",
     "artwork": "instrument_tenor_sax.png",
-    "voiceId": "TONE_TEST_13"
+    "voiceId": "TONE_149_DJ_SOURCE_13"
   },
   "dj-source-14": {
     "name": "#醇韵次中萨",
     "artwork": "instrument_tenor_sax.png",
-    "voiceId": "TONE_TEST_14"
+    "voiceId": "TONE_149_DJ_SOURCE_14"
   },
   "dj-source-15": {
     "name": "#经典爵士次中萨",
     "artwork": "instrument_tenor_sax.png",
-    "voiceId": "TONE_TEST_15"
+    "voiceId": "TONE_149_DJ_SOURCE_15"
   },
   "tenor-air-pocket": {
     "name": "经典气包次中萨",
     "artwork": "instrument_tenor_sax.png",
-    "voiceId": "TONE_147_TENOR_AIR"
+    "voiceId": "TONE_149_TENOR_AIR_POCKET"
   },
   "dj-source-16": {
     "name": "#柔和气包次中萨",
     "artwork": "instrument_tenor_sax.png",
-    "voiceId": "TONE_TEST_16"
+    "voiceId": "TONE_149_DJ_SOURCE_16"
   },
   "dj-source-18": {
     "name": "#浓郁气包次中萨",
     "artwork": "instrument_tenor_sax.png",
-    "voiceId": "TONE_TEST_18"
+    "voiceId": "TONE_149_DJ_SOURCE_18"
   },
   "dj-source-19": {
     "name": "#浑厚低萨",
     "artwork": "instrument_tenor_sax.png",
-    "voiceId": "TONE_TEST_19"
+    "voiceId": "TONE_149_DJ_SOURCE_19"
   },
   "dj-source-20": {
     "name": "#丝滑低萨",
     "artwork": "instrument_tenor_sax.png",
-    "voiceId": "TONE_TEST_20"
+    "voiceId": "TONE_149_DJ_SOURCE_20"
   },
   "trumpet": {
     "name": "小号1",
     "artwork": "instrument_trumpet.png",
-    "voiceId": "TONE_140_TRUMPET"
+    "voiceId": "TONE_149_TRUMPET"
   },
   "trumpet-2": {
     "name": "小号2",
     "artwork": "instrument_trumpet.png",
-    "voiceId": "TONE_140_TRUMPET_2"
+    "voiceId": "TONE_149_TRUMPET_2"
   },
   "piccolo-trumpet": {
     "name": "高音小号",
     "artwork": "instrument_piccolo_trumpet.png",
-    "voiceId": "V014_12"
+    "voiceId": "TONE_149_PICCOLO_TRUMPET"
   },
   "alto-trombone": {
     "name": "中音长号",
     "artwork": "instrument_tenor_trombone.png",
-    "voiceId": "V014_13"
+    "voiceId": "TONE_149_ALTO_TROMBONE"
   },
   "bass-trombone": {
     "name": "低音长号",
     "artwork": "instrument_bass_trombone.png",
-    "voiceId": "V014_14"
+    "voiceId": "TONE_149_BASS_TROMBONE"
   },
   "sf2-trombone": {"name":"长号2","artwork":"instrument_tenor_trombone.png","voiceId":"TONE_149_SF2_TROMBONE"},
   "flute": {
     "name": "长笛",
     "artwork": "instrument_flute.png",
-    "voiceId": "V014_15"
+    "voiceId": "TONE_149_FLUTE"
   },
   "piccolo": {
     "name": "短笛",
     "artwork": "instrument_piccolo.png",
-    "voiceId": "V014_16"
+    "voiceId": "TONE_149_PICCOLO"
   },
   "sf2-whistle": {"name":"哨笛","artwork":"instrument_sf2_whistle.png","voiceId":"TONE_149_SF2_WHISTLE"},
   "sf2-panflute": {"name":"排箫","artwork":"instrument_sf2_panflute.png","voiceId":"TONE_149_SF2_PANFLUTE"},
   "clarinet": {
     "name": "单簧管1",
     "artwork": "instrument_clarinet.png",
-    "voiceId": "TONE_140_CLARINET"
+    "voiceId": "TONE_149_CLARINET"
   },
   "kong-clarinet-2": {
     "name": "单簧管2",
     "artwork": "instrument_clarinet.png",
-    "voiceId": "TONE_140_KONG_CLARINET_2"
+    "voiceId": "TONE_149_KONG_CLARINET_2"
   },
   "oboe": {
     "name": "双簧管1",
     "artwork": "instrument_oboe.png",
-    "voiceId": "TONE_140_OBOE"
+    "voiceId": "TONE_149_OBOE"
   },
   "kong-oboe-2": {
     "name": "双簧管2",
     "artwork": "instrument_oboe.png",
-    "voiceId": "TONE_140_KONG_OBOE_2"
+    "voiceId": "TONE_149_KONG_OBOE_2"
   },
   "violin-soft": {
     "name": "小提琴1",
     "artwork": "instrument_violin.png",
-    "voiceId": "TONE_140_VIOLIN_SOFT"
+    "voiceId": "TONE_149_VIOLIN_SOFT"
   },
   "kong-violin-2": {
     "name": "小提琴2",
     "artwork": "instrument_violin.png",
-    "voiceId": "TONE_140_KONG_VIOLIN_2"
+    "voiceId": "TONE_149_KONG_VIOLIN_2"
   },
   "dj-source-27": {
     "name": "#小提琴3",
     "artwork": "instrument_violin.png",
-    "voiceId": "TONE_147_VIOLIN3"
+    "voiceId": "TONE_149_DJ_SOURCE_27"
   },
   "cello": {
     "name": "大提琴1",
     "artwork": "instrument_cello.png",
-    "voiceId": "TONE_147_CELLO1"
+    "voiceId": "TONE_149_CELLO"
   },
   "dj-source-28": {
     "name": "#大提琴2",
     "artwork": "instrument_cello.png",
-    "voiceId": "TONE_147_CELLO2"
+    "voiceId": "TONE_149_DJ_SOURCE_28"
   },
   "sf2-accordion": {"name":"手风琴","artwork":"instrument_sf2_accordion.png","voiceId":"TONE_149_SF2_ACCORDION"},
   "sf2-electronic-1": {"name":"电音1","artwork":"instrument_sf2_synth.png","voiceId":"TONE_149_SF2_ELECTRONIC_1"},
@@ -735,88 +735,88 @@ window.FENGYIN_TONE_MEDIA = {
   "dj-source-35": {
     "name": "#马头琴",
     "artwork": "instrument_cello.png",
-    "voiceId": "TONE_147_MATOUQIN"
+    "voiceId": "TONE_149_DJ_SOURCE_35"
   },
   "kong-erhu": {
     "name": "二胡1",
     "artwork": "instrument_kong_erhu.png",
-    "voiceId": "TONE_140_KONG_ERHU"
+    "voiceId": "TONE_149_KONG_ERHU"
   },
   "kong-erhu-new-2": {
     "name": "二胡2",
     "artwork": "instrument_kong_erhu.png",
-    "voiceId": "TONE_140_KONG_ERHU_NEW_2"
+    "voiceId": "TONE_149_KONG_ERHU_NEW_2"
   },
   "kong-jinghu": {
     "name": "京胡",
     "artwork": "instrument_kong_banhu.png",
-    "voiceId": "TONE_JINGHU"
+    "voiceId": "TONE_149_KONG_JINGHU"
   },
   "kong-hulusi-straight": {
     "name": "葫芦丝-直音",
     "artwork": "instrument_kong_hulusi.png",
-    "voiceId": "TONE_140_KONG_HULUSI_STRAIGHT"
+    "voiceId": "TONE_149_KONG_HULUSI_STRAIGHT"
   },
   "kong-hulusi-vibrato": {
     "name": "葫芦丝-颤音",
     "artwork": "instrument_kong_hulusi.png",
-    "voiceId": "TONE_140_KONG_HULUSI_VIBRATO"
+    "voiceId": "TONE_149_KONG_HULUSI_VIBRATO"
   },
   "kong-qudi-straight": {
     "name": "曲笛1",
     "artwork": "instrument_kong_dizi.png",
-    "voiceId": "TONE_140_KONG_QUDI_STRAIGHT"
+    "voiceId": "TONE_149_KONG_QUDI_STRAIGHT"
   },
   "kong-qudi": {
     "name": "曲笛2*",
     "artwork": "instrument_kong_dizi.png",
-    "voiceId": "TONE_140_KONG_QUDI"
+    "voiceId": "TONE_149_KONG_QUDI"
   },
   "kong-bangdi": {
     "name": "梆笛*",
     "artwork": "instrument_kong_dizi.png",
-    "voiceId": "TONE_BANGDI"
+    "voiceId": "TONE_149_KONG_BANGDI"
   },
   "kong-nanxiao": {
     "name": "南箫",
     "artwork": "instrument_kong_xiao.png",
-    "voiceId": "V014_37"
+    "voiceId": "TONE_149_KONG_NANXIAO"
   },
   "kong-dongxiao": {
     "name": "洞箫",
     "artwork": "instrument_kong_xiao.png",
-    "voiceId": "TONE_DONGXIAO"
+    "voiceId": "TONE_149_KONG_DONGXIAO"
   },
   "sf2-beixiao": {"name":"北箫","artwork":"instrument_kong_xiao.png","voiceId":"TONE_149_SF2_BEIXIAO"},
   "kong-xun": {
     "name": "埙",
     "artwork": "instrument_kong_xun.png",
-    "voiceId": "V014_32"
+    "voiceId": "TONE_149_KONG_XUN"
   },
   "kong-suona-vibrato": {
     "name": "唢呐1",
     "artwork": "instrument_kong_suona.png",
-    "voiceId": "TONE_140_KONG_SUONA_VIBRATO"
+    "voiceId": "TONE_149_KONG_SUONA_VIBRATO"
   },
   "kong-suona": {
     "name": "唢呐2*",
     "artwork": "instrument_kong_suona.png",
-    "voiceId": "TONE_140_KONG_SUONA"
+    "voiceId": "TONE_149_KONG_SUONA"
   },
   "kong-liuqin": {
     "name": "柳琴",
     "artwork": "instrument_kong_liuqin.png",
-    "voiceId": "V014_29"
+    "voiceId": "TONE_149_KONG_LIUQIN"
   },
   "kong-sanxian": {
     "name": "三弦",
     "artwork": "instrument_kong_sanxian.png",
-    "voiceId": "V014_34"
+    "voiceId": "TONE_149_KONG_SANXIAN"
   },
   "kong-pipa": {
     "name": "琵琶",
     "artwork": "instrument_kong_pipa.png",
-    "voiceId": "V014_35"
+    "voiceId": "TONE_149_KONG_PIPA"
   }
 };
 
@@ -1383,7 +1383,7 @@ const toneFavoriteKey = 'fengyin-tone-favorites-v1';
 const favoriteLimit = 20;
 const favoriteStar = '<svg class="favorite-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.1 3.8Q12 2 12.9 3.8L15.1 8.2 20 8.9Q22 9.2 20.6 10.6L17 14.1 17.8 19.1Q18.1 21.1 16.3 20.1L12 17.8 7.7 20.1Q5.9 21.1 6.2 19.1L7 14.1 3.4 10.6Q2 9.2 4 8.9L8.9 8.2Z"/></svg>';
 let favoriteIds=[], favoriteNames={}, favoriteCards=new Map(), favoriteLoad=null;
-let favoriteAnchor=null, favoriteFadeFrame=0, favoriteCurrent='';
+let favoriteAnchor=null, favoriteFadeFrame=0, favoriteCurrent='', favoriteRequestedId='';
 function readToneFavorites() {
   try {
     const saved=JSON.parse(localStorage.getItem(toneFavoriteKey));
@@ -1449,6 +1449,7 @@ function cycleToneFavorite(direction) {
 function renderToneFavorites(cards,load) {
   favoriteCards=new Map(cards.map(c=>[c.id,c]));favoriteLoad=load;
   const current=latestBackendState.activeToneVariantId||'',loaded=!!latestBackendState.pluginLoaded;
+  if(loaded&&current===favoriteRequestedId)favoriteRequestedId='';
   // Only a committed new loaded ID retires the cancelled-current anchor.
   // A failed request or an intermediate loading/unloaded state does not.
   if(loaded&&current&&favoriteAnchor&&favoriteAnchor.id!==current)favoriteAnchor=null;
@@ -1466,7 +1467,7 @@ function renderToneFavorites(cards,load) {
   const retained=index<0&&favoriteAnchor?.id===current;
   for(const selector of ['#favorite-prev','#favorite-next']){
     const arrow=$(selector);arrow.hidden=!loaded||(index<0&&!retained);
-    arrow.disabled=toneLoadInFlight||!!latestBackendState.pluginLoading||!!latestBackendState.effectLoading||(retained?favoriteIds.length===0:favoriteIds.length<2);
+    arrow.disabled=!!favoriteRequestedId||toneLoadInFlight||!!latestBackendState.pluginLoading||!!latestBackendState.effectLoading||(retained?favoriteIds.length===0:favoriteIds.length<2);
     arrow.title=arrow.disabled?'暂无其他可切换的收藏音色':selector.endsWith('prev')?'上一个收藏音色':'下一个收藏音色';
   }
   if(loaded&&current!==favoriteCurrent){favoriteCurrent=current;revealFavorite(current);}
@@ -1529,6 +1530,7 @@ function renderPresets() {
     if(c.missing)return toast('缺少此方案所需音源，请先安装对应音源');
     if(toneLoadInFlight){queuedToneLoad=()=>load(c);return;}
     if(latestBackendState.pluginLoading||latestBackendState.effectLoading)return toast('正在加载，请稍候');
+    favoriteRequestedId=c.id;
     toneLoadInFlight=true;
     pendingPresetNavigation=c.index>=0?{kind:'preset',name:c.name}
       :{kind:c.kind==='swam'?'plugin':'published',name:c.name,styleId:c.styleId};
@@ -3019,14 +3021,15 @@ window.__JUCE__?.backend?.addEventListener('containerInstrumentResult', result =
     toast(result?.message || '空音乐器添加失败');
   }
 });
-function completeToneLoad(){
+function completeToneLoad(success){
   toneLoadInFlight=false;
+  if(!success)favoriteRequestedId='';
   queueMicrotask(renderPresets);
   const next=queuedToneLoad;queuedToneLoad=null;
   if(next)setTimeout(next,100);
 }
 window.__JUCE__?.backend?.addEventListener('pluginLoadResult', result => {
-  completeToneLoad();
+  completeToneLoad(result?.success===true);
   if (result?.success) expertDirty = false;
   if (!pendingPresetNavigation || !['plugin','published','custom-create'].includes(pendingPresetNavigation.kind)) return;
   const pending = pendingPresetNavigation;
@@ -3047,7 +3050,7 @@ window.__JUCE__?.backend?.addEventListener('pluginLoadResult', result => {
   window.fengyinVoice?.tone(pending.name);
 });
 window.__JUCE__?.backend?.addEventListener('presetLoadResult', result => {
-  completeToneLoad();
+  completeToneLoad(result?.success===true);
   if (result?.success) expertDirty = false;
   if (!pendingPresetNavigation || !['preset','edit'].includes(pendingPresetNavigation.kind)) return;
   const pending = pendingPresetNavigation;

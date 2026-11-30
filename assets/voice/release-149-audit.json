@@ -1,0 +1,1727 @@
+[
+  {
+    "id": "TONE_149_KONTAKT_KENSA",
+    "text": "肯萨。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "c54d95ee3ad44e90e1c8ef8e76d5331d7d24ae8c09c423a1f4fdcd84994bf8d7",
+    "sha256": "2f436dae75fe5ca3dafa6ad1068a22c81987cd5f0a4471290c16396ca177baf4",
+    "seconds": 1.28
+  },
+  {
+    "id": "TONE_149_SOPRANO_KENNY",
+    "text": "原声高音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "46bbd4042712a9f9b7b42fd400e6fa3abb71ec95d368952207819dc082613c36",
+    "sha256": "4f3ff7ff3e856285b6d0c6edef8ad31dc3e1472bf85149083acd276182dfe92d",
+    "seconds": 2.36
+  },
+  {
+    "id": "TONE_149_SOPRANO_POP",
+    "text": "明亮高音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "95c76910faf9fc2a0423983808869be32b5d872d770f791b0ea742895049b36e",
+    "sha256": "961336a2177cc7114d548fb62ede6544b5295d75a566b1b501227bd72b863767",
+    "seconds": 2.6
+  },
+  {
+    "id": "TONE_149_DJ_SOURCE_02",
+    "text": "清韵高音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "7e8f40b21a7d5b260309785a7a61dd4cdb4d035b64c9ed8febac5141a59d40f4",
+    "sha256": "b6ba49582538d8d5e377f0b7cfd87d71b07fbdccd30c9563909c970704d35ec9",
+    "seconds": 2.24
+  },
+  {
+    "id": "TONE_149_DJ_SOURCE_03",
+    "text": "悠扬高音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "fe01f752f27205374bdcd97f29d3d8b24472758050f25fdc9fb7083cead0f668",
+    "sha256": "1580235a902016e13cd119aa72bfbfba463e20f2ef1476219a2b9061d7b1735d",
+    "seconds": 2.36
+  },
+  {
+    "id": "TONE_149_ALTO_JAZZ",
+    "text": "爵士中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "23882da1f3c52405ba86fd40c930fc0674e5a57fedd959fe29d979c7d4edc830",
+    "sha256": "b6bd33cc190541a4ababdbe0eb5b70195f97e2da37482188143e23160d02fac5",
+    "seconds": 2
+  },
+  {
+    "id": "TONE_149_ALTO_DEEP",
+    "text": "深情中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "0313ce2c98b5f60718b0c34b1df503ec6bbc22fb02c5ac8b4903e8dc5df934de",
+    "sha256": "e1c9001e294db10bb5cf2fcb56192fc71893f92225e2f80eba15b27dfbd3b900",
+    "seconds": 2.52
+  },
+  {
+    "id": "TONE_149_ALTO_POP",
+    "text": "流行中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "cafb76909b7d353f56b16392ab85fe5f789f0d53081b5d9d357e08e8e883707a",
+    "sha256": "ba3a0f179d69def329b983a0dc7c4fafd748526cb95848c1e3a451c3f00170a4",
+    "seconds": 2.36
+  },
+  {
+    "id": "TONE_149_ALTO_SILKY",
+    "text": "浪漫中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "7d4a088072234936c87b6b0f77decdd51905ccd75d0ab8a2af95edf9e5044914",
+    "sha256": "eac29be9a8b016e0fb7f4708a104574d2e16e18f75678fc906a307bc57b0dc90",
+    "seconds": 2.12
+  },
+  {
+    "id": "TONE_149_ALTO_BREATH_GROWL",
+    "text": "嘶吼中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "dfe02142ede2422454582ad8d2266b6defdc7c206b794e37782ef08e0a0c49c5",
+    "sha256": "9e3364a2bfca6079cdd6c8fdac3f3f2f3dc52e73ca77d53cb60dd5205d96503f",
+    "seconds": 2.36
+  },
+  {
+    "id": "TONE_149_ALTO_BREATHY",
+    "text": "气声中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "73d0c8362c0bfde57758022789eb6711d17b63df1f8383e92bcb842702291136",
+    "sha256": "d0f1d84db7469d9534bfe2de7cf481b2e440ceae7a4dd653390d79c49282c2b1",
+    "seconds": 2.56
+  },
+  {
+    "id": "TONE_149_DJ_SOURCE_05",
+    "text": "明亮中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "eaa2566fd307605a4bf02d6462f9753ebb3a5edfffb86589c2328b7d43c15c5c",
+    "sha256": "a8ee6d7ed18eb802af2b4bcdae62122692aaea9103e200060a9200cf31e08c59",
+    "seconds": 2.32
+  },
+  {
+    "id": "TONE_149_DJ_SOURCE_06",
+    "text": "温润中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "0ce6375820d29fb16a9f6f431fd328e51a4fe07d28ba3bdd9d3d34f5675af0cf",
+    "sha256": "9970e08618ed4319d0964ec0450182ea5a62ac762ddd5ed96a435dd7fee96233",
+    "seconds": 2.32
+  },
+  {
+    "id": "TONE_149_DJ_SOURCE_07",
+    "text": "丝滑中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "2e333150a6abe94a9dea6ad9bf5258dd28ac2481fb1ffc623a1fe25b9c451d66",
+    "sha256": "7882fd2cef4f602fd8499bc10638ee5ef945b72409228ff56185d2e66aaf42d8",
+    "seconds": 2.44
+  },
+  {
+    "id": "TONE_149_TENOR_MELLOW",
+    "text": "醇厚次中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "cff26e3602064e1900e4f8177f3bc6114f6a3d0bea91af63b4215754fa7e86c5",
+    "sha256": "7113b1f7241334cc831a3771a9ce3bd860ee13809ec15c041c36d0336a3da12d",
+    "seconds": 2.6
+  },
+  {
+    "id": "TONE_149_TENOR_WARM",
+    "text": "温暖次中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "f788146b813d865ad4157b962c4743ae7207decff6653a17dc9a57537cfde69c",
+    "sha256": "a498da555e86c83b4dcb69e3f25acfbf5eb8cc7fb571218511d85fd123ac8f22",
+    "seconds": 2.4
+  },
+  {
+    "id": "TONE_149_TENOR_SILKY",
+    "text": "浪漫次中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "06e5077aa6e60c7bb3a3b37d9ba63b774f3fc2ce2f68a64cbb416da628cf3174",
+    "sha256": "bb283aa27920a11d3b0436e0d672be485a3a5b70a848c569fa12a1bf880eddfc",
+    "seconds": 2.28
+  },
+  {
+    "id": "TONE_149_TENOR_BREATH_GROWL",
+    "text": "嘶吼次中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "349477f2465d2b359cf3cc818ef5b272e6a9d8e2532bf574f4ae7991fa427210",
+    "sha256": "e3bf2e041d8333a96fe07daa9ec55f51e75da79bca4ad4f127b39ccd720ed575",
+    "seconds": 2.64
+  },
+  {
+    "id": "TONE_149_DJ_SOURCE_10",
+    "text": "原声次中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "26a89816c8ec08e2f40fbe733821aacbb189c1165cd1e89b478cf42ca364d035",
+    "sha256": "f15e322a461834796bc11169294ea7f823f73bf2ea5aac42e0cf147da5a21dca",
+    "seconds": 2.56
+  },
+  {
+    "id": "TONE_149_DJ_SOURCE_13",
+    "text": "丝滑次中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "20ac163ab7745cebb3d14fb1629312e2a08188892086aa70bf888c1de1661b13",
+    "sha256": "33f3198dca8e5691ec28c3117d0941ca6883dd654f23d7429db7cc7439dc3da3",
+    "seconds": 2.56
+  },
+  {
+    "id": "TONE_149_DJ_SOURCE_14",
+    "text": "醇韵次中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "e6318701ba141cff246a0ee8ae839a5ea848f01904594f8ee233905db2e4f2db",
+    "sha256": "b5b6bd5455816e017a53271cb4c7fa852adbb0af55c477c1fb5e46bebdc42592",
+    "seconds": 2.52
+  },
+  {
+    "id": "TONE_149_DJ_SOURCE_15",
+    "text": "经典爵士次中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "c4003ed7c606fa3ff37360ae314a52b38a669d8b5bc54e9981243e9669c05754",
+    "sha256": "270c6d0debb7cd9d35c31d3e4a401751d08a1c3ea577bdeb85854977b6fa61d0",
+    "seconds": 2.96
+  },
+  {
+    "id": "TONE_149_TENOR_AIR_POCKET",
+    "text": "经典气包次中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "b7dd56b86549ca0a9766a61614139d805774adee61f3f003fcddff84cd5acbdb",
+    "sha256": "23c36cc9d7854e13dabf4d81b7d8fb9f79a50e0b03cb191be65e5ca146cb8bf4",
+    "seconds": 3.04
+  },
+  {
+    "id": "TONE_149_DJ_SOURCE_16",
+    "text": "柔和气包次中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "1f0cdf5a5a56594a4efcb19fdd87f71cb2cb59ea47d55540d165ea0967802c7c",
+    "sha256": "00660330ba36842487606a4b5352944928d043e214a6c58869ea1183bcb0dc32",
+    "seconds": 2.96
+  },
+  {
+    "id": "TONE_149_DJ_SOURCE_18",
+    "text": "浓郁气包次中音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "b09446ea561174ad0504c4a1c0394c7b40e33764faebcdcd8d7effd93607b67f",
+    "sha256": "dae1efc025f4d6eba7d293d6a18d2750b8bb2b32828d0eec46b7526810d6810e",
+    "seconds": 3
+  },
+  {
+    "id": "TONE_149_DJ_SOURCE_19",
+    "text": "浑厚上低音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "c01566178477e8be6eb6041b721f25ca512e92a2b14f6112724be1a6b5a2009e",
+    "sha256": "ebbf2d4b6519f74be5de331a308873e1c5221b05f7328b7550b33fe363e590ef",
+    "seconds": 2.44
+  },
+  {
+    "id": "TONE_149_DJ_SOURCE_20",
+    "text": "丝滑上低音萨克斯。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "591ec4328f969cbe5ac10d8a38c8ce33d5384e4d38673f66cde59e55b1899c64",
+    "sha256": "1a634a118a914fc3acc49f217ddd560c09826cef68ec6caa68e34798f97a7d5d",
+    "seconds": 2.48
+  },
+  {
+    "id": "TONE_149_TRUMPET",
+    "text": "小号一。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "768f47c02f7fdf4c6acf6b651fa8e2ac5ba42db228e59b43d5786401d71f141e",
+    "sha256": "6484e6dbf368bc18d4c87a525126b3121fac0dd8db6c9c529fcc3d761c03ce41",
+    "seconds": 1.4
+  },
+  {
+    "id": "TONE_149_TRUMPET_2",
+    "text": "小号二。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "a89ebe1966051b256cc5748a1244d13cc640bb35e3105ac4930444307e9b35d1",
+    "sha256": "d5f01d57e78a3d5667f234cccf5be60c7fa1d1e22b8acf4dbdae97bf2684507b",
+    "seconds": 1.4
+  },
+  {
+    "id": "TONE_149_PICCOLO_TRUMPET",
+    "text": "高音小号。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "ea94406782e46d377b624db53f685bcaf5c17e2e777d67499fd6e032b5df0b1a",
+    "sha256": "4bc30e9c2c856bac172f4375478dfed42f8c5442c5f77fef35bcd46dcc3b5580",
+    "seconds": 1.76
+  },
+  {
+    "id": "TONE_149_ALTO_TROMBONE",
+    "text": "中音长号。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "816e317deabfb1ee3b13c9b8f9498951520658759e90fdc765703757a007dbd4",
+    "sha256": "1346b8e7735e8a20bfd44b58b80b292212e6d4779d40dd4dc3336e696ff3e7a2",
+    "seconds": 1.96
+  },
+  {
+    "id": "TONE_149_BASS_TROMBONE",
+    "text": "低音长号。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "d720dd8d951f1f513c786ce218baf5681389c329e33014e5165f790be17cb1dc",
+    "sha256": "08fd4e2c8b831f3f14d1091e40dd5a16c7b2d4c4387e3109d57b41a487b80139",
+    "seconds": 1.72
+  },
+  {
+    "id": "TONE_149_SF2_TROMBONE",
+    "text": "长号二。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "41b5fa62b8406b323ad880a1e0855d17534391af22b30f84c97a25cb49c3580f",
+    "sha256": "8024d13892a9d8142169bccd4b6dc41501d154f92f2916381ca5a1c091fd3851",
+    "seconds": 1.8
+  },
+  {
+    "id": "TONE_149_FLUTE",
+    "text": "长笛。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "28276e301e529b3d7ab9a0c11939ed8d6e874bc3c1c866bd640accd9dd414bbd",
+    "sha256": "cf5a9c8d9f17036cc6f3f62f0aa4ee0696aed61c2c1601befc620a76f584835b",
+    "seconds": 1.68
+  },
+  {
+    "id": "TONE_149_PICCOLO",
+    "text": "短笛。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "eb540c7c6f6ee593fb90d8c87c77bb2c2063ca5a688a92131a99f2da1b87dd97",
+    "sha256": "df4a57fac57a47c9d6c1dd4d721a9e78e5e7474b08b5be174423ffbe8e14887a",
+    "seconds": 1.52
+  },
+  {
+    "id": "TONE_149_SF2_WHISTLE",
+    "text": "哨笛。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "9a81ea67ab235637f75d6d00d90cdc49906fed6781097d78b74ce645c7bc6b4d",
+    "sha256": "350759d7b0a8e4abbe182db75735fe19d4f739d2749c576ba5b2e1a01300f9b6",
+    "seconds": 1.64
+  },
+  {
+    "id": "TONE_149_SF2_PANFLUTE",
+    "text": "排箫。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "7265927fe399102edfb136c484247f568e4dd1b138229393c41fb64bcbcd414a",
+    "sha256": "c434cac3c23b004794822887d4cfdd1735eec04643b5a4f0e6de1041fe3d5e74",
+    "seconds": 1.56
+  },
+  {
+    "id": "TONE_149_CLARINET",
+    "text": "单簧管一。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "2bd30ab4bb28509118ed2e2e314076f8a2991185e5ef2f243bc51fc91cbd4e4e",
+    "sha256": "c7bb83dfdff4b5996699d2606506dc98190d22358cb51828188f2684271492bc",
+    "seconds": 1.84
+  },
+  {
+    "id": "TONE_149_KONG_CLARINET_2",
+    "text": "单簧管二。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "93c606fc20c80d38c28d9e98297de16a6417021a87af20b18d361a7b8d6eb044",
+    "sha256": "d126bb0f1ca826e171a8823935d4f8a2fff2ae25d37c63b4afc0079c826a9893",
+    "seconds": 1.68
+  },
+  {
+    "id": "TONE_149_OBOE",
+    "text": "双簧管一。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "e5c428c53b558c81798af27069aa2a5bd6ce3b98ef39df37aae51285844d8d0f",
+    "sha256": "839a47162d66867a832f28f1cbfcf02a61180c33b60b145606074068d5c20803",
+    "seconds": 1.88
+  },
+  {
+    "id": "TONE_149_KONG_OBOE_2",
+    "text": "双簧管二。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "84b5c5362e5051b42c3728419c2ef69404236c00f01dcaec69d05f1c79eaed1e",
+    "sha256": "3d330a73137438efbdd8ec6152a8220b5d49ebabff887cdc927cc35c1c7c044a",
+    "seconds": 1.84
+  },
+  {
+    "id": "TONE_149_VIOLIN_SOFT",
+    "text": "小提琴一。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "691f02f23f025a41c59b47e50cce6052481d76a4ae58d0fe442532d8fc06a52d",
+    "sha256": "31383797e324fc34a46983eecae5a55c8e5643601c0c0ab449855de24c8df840",
+    "seconds": 1.68
+  },
+  {
+    "id": "TONE_149_KONG_VIOLIN_2",
+    "text": "小提琴二。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "fe9cbfe46dceafb61292ea336335217682ea3c810c3e78dbb826eb10e775b170",
+    "sha256": "381b9b41c094ecba26d46caaf682d5bdfe144fbbd3dea69ba13f433441471773",
+    "seconds": 1.6
+  },
+  {
+    "id": "TONE_149_DJ_SOURCE_27",
+    "text": "小提琴三。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "c6e012c3c03de26f46e64bc3c9af37ca2f6b7610b1cff6da3727b583146c61d5",
+    "sha256": "385b14fc3751f827ecbe0a142ffd97a0d5716ce12a0c1a658adad682ee6a895e",
+    "seconds": 1.68
+  },
+  {
+    "id": "TONE_149_CELLO",
+    "text": "大提琴一。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "343d75da82e30baef5dcec7ff977730d80af927b9ace8db4a0ee75bdb1ace428",
+    "sha256": "03e9f789c529e65af5a935105ad048acc364689d04e76c8179c1de9a76856e37",
+    "seconds": 1.8
+  },
+  {
+    "id": "TONE_149_DJ_SOURCE_28",
+    "text": "大提琴二。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "f983409660f45c8789ba0bc23ee39aaef92daf53ffeee6ff7213ba5b1d42444b",
+    "sha256": "fd4ce4961c8c11cc87f99056511c02be82d40314842cc2195af739c47f00f49b",
+    "seconds": 1.6
+  },
+  {
+    "id": "TONE_149_SF2_ACCORDION",
+    "text": "手风琴。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "830aaa1464c036d05d5b81d83398c481e46a2c945aa2245a43e1625e7e10a677",
+    "sha256": "46f37072bd37ac6b41a5e0dc451268bbde420ad99403977e099e242b3bb0a3c8",
+    "seconds": 1.72
+  },
+  {
+    "id": "TONE_149_SF2_ELECTRONIC_1",
+    "text": "电音一。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "6996e82a0db4e6a7642216f5e30de1331f990183238edece9e342cb23fe56ed0",
+    "sha256": "dc7fb6e295e1a35efd3f4b92eedd741ebb9609b060642c89426923c68e4b5f66",
+    "seconds": 1.52
+  },
+  {
+    "id": "TONE_149_SF2_ELECTRONIC_2",
+    "text": "电音二。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "e11ddb0f216c48df3812ff8bb2f99c8e1b5c88da01073b7de5471ea864d08b00",
+    "sha256": "98aa08078ff673b5f53a6ef3b82a52689a4642be0150bf4bd031c3b9d392dbea",
+    "seconds": 1.52
+  },
+  {
+    "id": "TONE_149_SF2_HARMONICA",
+    "text": "口琴。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "572178a587eed992c723a16f8dcd8dca9f2ebfedef5c6e2eb2fee6a01fadbb6d",
+    "sha256": "482210b3c70366bd9d32f3995f9b508661e87dc39f5146d2aa62716f9ff7c030",
+    "seconds": 1.4
+  },
+  {
+    "id": "TONE_149_SF2_OCARINA",
+    "text": "陶笛。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "6da99077b31bc200df347f7c16858e89e2201a851fd2b0b7e5cfaa822a678160",
+    "sha256": "204eac1ac7bf52343eb5ee0ce2253917fc7870c51122cbed20d2fff2e37212eb",
+    "seconds": 1.32
+  },
+  {
+    "id": "TONE_149_DJ_SOURCE_35",
+    "text": "马头琴。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "f6d44f13df48d4ddca849c7c722ae2d5a7f9dda33b4ee124be84f4252331f3c9",
+    "sha256": "391b1b37c273c6dc7a6e42f771f8424eed7b3fe3ee5ad3d8b4af68037b015fff",
+    "seconds": 1.64
+  },
+  {
+    "id": "TONE_149_KONG_ERHU",
+    "text": "二胡一。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "dd33ff5e97f6e5e2edc1cd35ac1b58f76ee3ce3cd83fc5941c038e1eb39d32b6",
+    "sha256": "05cd1b082d2729b9da6a86ce456afa38ca137728c3a93eaa36c5868f619f08f8",
+    "seconds": 1.48
+  },
+  {
+    "id": "TONE_149_KONG_ERHU_NEW_2",
+    "text": "二胡二。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "fa4b1acf310fd5359fd93d8338a4c294fff4aeeeee0b5e685b8ab0619367b4f3",
+    "sha256": "6734e7ac0d13a27ad9f8ce267948136ce75beaf9c2482b80858844ccdd5bb55c",
+    "seconds": 1.48
+  },
+  {
+    "id": "TONE_149_KONG_JINGHU",
+    "text": "京胡。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "24d9e2e2e2add3c57ba2c4596f5e1637951ede990796cecb93b931fb4ac99ab0",
+    "sha256": "b65e0f5f90a5ab20b55d36d793eba3174107ec63113cff4dec2a1ecf74e1ffda",
+    "seconds": 1.52
+  },
+  {
+    "id": "TONE_149_KONG_HULUSI_STRAIGHT",
+    "text": "葫芦丝，直音。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "2683daca1fec49fe56cc9fca5d37d4b63f7ed83d1ffc82060c441aeafad48d36",
+    "sha256": "a5ff8b8892874eee12304ae9dec595c02a6db727a7dcfcdcf14d25a2c36c9a92",
+    "seconds": 2.68
+  },
+  {
+    "id": "TONE_149_KONG_HULUSI_VIBRATO",
+    "text": "葫芦丝，颤音。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "075811f7177c23f4c6073d245772d60c4f862aa1b2c998de3f8f3d6243405f23",
+    "sha256": "ee4a5a1582d9e0f2db2bbfe2a1d4d425bb657be5a3aee872b20ef27bb30013a0",
+    "seconds": 2.52
+  },
+  {
+    "id": "TONE_149_KONG_QUDI_STRAIGHT",
+    "text": "曲笛一。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "aec542533afc8aed8ef9ce5ccd84d3b97a205d7f54f2ba586bbd94c02ca6072d",
+    "sha256": "260777c7b167e3d711120603dc348cf16fa1825dab8de6d0ea39d9afe4f93029",
+    "seconds": 1.6
+  },
+  {
+    "id": "TONE_149_KONG_QUDI",
+    "text": "曲笛二。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "e01628d9fa43d5007292f9caf905842350b03c0bba6618a137430812e2a92a32",
+    "sha256": "2a226794e7200271ca473be6dcf615fa085911c2096478f0e7a8835f90b42478",
+    "seconds": 1.52
+  },
+  {
+    "id": "TONE_149_KONG_BANGDI",
+    "text": "梆笛。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "57799aae232523ca972d68efe11c78691cfec97f1aeb2e2e3cd133f703302235",
+    "sha256": "7d88135b41c6aa94491b777742db8fd5bcfb351ce5e250dd6def8d452868a5f4",
+    "seconds": 1.36
+  },
+  {
+    "id": "TONE_149_KONG_NANXIAO",
+    "text": "南箫。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "6503c9fac67d8220049a816aec5f3f1be43b039ca2d92c7500d785831d1e1885",
+    "sha256": "5eb76adb7dcbb50c735e5a51f07c2f97bbd1df548b8f78b7b5e7ead42fbb2062",
+    "seconds": 1.56
+  },
+  {
+    "id": "TONE_149_KONG_DONGXIAO",
+    "text": "洞箫。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "9ccc54bb3e31af7c635c6c0ac01ef3a97745ca5173040d191760fc05d6f1f80e",
+    "sha256": "d58ad69e92ba28892c1fee0e6a9fe2c7fa731de511d3585cd0f06ec81384ae55",
+    "seconds": 1.48
+  },
+  {
+    "id": "TONE_149_SF2_BEIXIAO",
+    "text": "北箫。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "1f89607a49fe22ca9daba0c381951969194ffa63eeee9416e92c24a7586e07b6",
+    "sha256": "c4ead2b11ab878d29ca59e512514636d8cc25d4a8a17a77d87d48c687dd834d0",
+    "seconds": 1.4
+  },
+  {
+    "id": "TONE_149_KONG_XUN",
+    "text": "埙。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "6f164469cbb2f633776399eb8aabf3ca19e125aeded501a751edadaff29952e5",
+    "sha256": "8f758fd06706ca4562fa04dd7a9f73ed304e6205db3a77eb2d5d688e0951bf66",
+    "seconds": 1.28
+  },
+  {
+    "id": "TONE_149_KONG_SUONA_VIBRATO",
+    "text": "唢呐一。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "1386f6ac43da828bd11dd62f81c63e0478010eb2d104ecc2d2ce9f3edad38200",
+    "sha256": "1c4368fa76c6da9de14fe7cb09147851bbc5624f7f5c082eb39d8966ac73224a",
+    "seconds": 1.68
+  },
+  {
+    "id": "TONE_149_KONG_SUONA",
+    "text": "唢呐二。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "d62ad0b35b5e14a6217c75b52d18eec5c0aa172cc8e7805f8a0867a8d7cc4b39",
+    "sha256": "1e315b434b04a505b910bf5e60e3e2eaa652890a1027cea1445960992e0c1cfa",
+    "seconds": 1.6
+  },
+  {
+    "id": "TONE_149_KONG_LIUQIN",
+    "text": "柳琴。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "34a6a707f6956c2e3f5e4428df53060c079801dc0223577e0c966b36c2bbf6ec",
+    "sha256": "eb307f5d84fc1e30aa22a2215380214d00bdf00f7b2344822db742dcb6d1e14c",
+    "seconds": 1.44
+  },
+  {
+    "id": "TONE_149_KONG_SANXIAN",
+    "text": "三弦。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "80afd3f005ab54563d4a2a23408dbd46799de8ef6bf1670c51037aee20b65337",
+    "sha256": "81c59d2c6845295d77ba3fd0437cce93f90039943a21e7942e86d95643e1d7e2",
+    "seconds": 1.44
+  },
+  {
+    "id": "TONE_149_KONG_PIPA",
+    "text": "琵琶。",
+    "voice": "x6_lingyuyan_pro",
+    "settings": {
+      "vcn": "x6_lingyuyan_pro",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "raw",
+        "sample_rate": 24000,
+        "channels": 1,
+        "bit_depth": 16,
+        "frame_size": 0
+      }
+    },
+    "requestHash": "8d48ebfb6c1e0b9ffacb21139230ab7e2c2231ccff9d3b1adc5f1722ad1e5138",
+    "sha256": "70999d7f85948d5224350a9d972138e3e3cd016b2eb3e2e5d6aa70cc305bfaeb",
+    "seconds": 1.36
+  }
+]

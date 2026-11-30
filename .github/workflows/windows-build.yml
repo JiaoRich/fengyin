@@ -117,7 +117,6 @@ jobs:
           path: |
             keyspace-install-test/*.json
             C:/ProgramData/FengYin/InstallLogs/*KeySpace*.log
-            C:/ProgramData/FengYin/InstallLogs/*R2R*.log
           if-no-files-found: warn
       - uses: actions/upload-artifact@v5
         if: always()
@@ -622,7 +621,7 @@ jobs:
         shell: powershell
         run: ./scripts/test-fabfilter-install.ps1
 
-      - name: Verify supplied KeySpace components and preflight failure
+      - name: Verify official signed KeySpace and preflight failure
         shell: powershell
         run: ./scripts/test-keyspace-install.ps1
 

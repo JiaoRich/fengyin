@@ -9,7 +9,7 @@ function Checked([string]$Label,[scriptblock]$Action) {
     if($LASTEXITCODE -ne 0){throw "$Label failed: $LASTEXITCODE"}
 }
 Checked 'VC prerequisite' { & "$PSScriptRoot/test-vc-runtime.ps1" }
-Checked 'Actual KeySpace prerequisites' { & "$PSScriptRoot/test-keyspace-install.ps1" }
+Checked 'Actual official KeySpace' { & "$PSScriptRoot/test-keyspace-install.ps1" }
 Checked 'Actual Fresh Air' { & "$PSScriptRoot/test-fresh-air-install.ps1" }
 Checked 'Actual Pro-R2' { & "$PSScriptRoot/test-fabfilter-install.ps1" }
 Checked 'Pinned private VLC configure dependency' {python "$PSScriptRoot/prepare_vlc.py" "$Root/third_party/vlc"}

@@ -1,5 +1,5 @@
 """Protect exact approved tuning and installed SF2 resource identities."""
-import hashlib,importlib.util,json,re,struct,unittest,zipfile
+import hashlib,importlib.util,json,re,struct,unittest,wave,zipfile
 from pathlib import Path
 import xml.etree.ElementTree as E
 R=Path(__file__).resolve().parents[1]
@@ -8,6 +8,19 @@ sha=lambda b:hashlib.sha256(b).hexdigest()
 audit=json.loads((R/'assets/tone-packages/release-149-audit.json').read_text(encoding='utf-8'))
 
 class Release149(unittest.TestCase):
+ def test_every_published_tone_has_new_exact_name_lingyuyan_audio(self):
+  spec=importlib.util.spec_from_file_location('voice149',R/'scripts/integrate_tone_voice_149.py');voice=importlib.util.module_from_spec(spec);spec.loader.exec_module(voice)
+  records=json.loads((R/'assets/voice/release-149-audit.json').read_text(encoding='utf-8'))
+  self.assertEqual(len(records),69);by_id={r['id']:r for r in records}
+  self.assertEqual(set(by_id),{v for _,v,_ in voice.plan()})
+  source=(R/'prototype/app.js').read_text(encoding='utf-8')
+  for ident,voice_id,spoken in voice.plan():
+   row=by_id[voice_id];self.assertEqual(row['text'],spoken);self.assertEqual(row['voice'],'x6_lingyuyan_pro')
+   self.assertRegex(source,re.escape('"'+ident+'"')+r':\s*\{[^}]*"voiceId":\s*"'+voice_id+'"')
+   file=R/'assets/voice'/(voice_id+'.wav');self.assertEqual(sha(file.read_bytes()),row['sha256'])
+   with wave.open(str(file)) as w:
+    self.assertEqual((w.getnchannels(),w.getsampwidth(),w.getframerate()),(1,2,24000));self.assertGreater(w.getnframes(),7200)
+
  def test_complete_catalogue_and_59_untouched_packages(self):
   actual=re.findall(r'\{ "([^"]+)", "([^"]+)", "[^"]+", "[^"]+", PublishedToneKind::\w+, "([^"]+)"',(R/'native/Source/PublishedToneCatalog.h').read_text(encoding='utf-8'))
   self.assertEqual(len(actual),69);self.assertEqual(actual,[(r['id'],r['name'],r['asset']) for r in audit['rows']])

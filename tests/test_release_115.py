@@ -12,6 +12,8 @@ class Release115(unittest.TestCase):
         audit+=added
         renamed=json.loads((ROOT/'assets/voice/release-147-audit.json').read_text(encoding='utf-8'));self.assertEqual(len(renamed),5)
         audit+=renamed
+        current=json.loads((ROOT/'assets/voice/release-149-audit.json').read_text(encoding='utf-8'));self.assertEqual(len(current),69)
+        audit+=current
         self.assertEqual({x['id'] for x in audit},{x['id'] for x in catalog['items']})
         self.assertEqual(catalog['voice'],'x6_lingyuyan_pro')
         for row in audit:

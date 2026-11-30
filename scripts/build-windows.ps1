@@ -234,7 +234,7 @@ Copy-Item (Join-Path $ProjectRoot "third_party\ble-midi\LICENSE.txt") (Join-Path
 & (Join-Path $PSScriptRoot "prepare-asio4all.ps1") -Destination (Join-Path $PackageDir "components\ASIO4ALL")
 & (Join-Path $PSScriptRoot "prepare-fresh-air.ps1") -Destination (Join-Path $PackageDir "components\Fresh Air")
 & (Join-Path $PSScriptRoot "prepare-fabfilter.ps1") -Destination (Join-Path $PackageDir "components\FabFilter")
-Invoke-Checked "User-supplied KeySpace components" {
+Invoke-Checked "Official signed KeySpace component" {
     & (Join-Path $PSScriptRoot 'prepare-keyspace.ps1') -Destination (Join-Path $PackageDir 'components\KeySpace')
 }
 $MagicDestination = Join-Path $PackageDir "components\magic.CURVE"

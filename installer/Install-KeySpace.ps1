@@ -11,8 +11,7 @@ $LogDirectory=Join-Path $env:ProgramData 'FengYin\InstallLogs'
 New-Item -ItemType Directory -Force -Path $LogDirectory | Out-Null
 $Log=Join-Path $LogDirectory 'KeySpace-install.log'
 $Packages=@(
-    @{file='Setup KeySpace v1.0.1.exe'; hash='9C6CC33CB82A6DC87EE21094ADFC76682723C2151526BDD72176B07E63EFA776'; name='KeySpace'; version=[version]'1.0.1'},
-    @{file='R2R System v1.5.3.exe'; hash='8B8A9327104DDEE27076EF8B14C05004AF78F1C9590C684D217B0682DD34A06F'; name='R2R System'; version=[version]'1.5.3'}
+    @{file='KeySpace-1.0.4-Setup.exe'; hash='4AC46954360C9E7940FB5F4CD24C957019D3840D925E39B7A9ED84547BD92103'; name='KeySpace'; version=[version]'1.0.4'}
 )
 function Write-InstallLog([string]$Message) {
     ([DateTime]::UtcNow.ToString('o')+' '+$Message) | Add-Content -LiteralPath $Log -Encoding UTF8
@@ -38,16 +37,18 @@ $Steps=@()
 try {
     try {$OwnsMutex=$InstallMutex.WaitOne(0)} catch [Threading.AbandonedMutexException] {$OwnsMutex=$true}
     if (-not $OwnsMutex) {throw 'Another KeySpace installation is in progress. Finish it before retrying.'}
-    # Validate BOTH inputs before starting either installer. The supplied files
-    # are unsigned: the user's pinned hashes identify them, not a vendor signature.
+    # Official vendor download only. Verify both its fixed hash and Windows
+    # signature. No third-party activation helper is staged or launched.
     foreach ($Package in $Packages) {
         $Path=Join-Path $PackageDirectory $Package.file
         if ((Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash -ne $Package.hash) {throw "Installer hash mismatch: $($Package.file)"}
         $Signature=Get-AuthenticodeSignature -LiteralPath $Path
+        if ($Signature.Status -ne 'Valid' -or $Signature.SignerCertificate.Subject -notmatch 'Martin Creative Enterprises LLC') {throw 'Official KeySpace installer signature verification failed'}
         Write-InstallLog "$($Package.file) sha256=$($Package.hash) signature=$($Signature.Status)"
         if (Get-Process -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq $Path}) {throw "Installer is already running: $($Package.file). Finish it before retrying."}
     }
-    # Never replace a newer installed generation with these fixed user files.
+    # Never replace a newer installed generation with this fixed official file.
+    $KeepNewer=$false
     $UninstallRoots=@('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
         'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall',
         'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall')
@@ -57,7 +58,7 @@ try {
             foreach ($Package in $Packages) {
                 if ($Entry.DisplayName -notmatch ('^(?:KeySolutions Sounds\s+)?'+[regex]::Escape($Package.name)+'(?:\s|$)')) {continue}
                 $Match=[regex]::Match([string]$Entry.DisplayVersion,'\d+\.\d+(?:\.\d+){0,2}')
-                if ($Match.Success -and [version]$Match.Value -gt $Package.version) {throw "A newer $($Package.name) is installed; refusing to downgrade it."}
+                if ($Match.Success -and [version]$Match.Value -gt $Package.version) {$KeepNewer=$true}
             }
         }
     }
@@ -65,11 +66,16 @@ try {
     if ($ExistingPlugin) {
         $Info=(Get-Item -LiteralPath $ExistingPlugin).VersionInfo
         $Version=[version]::new($Info.FileMajorPart,$Info.FileMinorPart,$Info.FileBuildPart,$Info.FilePrivatePart)
-        if ($Version -gt [version]'1.0.1.0') {throw 'A newer KeySpace VST3 is installed; refusing to downgrade it.'}
+        if ($Version -gt [version]'1.0.4.0') {$KeepNewer=$true}
     }
     $Restart=$false
-    # Keep this order: install KeySpace first, then the user-supplied R2R System.
     foreach ($Package in $Packages) {
+        if ($KeepNewer) {
+            if (-not $ExistingPlugin) {throw 'Newer KeySpace is registered but its x64 VST3 is missing; repair it with the vendor installer.'}
+            Write-InstallLog 'Keeping newer installed KeySpace; no downgrade.'
+            $Steps+=@{file=$Package.file;sha256=$Package.hash;exitCode=0;skipped='newer-installed'}
+            continue
+        }
         $Path=Join-Path $PackageDirectory $Package.file
         $ComponentLog=Join-Path $LogDirectory ($Package.name.Replace(' ','-')+'-setup.log')
         Write-InstallLog ('Starting '+$Package.file)

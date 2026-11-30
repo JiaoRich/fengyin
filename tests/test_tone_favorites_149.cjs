@@ -37,7 +37,10 @@ const key='fengyin-tone-favorites-v1',ids=tones.map(t=>'builtin:'+t.id);
   // Failure keeps the cancelled-current anchor, so retry targets the same neighbor.
   await page.evaluate(()=>window.listeners.pluginLoadResult({success:false,message:'测试失败'}));await page.waitForTimeout(30);
   assert.equal(await page.locator('#favorite-next').isEnabled(),true);await page.locator('#favorite-next').click();
-  assert.equal((await loads()).at(-1).payload.id,tones[1].id);await loaded(ids[1]);
+  assert.equal((await loads()).at(-1).payload.id,tones[1].id);
+  await page.evaluate(()=>window.listeners.pluginLoadResult({success:true}));await page.waitForTimeout(30);
+  assert.equal(await page.locator('#favorite-next').isEnabled(),false,'success acknowledgement before committed backend ID must not enable another load against stale selection');
+  await emit({activeToneVariantId:ids[1],activePresetName:tones[1].name});
   await page.locator('#favorite-prev').click();assert.equal((await loads()).at(-1).payload.id,tones[19].id);await loaded(ids[19]);
   // Persist/reload does not change the independent drag ordering preference.
   await page.reload();await emit();await show();assert.deepEqual(await saved(),ids.slice(1,20));
@@ -64,6 +67,14 @@ const key='fengyin-tone-favorites-v1',ids=tones.map(t=>'builtin:'+t.id);
    assert.equal(colors.pressed,'true');assert(colors.color!=='rgb(255, 255, 0)');
   }
   await page.evaluate(()=>{const select=document.querySelector('#theme');select.value='neon';select.dispatchEvent(new Event('change',{bubbles:true}));});
+  const realtime=await page.evaluate(s=>{
+   const list=document.querySelector('#favorite-slots'),first=list.firstElementChild;
+   const start=performance.now();
+   for(let i=0;i<500;i++)window.listeners.backendState({...s,breath:(i%101)/100});
+   return{sameRows:first===list.firstElementChild,msPerState:(performance.now()-start)/500};
+  },state);
+  assert(realtime.sameRows,'breath-only updates must not rebuild the favorites list');
+  console.log('Breath-only backend-state updates keep favorite DOM unchanged:',realtime);
   for(const [width,height] of [[1120,700],[1280,720],[1366,768],[1440,900],[1600,1000],[1920,1080]]){
    await page.setViewportSize({width,height});
    const boxes=await page.locator('.sidebar-modules').evaluate(e=>[...e.children].map(n=>{const r=n.getBoundingClientRect();return{top:r.top,bottom:r.bottom}}));

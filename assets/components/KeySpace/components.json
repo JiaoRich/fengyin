@@ -1,10 +1,11 @@
 {
-  "source": "user-provided-20261130",
-  "installationOrder": ["Setup KeySpace v1.0.1.exe", "R2R System v1.5.3.exe"],
+  "source": "https://www.keysolutionssounds.com/downloads/",
+  "downloadPage": "https://keysolutions.moonbase.sh/download/keyspace",
+  "installationOrder": ["KeySpace-1.0.4-Setup.exe"],
   "files": [
-    {"file": "Setup KeySpace v1.0.1.exe", "version": "1.0.1", "bytes": 21331370, "sha256": "9c6cc33cb82a6dc87ee21094adfc76682723c2151526bdd72176b07e63efa776", "peMachine": "x64", "authenticodeDirectoryPresent": false},
-    {"file": "R2R System v1.5.3.exe", "version": "1.5.3", "bytes": 26151822, "sha256": "8b8a9327104ddee27076ef8b14c05004af78f1c9590c684d217b0682dd34a06f", "peMachine": "x86", "authenticodeDirectoryPresent": false}
+    {"file": "KeySpace-1.0.4-Setup.exe", "version": "1.0.4", "bytes": 34326728, "sha256": "4ac46954360c9e7940fb5f4cd24c957019d3840d925e39b7a9ed84547bd92103", "authenticodeSigner": "Martin Creative Enterprises LLC", "authenticodeDirectoryPresent": true}
   ],
-  "staticInspection": "Both Inno Setup 7.0.0.3; local innoextract1.9 cannot decode this newer header. PE resources and source SHA inspected without execution. This is not payload safety or Windows installation validation.",
+  "staticInspection": "Official vendor download with fixed SHA256 and embedded Authenticode certificate. Windows trust, installation and state compatibility are verified separately. Original user sound states are not rewritten.",
+  "activation": "Use a vendor license or official trial. No third-party activation helper is bundled or executed.",
   "windowsInstallationVerified": false
 }

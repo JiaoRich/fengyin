@@ -1,4 +1,4 @@
-name: Windows KeySpace supplied prerequisite check
+name: Windows official KeySpace prerequisite check
 on:
   workflow_dispatch:
 permissions:
@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           lfs: false
-      - name: Actual supplied installers, strict preflight and required order
+      - name: Actual official installer and strict preflight
         shell: powershell
         run: ./scripts/test-keyspace-install.ps1
       - name: Preserve installation evidence
@@ -22,6 +22,5 @@ jobs:
           path: |
             keyspace-install-test/*.json
             C:/ProgramData/FengYin/InstallLogs/*KeySpace*.log
-            C:/ProgramData/FengYin/InstallLogs/*R2R*.log
           if-no-files-found: warn
           retention-days: 7
