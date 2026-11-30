@@ -86,6 +86,8 @@ Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 var
   VBCableInstalledThisRun: Boolean;
   AudioDriverRestartRequired: Boolean;
+  DependencyInstallStarted: Boolean;
+  DependencyInstallCompleted: Boolean;
 
 procedure PrepareVCRuntime();
 var
@@ -260,6 +262,7 @@ var
   ResultCode: Integer;
 begin
   if CurStep <> ssPostInstall then Exit;
+  DependencyInstallStarted := True;
   PrepareVCRuntime();
   PrepareFabFilter();
   { Capture the interactive user's defaults, not the elevated administrator's. }
@@ -284,7 +287,14 @@ begin
   if not SaveStringToFile(ExpandConstant('{app}\dependencies-generation.txt'),
       GetDateTimeString('yyyymmddhhnnss', #0, #0), False) then
     RaiseException('无法记录依赖安装结果。');
+  DependencyInstallCompleted := True;
   Log('Dependency generation marker written');
+end;
+
+function GetCustomSetupExitCode(): Integer;
+begin
+  Result := 0;
+  if DependencyInstallStarted and not DependencyInstallCompleted then Result := 1;
 end;
 
 function CanLaunchNow(): Boolean;

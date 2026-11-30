@@ -501,6 +501,8 @@ bool DefaultEndpointRouter::snapshotBeforeDependencyInstall(std::wstring& error)
         }
         ok = writeJournal(saved, L"@installation");
     }
+    // The enumerator must release its COM references while the apartment still exists.
+    enumerator.Reset();
     if (SUCCEEDED(com)) CoUninitialize();
     if (!ok) error = L"Cannot save pre-install physical outputs";
     return ok;
@@ -552,6 +554,8 @@ bool DefaultEndpointRouter::restorePendingRoute(std::wstring& error) noexcept
         }
     }
     if (restored) deleteJournal();
+    // The enumerator must release its COM references while the apartment still exists.
+    enumerator.Reset();
     if (SUCCEEDED(com)) CoUninitialize();
     if (! restored) error = L"Cannot restore the previous Windows audio endpoint";
     return restored;
