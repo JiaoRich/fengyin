@@ -29,6 +29,12 @@ jobs:
       - name: Install the project shared reverb for this test
         shell: powershell
         run: ./scripts/test-fabfilter-install.ps1
+      - name: Install the active effect in the harmonica plan
+        shell: pwsh
+        run: |
+          git lfs pull --include="third_party/fresh-air/*" --exclude=""
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./scripts/test-fresh-air-install.ps1
       - name: Inspect actual released executable
         shell: pwsh
         run: |

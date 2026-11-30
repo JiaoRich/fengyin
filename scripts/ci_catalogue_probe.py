@@ -162,8 +162,18 @@ def stage_workflow(app, profile, boot):
     if boot == 0:
         app.click(auto_id="stage-new")
         name = app.control("演出方案名称", role="Edit")
+        import win32clipboard
+        win32clipboard.OpenClipboard()
+        try:
+            win32clipboard.EmptyClipboard()
+            win32clipboard.SetClipboardText("Stage2")
+        finally:
+            win32clipboard.CloseClipboard()
+        name.click_input()
         name.set_focus()
-        name.type_keys("^aStage2", with_spaces=True)
+        name.type_keys("^a^v", pause=.08)
+        time.sleep(.4)
+        print("Edited name", name.get_value(), "persisted:", plans()[0].get("name"), flush=True)
         until("plan name committed", lambda: plans()[0]["name"] == "Stage2")
         choose(0, 0, "sf2-accordion", "主音色")
         app.click("添加辅助音色1")
@@ -260,6 +270,18 @@ def run(exe, destination):
             app.close()
             report["actualExeBoots"] += 1
             assert json.loads(prefs.read_text(encoding="utf-8-sig"))["ids"] == selected
+        except Exception:
+            try:
+                document = app.document()
+                if document:
+                    nodes = [(n.element_info.control_type, n.element_info.automation_id, n.window_text()[:100]) for n in document.descendants()]
+                    print("Visible UI and status from disposable CI:", nodes[-160:], flush=True)
+                store = profile / "performance-plans.json"
+                if store.exists():
+                    print("Diagnostic generated plan:", store.read_text(encoding="utf-8-sig")[:3800], flush=True)
+            except Exception as diagnostic_error:
+                print("UI snapshot unavailable:", str(diagnostic_error), flush=True)
+            raise
         finally:
             app.cleanup()
     report["addRemovePersisted"] = True
