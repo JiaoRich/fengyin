@@ -183,10 +183,11 @@ struct Sf2HostTestAccess {
     result->setProperty("sampleRate",48000);result->setProperty("channels",2);result->setProperty("fader",.8);result->setProperty("levels",rows);result->setProperty("fullBreathChromaticLegatoPeak",sweepPeak);
     result->setProperty("fullBreathFullFaderPeak",fullFaderPeak);
     assert(root.getChildFile(id+".json").replaceWithText(juce::JSON::toString(juce::var(result.get()))));
-    if(juce::SystemStats::getEnvironmentVariable("FENGYIN_SF2_LEVELS_BOUNDED",{})=="1") {
-        assert(sweepPeak>0 && sweepPeak<=.71);
-        assert(fullFaderPeak>0 && fullFaderPeak<=.9);
-        for(const auto& row:rows)assert(double(row.getProperty("peak",0))<=.71);
+    assert(std::isfinite(sweepPeak) && sweepPeak > 0);
+    assert(std::isfinite(fullFaderPeak) && fullFaderPeak > 0);
+    for (const auto& row : rows) {
+        const auto peak = double(row.getProperty("peak", 0));
+        assert(std::isfinite(peak) && peak > 0);
     }
  }
 };

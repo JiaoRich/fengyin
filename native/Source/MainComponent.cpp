@@ -24,6 +24,37 @@ const juce::Colour cyan { 0xff43d9ff };
 const juce::Colour violet { 0xff9b63ff };
 juce::String utf8(const char* text) { return juce::String::fromUTF8(text); }
 const auto licensePublicKey = juce::String("5,d47f8d2272ed935eb504695cc78aa24a67e8b7a006c2e62e31c047727e7963e836cc0e36bf528b328e4eb0e73cacdc7a52160c961027a7fc7c77195d8a8e3568ca07e82303a9cb256b5627ea1ad8815a224801576ac89b548030474b1743f7e067cbd2ade4cc983a1973ca0a775b4c7c84e863ddf5cabb49ab5d684b8672fdad");
+juce::File favoriteFile()
+{
+    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+        .getChildFile("FengYin").getChildFile("tone-favorites.json");
+}
+
+bool validFavorites(const juce::var& saved)
+{
+    const auto values = saved.getProperty("ids", {});
+    const auto* ids = values.getArray();
+    const auto names = saved.getProperty("names", {});
+    if (!ids || ids->size() > 20 || !names.isObject()) return false;
+    juce::StringArray seen;
+    for (const auto& value : *ids)
+    {
+        const auto id = value.toString();
+        if (!value.isString() || !(id.startsWith("builtin:") || id.startsWith("custom:"))
+            || id.length() > 208 || seen.contains(id)) return false;
+        seen.add(id);
+    }
+    return true;
+}
+bool writeFavorites(const juce::var& saved)
+{
+    if (!validFavorites(saved)) return false;
+    const auto data = juce::JSON::toString(saved);
+    const auto file = favoriteFile();
+    if (data.getNumBytesAsUTF8() > 65536 || file.getParentDirectory().createDirectory().failed()) return false;
+    juce::TemporaryFile temp(file);
+    return temp.getFile().replaceWithText(data) && temp.overwriteTargetFileWithTemporary();
+}
 struct EmbeddedToneAsset { const void* data = nullptr; int size = 0; };
 EmbeddedToneAsset embeddedToneAsset(std::string_view name)
 {
@@ -322,6 +353,12 @@ void MainComponent::setupWebInterface()
             .withStatusBarDisabled()
             .withBackgroundColour(juce::Colour(0xff07101d)))
         .withNativeIntegrationEnabled()
+        .withInitialisationData("hasFavoriteStore", true)
+        .withEventListener("saveToneFavorites", [this](juce::var value) {
+            const auto ok = writeFavorites(value);
+            if (!ok && webInterface)
+                webInterface->emitEventIfBrowserIsVisible("editorResult", utf8("收藏写入失败，请检查磁盘空间或文件夹权限"));
+        })
         .withEventListener("windowDragRegion", [this](juce::var payload) {
             if(onWindowDragRegionChanged)onWindowDragRegionChanged({
                 juce::jlimit(0,getWidth(),static_cast<int>(payload.getProperty("x",0))),
@@ -341,6 +378,17 @@ void MainComponent::setupWebInterface()
         .withEventListener("webReady", [this](juce::var payload)
         {
             webInterfaceReady = true;
+            const auto file = favoriteFile();
+            auto saved = juce::JSON::parse(file.loadFileAsString());
+            if (file.existsAsFile() && !validFavorites(saved))
+                webInterface->emitEventIfBrowserIsVisible("editorResult", utf8("原收藏记录无法读取，已保留原文件"));
+            if (webInterface)
+            {
+                juce::DynamicObject::Ptr reply = new juce::DynamicObject();
+                reply->setProperty("stored", file.existsAsFile());
+                if (validFavorites(saved)) reply->setProperty("favorites", saved);
+                webInterface->emitEventIfBrowserIsVisible("toneFavoritesLoaded", juce::var(reply.get()));
+            }
             lastWebStateAtMs=0;
             videoWebSession=payload.getProperty("videoSession","").toString();
             invalidateVlcViewport();
@@ -961,30 +1009,15 @@ juce::File MainComponent::prepareLocalWebInterface()
 {
     const auto root = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
                           .getChildFile("FengYin").getChildFile("web-runtime");
-    const juce::StringArray files {
-        "prototype/index.html", "prototype/styles.css", "prototype/app.js", "prototype/voice-catalog.js", "prototype/voice-guide.js", "assets/fengyin-app-icon.png",
-        "assets/instruments/instrument_soprano_sax.png", "assets/instruments/instrument_alto_sax.png",
-        "assets/instruments/instrument_tenor_sax.png", "assets/instruments/instrument_baritone_sax.png",
-        "assets/instruments/instrument_flugelhorn.png", "assets/instruments/instrument_trumpet.png",
-        "assets/instruments/instrument_piccolo_trumpet.png", "assets/instruments/instrument_tenor_trombone.png",
-        "assets/instruments/instrument_bass_trombone.png", "assets/instruments/instrument_tuba.png",
-        "assets/instruments/instrument_euphonium.png", "assets/instruments/instrument_horn.png",
-        "assets/instruments/instrument_piccolo.png", "assets/instruments/instrument_flute.png",
-        "assets/instruments/instrument_alto_flute.png", "assets/instruments/instrument_bass_flute.png",
-        "assets/instruments/instrument_clarinet.png", "assets/instruments/instrument_bass_clarinet.png",
-        "assets/instruments/instrument_oboe.png", "assets/instruments/instrument_english_horn.png",
-        "assets/instruments/instrument_bassoon.png", "assets/instruments/instrument_contrabassoon.png",
-        "assets/instruments/instrument_violin.png", "assets/instruments/instrument_viola.png",
-        "assets/instruments/instrument_cello.png", "assets/instruments/instrument_double_bass.png",
-        "assets/instruments/instrument_kong_erhu.png", "assets/instruments/instrument_kong_guzheng.png",
-        "assets/instruments/instrument_kong_dizi.png", "assets/instruments/instrument_kong_pipa.png",
-        "assets/instruments/instrument_kong_suona.png", "assets/instruments/instrument_kong_hulusi.png",
-        "assets/instruments/instrument_kong_yangqin.png", "assets/instruments/instrument_kong_guqin.png",
-        "assets/instruments/instrument_kong_sheng.png", "assets/instruments/instrument_kong_ruan.png",
-        "assets/instruments/instrument_kong_xun.png", "assets/instruments/instrument_kong_liuqin.png",
-        "assets/instruments/instrument_kong_sanxian.png",
-        "assets/instruments/instrument_kong_xiao.png", "assets/instruments/instrument_kong_banhu.png"
+    juce::StringArray files {
+        "prototype/index.html", "prototype/styles.css", "prototype/app.js", "prototype/voice-catalog.js", "prototype/voice-guide.js", "assets/fengyin-app-icon.png"
     };
+    for (int i = 0; i < BinaryData::namedResourceListSize; ++i)
+    {
+        const juce::String filename(BinaryData::originalFilenames[i]);
+        if (filename.startsWith("instrument_") && filename.endsWith(".png"))
+            files.add("assets/instruments/" + filename);
+    }
     for (const auto& relative : files)
     {
         const auto resourcePath = relative.startsWith("prototype/") ? relative.fromFirstOccurrenceOf("prototype/", false, false) : relative;
@@ -1217,56 +1250,14 @@ std::optional<juce::WebBrowserComponent::Resource> MainComponent::getWebResource
     }
     else
     {
-        struct ImageResource { const char* file; const char* data; int size; };
-        const ImageResource images[] {
-            { "instrument_soprano_sax.png", BinaryData::instrument_soprano_sax_png, BinaryData::instrument_soprano_sax_pngSize },
-            { "instrument_alto_sax.png", BinaryData::instrument_alto_sax_png, BinaryData::instrument_alto_sax_pngSize },
-            { "instrument_tenor_sax.png", BinaryData::instrument_tenor_sax_png, BinaryData::instrument_tenor_sax_pngSize },
-            { "instrument_baritone_sax.png", BinaryData::instrument_baritone_sax_png, BinaryData::instrument_baritone_sax_pngSize },
-            { "instrument_flugelhorn.png", BinaryData::instrument_flugelhorn_png, BinaryData::instrument_flugelhorn_pngSize },
-            { "instrument_trumpet.png", BinaryData::instrument_trumpet_png, BinaryData::instrument_trumpet_pngSize },
-            { "instrument_piccolo_trumpet.png", BinaryData::instrument_piccolo_trumpet_png, BinaryData::instrument_piccolo_trumpet_pngSize },
-            { "instrument_tenor_trombone.png", BinaryData::instrument_tenor_trombone_png, BinaryData::instrument_tenor_trombone_pngSize },
-            { "instrument_bass_trombone.png", BinaryData::instrument_bass_trombone_png, BinaryData::instrument_bass_trombone_pngSize },
-            { "instrument_tuba.png", BinaryData::instrument_tuba_png, BinaryData::instrument_tuba_pngSize },
-            { "instrument_euphonium.png", BinaryData::instrument_euphonium_png, BinaryData::instrument_euphonium_pngSize },
-            { "instrument_horn.png", BinaryData::instrument_horn_png, BinaryData::instrument_horn_pngSize },
-            { "instrument_piccolo.png", BinaryData::instrument_piccolo_png, BinaryData::instrument_piccolo_pngSize },
-            { "instrument_flute.png", BinaryData::instrument_flute_png, BinaryData::instrument_flute_pngSize },
-            { "instrument_alto_flute.png", BinaryData::instrument_alto_flute_png, BinaryData::instrument_alto_flute_pngSize },
-            { "instrument_bass_flute.png", BinaryData::instrument_bass_flute_png, BinaryData::instrument_bass_flute_pngSize },
-            { "instrument_clarinet.png", BinaryData::instrument_clarinet_png, BinaryData::instrument_clarinet_pngSize },
-            { "instrument_bass_clarinet.png", BinaryData::instrument_bass_clarinet_png, BinaryData::instrument_bass_clarinet_pngSize },
-            { "instrument_oboe.png", BinaryData::instrument_oboe_png, BinaryData::instrument_oboe_pngSize },
-            { "instrument_english_horn.png", BinaryData::instrument_english_horn_png, BinaryData::instrument_english_horn_pngSize },
-            { "instrument_bassoon.png", BinaryData::instrument_bassoon_png, BinaryData::instrument_bassoon_pngSize },
-            { "instrument_contrabassoon.png", BinaryData::instrument_contrabassoon_png, BinaryData::instrument_contrabassoon_pngSize },
-            { "instrument_violin.png", BinaryData::instrument_violin_png, BinaryData::instrument_violin_pngSize },
-            { "instrument_viola.png", BinaryData::instrument_viola_png, BinaryData::instrument_viola_pngSize },
-            { "instrument_cello.png", BinaryData::instrument_cello_png, BinaryData::instrument_cello_pngSize },
-            { "instrument_double_bass.png", BinaryData::instrument_double_bass_png, BinaryData::instrument_double_bass_pngSize },
-            { "instrument_kong_erhu.png", BinaryData::instrument_kong_erhu_png, BinaryData::instrument_kong_erhu_pngSize },
-            { "instrument_kong_guzheng.png", BinaryData::instrument_kong_guzheng_png, BinaryData::instrument_kong_guzheng_pngSize },
-            { "instrument_kong_dizi.png", BinaryData::instrument_kong_dizi_png, BinaryData::instrument_kong_dizi_pngSize },
-            { "instrument_kong_pipa.png", BinaryData::instrument_kong_pipa_png, BinaryData::instrument_kong_pipa_pngSize },
-            { "instrument_kong_suona.png", BinaryData::instrument_kong_suona_png, BinaryData::instrument_kong_suona_pngSize },
-            { "instrument_kong_hulusi.png", BinaryData::instrument_kong_hulusi_png, BinaryData::instrument_kong_hulusi_pngSize },
-            { "instrument_kong_yangqin.png", BinaryData::instrument_kong_yangqin_png, BinaryData::instrument_kong_yangqin_pngSize },
-            { "instrument_kong_guqin.png", BinaryData::instrument_kong_guqin_png, BinaryData::instrument_kong_guqin_pngSize },
-            { "instrument_kong_sheng.png", BinaryData::instrument_kong_sheng_png, BinaryData::instrument_kong_sheng_pngSize },
-            { "instrument_kong_xun.png", BinaryData::instrument_kong_xun_png, BinaryData::instrument_kong_xun_pngSize },
-            { "instrument_kong_liuqin.png", BinaryData::instrument_kong_liuqin_png, BinaryData::instrument_kong_liuqin_pngSize },
-            { "instrument_kong_sanxian.png", BinaryData::instrument_kong_sanxian_png, BinaryData::instrument_kong_sanxian_pngSize },
-            { "instrument_kong_ruan.png", BinaryData::instrument_kong_ruan_png, BinaryData::instrument_kong_ruan_pngSize },
-            { "instrument_kong_xiao.png", BinaryData::instrument_kong_xiao_png, BinaryData::instrument_kong_xiao_pngSize },
-            { "instrument_kong_banhu.png", BinaryData::instrument_kong_banhu_png, BinaryData::instrument_kong_banhu_pngSize }
-        };
-        for (const auto& image : images)
-            if (requested.endsWith(image.file))
-            {
-                data = image.data; size = image.size; mime = "image/png";
-                break;
-            }
+        const auto filename = requested.fromFirstOccurrenceOf("assets/instruments/", false, false);
+        if (requested != "assets/instruments/" + filename || !filename.startsWith("instrument_")
+            || !filename.endsWith(".png") || filename.containsAnyOf("/\\"))
+            return std::nullopt;
+        const auto image = embeddedToneAsset(filename.toStdString());
+        data = image.data;
+        size = image.size;
+        mime = "image/png";
         if (data == nullptr) return std::nullopt;
     }
 

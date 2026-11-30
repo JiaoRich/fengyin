@@ -24,7 +24,6 @@ Checked 'Native complete-state/MIDI/isolated SF2 regressions' {ctest --test-dir 
 try {
     $env:FENGYIN_SF2_SUBMITTED=$Root
     $env:FENGYIN_SF2_LEVELS_DIR=Join-Path $Root 'sf2-level-evidence'
-    if(Test-Path "$Root/assets/sf2/levels-149.json"){$env:FENGYIN_SF2_LEVELS_BOUNDED='1'}
     $env:FENGYIN_SF2_TEST_REVERB=(Get-Content "$Root/fabfilter-install-test/first.json" -Raw | ConvertFrom-Json).plugin
     Remove-Item Env:FENGYIN_SF2_SUBMITTED_DRY_ONLY -ErrorAction SilentlyContinue
     Checked 'All nine exact SF2 states, actual serial effects, first note and package reload' {

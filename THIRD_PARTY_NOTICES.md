@@ -63,9 +63,4 @@ The SF2 engine itself includes no soundbank. This release additionally deploys
 nine user-supplied soundbanks, indexed by SHA256 in assets/sf2/catalog.json, to
 C:\fengyin\SF2. See third_party/sf2/README.txt for the engine notices.
 
-KeySpace 1.0.4 is included as the unchanged, digitally signed official Windows
-installer downloaded through https://www.keysolutionssounds.com/downloads/.
-Its source and SHA256 are recorded in components/KeySpace/components.json.
-KeySpace requires the vendor's license or official trial; no activation bypass
-or third-party licensing helper is included. The saved user effect states are
-preserved as supplied and are not rewritten to accommodate the newer binary.
+Some presets use KeySpace. Install and license the compatible VST3 from the vendor separately.

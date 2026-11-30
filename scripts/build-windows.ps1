@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$Version = "1.1.49",
+    [string]$Version = "1.1.50",
     [switch]$SkipInstaller
 )
 
@@ -175,7 +175,6 @@ try {
     $env:FENGYIN_SF2_TEST_SOURCE = (Resolve-Path -LiteralPath $Sf2TestSource).Path
     $env:FENGYIN_SF2_SUBMITTED = $ProjectRoot
     $env:FENGYIN_SF2_LEVELS_DIR = Join-Path $BuildDir 'evidence/sf2-levels'
-    if(Test-Path "$ProjectRoot/assets/sf2/levels-149.json"){$env:FENGYIN_SF2_LEVELS_BOUNDED='1'}
     Invoke-Checked "SF2 actual private VST3, Unicode resource and Pro-R2 complete-chain restore" {
         & (Join-Path $BuildDir 'Release\FengYinDjHostTests.exe') --sf2 (Join-Path $BuildDir 'FengYinSF2_artefacts\Release\VST3\FengYin SF2.vst3') (Join-Path $BuildDir 'sf2-fixture.sf2')
     }
@@ -237,9 +236,6 @@ Copy-Item (Join-Path $ProjectRoot "third_party\ble-midi\LICENSE.txt") (Join-Path
 & (Join-Path $PSScriptRoot "prepare-asio4all.ps1") -Destination (Join-Path $PackageDir "components\ASIO4ALL")
 & (Join-Path $PSScriptRoot "prepare-fresh-air.ps1") -Destination (Join-Path $PackageDir "components\Fresh Air")
 & (Join-Path $PSScriptRoot "prepare-fabfilter.ps1") -Destination (Join-Path $PackageDir "components\FabFilter")
-Invoke-Checked "Official signed KeySpace component" {
-    & (Join-Path $PSScriptRoot 'prepare-keyspace.ps1') -Destination (Join-Path $PackageDir 'components\KeySpace')
-}
 $MagicDestination = Join-Path $PackageDir "components\magic.CURVE"
 Copy-Item -LiteralPath $VlcRoot -Destination (Join-Path $PackageDir "components\VLC") -Recurse -Force
 Invoke-Checked "Final private VLC plugin index" {

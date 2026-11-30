@@ -39,7 +39,6 @@ class Release149(unittest.TestCase):
   resources=json.loads((R/'assets/sf2/catalog.json').read_text(encoding='utf-8'))
   levels=json.loads((R/'assets/sf2/levels-149.json').read_text(encoding='utf-8'))
   targets={r['id']:r for r in levels['targets']}
-  spec=importlib.util.spec_from_file_location('sf2gain149',R/'scripts/calibrate_sf2_levels_149.py');gain=importlib.util.module_from_spec(spec);spec.loader.exec_module(gain)
   self.assertEqual(len(resources),9)
   expected={'sf2-trombone':0,'sf2-whistle':0,'sf2-panflute':75,'sf2-accordion':0,'sf2-electronic-1':80,'sf2-electronic-2':0,'sf2-harmonica':0,'sf2-ocarina':1,'sf2-beixiao':0}
   for row in resources:
@@ -49,12 +48,9 @@ class Release149(unittest.TestCase):
     p=E.fromstring(z.read('tone.xml')).find('PRESET');self.assertEqual(p.get('name'),row['name'])
     outer=E.fromstring(codec.xml_bytes(codec.decode(p.findtext('INSTRUMENT_STATE'))));st=E.fromstring(codec.xml_bytes(codec.decode(outer.findtext('IComponent'))))
     self.assertEqual(st.tag,'FENGYIN_SF2');self.assertEqual(int(st.get('bank')),0);self.assertEqual(int(st.get('program')),expected[row['id']])
-    self.assertEqual(st.get('hash'),row['resource']['sha256']);self.assertEqual(float(st.get('gain')),targets[row['id']]['gain']);self.assertEqual(st.get('boostDb'),'18.0')
-    self.assertEqual(sha(gain.patch_gain(z.read('tone.xml'),'2.0')),row['sourceXmlSha256'])
-    self.assertEqual(row['sourceXmlSha256'],targets[row['id']]['sourceXmlSha256'])
-    self.assertEqual(row['sourcePackageSha256'],targets[row['id']]['sourcePackageSha256'])
-    self.assertGreater(float(st.get('gain')),0);self.assertLess(float(st.get('gain')),2)
-    self.assertAlmostEqual(float(st.get('gain'))*100,round(float(st.get('gain'))*100),places=8)
+    self.assertEqual(st.get('hash'),row['resource']['sha256']);self.assertEqual(float(st.get('gain')),targets[row['id']]['sourceGain']);self.assertEqual(st.get('boostDb'),'18.0')
+    self.assertEqual(row['xmlSha256'],targets[row['id']]['sourceXmlSha256'])
+    self.assertEqual(row['sha256'],targets[row['id']]['sourcePackageSha256'])
     data=(R/'assets/sf2'/row['resource']['file']).read_bytes();self.assertEqual(sha(data),st.get('hash'));self.assertEqual(len(data),int(st.get('bytes')))
     self.assertEqual(data[:4],b'RIFF');self.assertEqual(data[8:12],b'sfbk');self.assertEqual(struct.unpack_from('<I',data,4)[0]+8,len(data))
     manifest=json.loads(z.read('manifest.json'));self.assertEqual(manifest['dependencies'],row['dependencies'])

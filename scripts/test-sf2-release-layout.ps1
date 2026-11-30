@@ -18,7 +18,7 @@ $Before=Scan 'missing-dependency'
 if (@($Before.PLUGIN_SCAN.PLUGIN | Where-Object {$_.name -eq 'FengYin SF2'}).Count) {throw 'Missing host DLL negative control unexpectedly passed'}
 Copy-Item -LiteralPath (Join-Path $PackageDir 'libfluidsynth-3.dll') -Destination $Actual -Force
 $After=Scan 'complete-layout'
-$Valid=@($After.PLUGIN_SCAN.PLUGIN | Where-Object {$_.name -eq 'FengYin SF2' -and $_.isInstrument -eq '1' -and $_.version -eq '1.1.49'})
-if ($After.PLUGIN_SCAN.validation -ne 'complete' -or $Valid.Count -ne 1) {throw 'Actual 1.1.49 application/private SF2 installed layout discovery failed'}
-@{version='1.1.49';actualApplicationSHA256=(Get-FileHash (Join-Path $Actual 'FengYin.exe') -Algorithm SHA256).Hash;missingDependencyRejected=$true;privateComponentDetected=$true} | ConvertTo-Json | Set-Content (Join-Path $EvidenceDir 'installed-layout.json') -Encoding UTF8
-Write-Host 'Actual packaged 1.1.49 EXE and private SF2: isolated missing dependency negative and complete-layout scan passed.'
+$Valid=@($After.PLUGIN_SCAN.PLUGIN | Where-Object {$_.name -eq 'FengYin SF2' -and $_.isInstrument -eq '1' -and $_.version -eq '1.1.50'})
+if ($After.PLUGIN_SCAN.validation -ne 'complete' -or $Valid.Count -ne 1) {throw 'Actual 1.1.50 application/private SF2 installed layout discovery failed'}
+@{version='1.1.50';actualApplicationSHA256=(Get-FileHash (Join-Path $Actual 'FengYin.exe') -Algorithm SHA256).Hash;missingDependencyRejected=$true;privateComponentDetected=$true} | ConvertTo-Json | Set-Content (Join-Path $EvidenceDir 'installed-layout.json') -Encoding UTF8
+Write-Host 'Actual packaged 1.1.50 EXE and private SF2: isolated missing dependency negative and complete-layout scan passed.'

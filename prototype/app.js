@@ -1384,19 +1384,30 @@ const favoriteLimit = 20;
 const favoriteStar = '<svg class="favorite-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.1 3.8Q12 2 12.9 3.8L15.1 8.2 20 8.9Q22 9.2 20.6 10.6L17 14.1 17.8 19.1Q18.1 21.1 16.3 20.1L12 17.8 7.7 20.1Q5.9 21.1 6.2 19.1L7 14.1 3.4 10.6Q2 9.2 4 8.9L8.9 8.2Z"/></svg>';
 let favoriteIds=[], favoriteNames={}, favoriteCards=new Map(), favoriteLoad=null;
 let favoriteAnchor=null, favoriteFadeFrame=0, favoriteCurrent='', favoriteRequestedId='';
+const nativeFavoriteStore = window.__JUCE__?.initialisationData?.hasFavoriteStore?.[0] === true;
+let favoriteStoreReady = !nativeFavoriteStore;
+function applyToneFavorites(saved) {
+  const ids=Array.isArray(saved)?saved:saved?.ids;
+  favoriteIds=[...new Set((Array.isArray(ids)?ids:[]).filter(id=>typeof id==='string'&&/^(builtin|custom):.{1,200}$/.test(id)))].slice(0,favoriteLimit);
+  favoriteNames={};
+  for(const id of favoriteIds) if(typeof saved?.names?.[id]==='string') favoriteNames[id]=saved.names[id].slice(0,200);
+}
 function readToneFavorites() {
-  try {
-    const saved=JSON.parse(localStorage.getItem(toneFavoriteKey));
-    const ids=Array.isArray(saved)?saved:saved?.ids;
-    favoriteIds=[...new Set((Array.isArray(ids)?ids:[]).filter(id=>typeof id==='string'&&/^(builtin|custom):.{1,200}$/.test(id)))].slice(0,favoriteLimit);
-    favoriteNames={};
-    for(const id of favoriteIds) if(typeof saved?.names?.[id]==='string') favoriteNames[id]=saved.names[id].slice(0,200);
-  } catch {favoriteIds=[];favoriteNames={};}
+  try {applyToneFavorites(JSON.parse(localStorage.getItem(toneFavoriteKey)));} catch {}
 }
 readToneFavorites();
+window.__JUCE__?.backend?.addEventListener('toneFavoritesLoaded', result => {
+  if (favoriteStoreReady) return;
+  favoriteStoreReady=true;
+  if (result?.favorites) applyToneFavorites(result.favorites);
+  else if (!result?.stored && favoriteIds.length) saveToneFavorites();
+  renderPresets();
+});
 function saveToneFavorites() {
-  try {localStorage.setItem(toneFavoriteKey,JSON.stringify({version:1,ids:favoriteIds,names:favoriteNames}));return true;}
-  catch {return false;}
+  const value={version:1,ids:favoriteIds,names:favoriteNames};
+  if (nativeFavoriteStore) window.__JUCE__.backend.emitEvent('saveToneFavorites',value);
+  try {localStorage.setItem(toneFavoriteKey,JSON.stringify(value));return true;}
+  catch {return nativeFavoriteStore;}
 }
 function updateFavoriteFade() {
   const list=$('#favorite-slots'),max=Math.max(0,list.scrollHeight-list.clientHeight),top=Math.max(0,Math.min(list.scrollTop,max));
@@ -1413,6 +1424,7 @@ function revealFavorite(id) {
   updateFavoriteFade();
 }
 function toggleToneFavorite(id) {
+  if (!favoriteStoreReady) return toast('正在读取收藏，请稍候');
   const card=favoriteCards.get(id);
   if(!card&&!favoriteIds.includes(id))return;
   const index=favoriteIds.indexOf(id),current=latestBackendState.activeToneVariantId;
@@ -1492,7 +1504,7 @@ $('#favorite-slots').addEventListener('click',event=>{
 $('#favorite-slots').addEventListener('scroll',scheduleFavoriteFade,{passive:true});
 $('#favorite-slots').addEventListener('focusin',event=>{const id=event.target.closest('[data-favorite-id]')?.dataset.favoriteId;if(id)revealFavorite(id);});
 new ResizeObserver(scheduleFavoriteFade).observe($('#favorite-slots'));
-window.addEventListener('storage',event=>{if(event.key===toneFavoriteKey){readToneFavorites();renderPresets();}});
+window.addEventListener('storage',event=>{if(!nativeFavoriteStore && event.key===toneFavoriteKey){readToneFavorites();renderPresets();}});
 
 function renderPresets() {
   if (toneCardDrag) return;
@@ -1526,14 +1538,15 @@ function renderPresets() {
     <button class="tone-favorite" type="button" aria-pressed="${favoriteIds.includes(c.id)}" aria-label="${favoriteIds.includes(c.id)?'取消收藏':'收藏'}${escapeHtml(c.name)}" title="${favoriteIds.includes(c.id)?'取消收藏':'收藏'}">${favoriteStar}</button>
     ${c.index>=0?'<button class="delete-tone" type="button">删除</button>':''}
     ${c.missing?'<small>缺少音源</small>':toneLoadInFlight&&pendingPresetNavigation?.name===c.name?'<small>正在加载…</small>':''}</section>`).join('');
-  function load(c) {
+  function load(c, fromCatalogue=false) {
     if(c.missing)return toast('缺少此方案所需音源，请先安装对应音源');
-    if(toneLoadInFlight){queuedToneLoad=()=>load(c);return;}
+    if(toneLoadInFlight){queuedToneLoad=()=>load(c,fromCatalogue);return;}
     if(latestBackendState.pluginLoading||latestBackendState.effectLoading)return toast('正在加载，请稍候');
     favoriteRequestedId=c.id;
     toneLoadInFlight=true;
     pendingPresetNavigation=c.index>=0?{kind:'preset',name:c.name}
       :{kind:c.kind==='swam'?'plugin':'published',name:c.name,styleId:c.styleId};
+    pendingPresetNavigation.fromCatalogue=fromCatalogue;
     if(c.index>=0) nativeEvent('loadPreset',{index:c.index});
     else if(c.kind==='swam') nativeEvent('loadPlugin',{index:c.pluginIndex});
     else nativeEvent('loadPublishedTone',{id:c.catalogId});
@@ -1544,8 +1557,8 @@ function renderPresets() {
     el.onclick=e=>{
       if(e.target.closest('.tone-favorite')){toggleToneFavorite(cards[i].id);$('#preset-grid').querySelector(`[data-card-key="${CSS.escape(cards[i].id)}"] .tone-favorite`)?.focus({preventScroll:true});return;}
       if(e.target.closest('.card-drag-handle')) return;
-      if(e.target.closest('.delete-tone')){nativeEvent('deletePreset',{id:cards[i].presetId});return;} load(cards[i]);};
-    el.onkeydown=e=>{if(e.target===el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();load(cards[i]);}};
+      if(e.target.closest('.delete-tone')){nativeEvent('deletePreset',{id:cards[i].presetId});return;} load(cards[i],true);};
+    el.onkeydown=e=>{if(e.target===el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();load(cards[i],true);}};
   });
   renderToneFavorites(cards,load);
   let quick=$('#quick-tones');
@@ -3045,7 +3058,7 @@ window.__JUCE__?.backend?.addEventListener('pluginLoadResult', result => {
   }
   if (pending.kind === 'plugin' && pending.styleId) nativeEvent('setToneStyle', {id:pending.styleId});
   closeQuickTones();
-  showPage('play');
+  if (!pending.fromCatalogue) showPage('play');
   toast(`已应用：${pending.name}`);
   window.fengyinVoice?.tone(pending.name);
 });
@@ -3062,7 +3075,7 @@ window.__JUCE__?.backend?.addEventListener('presetLoadResult', result => {
     toast(`可以修改“${pending.name}”，完成后点击保存修改`);
   } else {
     closeQuickTones();
-    showPage('play');
+    if (!pending.fromCatalogue) showPage('play');
     toast(`已载入：${pending.name}`);
     window.fengyinVoice?.tone(pending.name);
   }
@@ -3187,7 +3200,7 @@ nativeEvent('requestSuperLowLatencyStatus');
 renderSmartAdapter({});
 renderTechniqueMappings();
 clearInstrumentArtwork();
-$('.prototype-note').textContent = '风吟 1.1.49 · 本地运行，不会上传个人资料。';
+$('.prototype-note').textContent = '风吟 1.1.50 · 本地运行，不会上传个人资料。';
 if (!window.__JUCE__?.backend?.emitEvent) {
   availableInstruments = [
     {name:'SWAM Violin',label:'SWAM Violin',chineseName:'小提琴',instrumentKey:'violin',brand:'swam',isSwam:true},

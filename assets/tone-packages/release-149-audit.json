@@ -263,7 +263,7 @@
       "name": "长号2",
       "asset": "sf2-trombone.fytonepack",
       "kind": "sf2Package",
-      "sha256": "27707ef20e40f94a2fbe01944604343a63094993324b5323a20079946816d507"
+      "sha256": "c099938a998e2a26d5c92a7dcbcf8c40d4d95676b98ebc02dbba76afc09c05f6"
     },
     {
       "id": "flute",
@@ -286,14 +286,14 @@
       "name": "哨笛",
       "asset": "sf2-whistle.fytonepack",
       "kind": "sf2Package",
-      "sha256": "5123250eed80f0db212cb2b1f7d2cda89488beaa84f57a3aff1e24bcd4e597e9"
+      "sha256": "0dd8ad43769eaa0784228c8ebdefd3ac8def4b4f9bdb443686e3a47652588ffc"
     },
     {
       "id": "sf2-panflute",
       "name": "排箫",
       "asset": "sf2-panflute.fytonepack",
       "kind": "sf2Package",
-      "sha256": "aada8cb8a5deac7e1868ffb671c744affcdedcbe601fa0c063c0e3354bc529a0"
+      "sha256": "246068642e8efc2291f7a05f7c979ca8b8933ff8cbe86620bcc88c3a56ea5d7a"
     },
     {
       "id": "clarinet",
@@ -372,35 +372,35 @@
       "name": "手风琴",
       "asset": "sf2-accordion.fytonepack",
       "kind": "sf2Package",
-      "sha256": "7259547bb5286411f94be4bc4c2b0ecfb08ea9df0c52f4692dbc8c1bd3b40746"
+      "sha256": "e53ae962dc7559f2bbe63c63c4a28ea2cc06036bec04695b5a579d6abc1f1817"
     },
     {
       "id": "sf2-electronic-1",
       "name": "电音1",
       "asset": "sf2-electronic-1.fytonepack",
       "kind": "sf2Package",
-      "sha256": "7507c0ccab110118ad84ae459313f3a8313ad58510e1a1cd32643d757555beeb"
+      "sha256": "2ee5a0b727528b60957f16e7d615aa6d52dd5eec9521ad8433764be762a1fbc7"
     },
     {
       "id": "sf2-electronic-2",
       "name": "电音2",
       "asset": "sf2-electronic-2.fytonepack",
       "kind": "sf2Package",
-      "sha256": "ce7393ca821bb568e151a2919513a3bd7d973c43315d9e12282cb2eb556fca2e"
+      "sha256": "eb2fe19084a46f661403cbe1ab1e1fe71017a21453cb247afd786dcd36875bc7"
     },
     {
       "id": "sf2-harmonica",
       "name": "口琴",
       "asset": "sf2-harmonica.fytonepack",
       "kind": "sf2Package",
-      "sha256": "fc436d1c7b5c75c6cbca701c09e64b5c6ba9f6bf5ac3bb307a8735e6c757db83"
+      "sha256": "2cdc6208b39b4e7d0a77b3620a6c855e226cc1b807ba20d4afd81623c3e6c3f0"
     },
     {
       "id": "sf2-ocarina",
       "name": "陶笛",
       "asset": "sf2-ocarina.fytonepack",
       "kind": "sf2Package",
-      "sha256": "d5b7c8f7cafb4f0b5cdabe63f1b8b81c53844494c13459cbae546728f0c8b3d1"
+      "sha256": "9361136182a1dbcf525f218926c9ab0c068773c536b91fbe595e8da09706aeb5"
     },
     {
       "id": "dj-source-35",
@@ -495,7 +495,7 @@
       "name": "北箫",
       "asset": "sf2-beixiao.fytonepack",
       "kind": "sf2Package",
-      "sha256": "0ae8a8a73979315a34d1f52f2b3cefff3b0ec470e0c6a1e8d972eff6504d6944"
+      "sha256": "fe19f3e94618f9f9321a2d76424aa2ba310bed1fc67eda08b01d2ce86fef44f6"
     },
     {
       "id": "kong-xun",

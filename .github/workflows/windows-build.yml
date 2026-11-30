@@ -681,6 +681,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./scripts/build-windows.ps1
 
+      - name: Verify favorites across three real application launches and decode shipped artwork
+        shell: pwsh
+        run: |
+          python -m pip install playwright==1.51.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/test_release_catalogue_windows.py dist/FengYin/FengYin.exe build-windows/evidence/catalogue-restart
+
       - name: Cache verified release WebView2 installer
         if: always() && steps.release-webview-cache.outputs.cache-hit != 'true' && hashFiles('ci-webview-runtime.json') != ''
         uses: actions/cache/save@v4

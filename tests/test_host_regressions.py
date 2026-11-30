@@ -356,9 +356,12 @@ class HostRegressionTests(unittest.TestCase):
         self.assertIn("initialContainerState,", load_function)
 
     def test_packaged_web_runtime_contains_kong_instrument_artwork(self):
-        for filename in ("instrument_kong_erhu.png", "instrument_kong_dizi.png"):
-            self.assertGreaterEqual(MAIN.count(filename), 2,
-                f"{filename} must be copied to the runtime and served by the resource provider")
+        catalogue = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
+        for filename in ("instrument_kong_erhu.png", "instrument_kong_dizi.png", "instrument_sf2_harmonica.png"):
+            self.assertIn("assets/instruments/" + filename, catalogue)
+        self.assertIn("BinaryData::originalFilenames[i]", MAIN)
+        self.assertIn('files.add("assets/instruments/" + filename)', MAIN)
+        self.assertIn("embeddedToneAsset(filename.toStdString())", MAIN)
 
     def test_swam_instrument_models_support_continuous_vst3_selectors(self):
         self.assertIn("instrumentModelValues", HOST)

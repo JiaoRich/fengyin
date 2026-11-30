@@ -82,6 +82,11 @@ const key='fengyin-tone-favorites-v1',ids=tones.map(t=>'builtin:'+t.id);
    assert(boxes[2].bottom<=height,'connection remains in the window');
   }
   if(process.env.FENGYIN_UI_EVIDENCE){fs.mkdirSync(process.env.FENGYIN_UI_EVIDENCE,{recursive:true});await page.setViewportSize({width:1440,height:900});await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(250);await page.screenshot({path:path.join(process.env.FENGYIN_UI_EVIDENCE,'favorites-play.png'),animations:'disabled'});await show();await page.screenshot({path:path.join(process.env.FENGYIN_UI_EVIDENCE,'favorites-cards.png'),animations:'disabled'});}
+  await show();
+  await page.locator(`[data-card-key="${ids[0]}"] h3`).click();
+  await loaded(ids[0]);
+  assert(await page.locator('#page-sounds').evaluate(el=>el.classList.contains('active')), 'Catalogue selection stays on the list after completion');
+  assert(await page.locator('.favorite-load').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16));
   assert.deepEqual(errors,[]);console.log('Favorites production UI: 20 limit, dense removal, cancelled current/0/1, async failure/retry, cyclic load, unavailable IDs, persistence, scroll fade, six window sizes passed.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
