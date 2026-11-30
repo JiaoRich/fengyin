@@ -33,7 +33,8 @@ class AppWindow:
         if self.process.poll() is not None:
             raise AssertionError(f"Application exited with {self.process.returncode}")
         for window in self.desktop.windows(process=self.process.pid, visible_only=True):
-            docs = window.descendants(control_type="Document", auto_id="RootWebArea")
+            docs = [node for node in window.descendants(control_type="Document")
+                    if node.element_info.automation_id == "RootWebArea"]
             if docs:
                 return docs[0]
         return None
@@ -42,12 +43,9 @@ class AppWindow:
         document = self.document()
         if document is None:
             return []
-        criteria = {"control_type": role}
-        if auto_id is not None:
-            criteria["auto_id"] = auto_id
-        if name is not None:
-            criteria["title"] = name
-        return document.descendants(**criteria)
+        return [node for node in document.descendants(control_type=role)
+                if (auto_id is None or node.element_info.automation_id == auto_id)
+                and (name is None or node.window_text() == name)]
 
     def control(self, name=None, role="Button", auto_id=None, timeout=45):
         return until(name or auto_id, lambda: next(iter(self.matching(name, role, auto_id)), None), timeout)
@@ -64,7 +62,7 @@ class AppWindow:
                 if prompts:
                     prompts[0].iface_invoke.Invoke()
                     return False
-            if self.matching("收藏肯萨") or self.matching("取消收藏肯萨"):
+            if self.matching("收藏长号2"):
                 return True
             buttons = self.matching("♫ 音色方案")
             if buttons:
