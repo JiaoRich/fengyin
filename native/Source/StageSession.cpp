@@ -36,6 +36,16 @@ void StageSession::installOnDevice(std::shared_ptr<StageBank> next, int first, j
 {
     if (!next || next->groups.empty()) return;
     next->prepare(&device);
+    // Exercise each prepared instance before publishing the bank to the live callback.
+    // Discard these blocks so warming an insert cannot leak audio into the performance.
+    const juce::AudioIODeviceCallbackContext warmContext{};
+    for(auto& group:next->groups)for(auto& layer:group->layers)if(layer){
+        for(int block=0;block<4;++block){
+            next->scratch.clear();
+            layer->host.renderStageLayer(next->scratch.getArrayOfWritePointers(),next->capacity,warmContext);
+        }
+    }
+    next->scratch.clear();
     {
         const juce::ScopedLock audio(callbackLock);
         const juce::SpinLock::ScopedLockType midi(input);

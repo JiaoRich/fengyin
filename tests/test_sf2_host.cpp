@@ -254,6 +254,7 @@ static void testStageSound(const juce::PluginDescription& description, const juc
         }
         return power;
     };
+    assert(energy(4) < 1e-12); // Prewarming must not leave a sounding note.
     auto stamp = [] { return juce::Time::getMillisecondCounterHiRes() * .001; };
     assert(stage.incomingNoteChannel(1));
     stage.breathChanged(.8f, stamp());

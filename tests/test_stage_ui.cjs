@@ -28,6 +28,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(values[0],theme);assert(values[2].includes('gradient'));assert.notEqual(values[1],'rgba(0, 0, 0, 0)');
  }
  await page.locator('[data-mode=show]').click();
+ await page.evaluate(()=>window.fengyinVoice.say('STAGE_GROUP_01',{tone:true,force:true}));
+ assert(await page.evaluate(()=>!window.events.some(([k,v])=>k==='playVoice' && v.id==='STAGE_GROUP_01')));
  assert(await page.locator('#page-plans').isVisible());await page.locator('#stage-new').click();
  const dialog=page.locator('#stage-editor');
  assert(await dialog.isVisible());assert.equal(await page.locator('#stage-name').inputValue(),'演出方案1');

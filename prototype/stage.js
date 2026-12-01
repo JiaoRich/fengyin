@@ -193,7 +193,10 @@ function setMode(next){
  if(next==='normal' && (currentId||loadingId)){
   clearTimeout(timer);nativeEvent('stageLeave');currentId=loadingId='';refreshPlayer();
  }
- mode=next;document.body.classList.toggle('show-mode',next==='show');desiredFull=next;controls();
+ mode=next;
+ nativeEvent('stageVoiceMode',{muted:next==='show'});
+ if(next==='show')window.fengyinVoice?.stop();
+ document.body.classList.toggle('show-mode',next==='show');desiredFull=next;controls();
  if(compactMode){nativeEvent('setCompactMode',{compact:false});return;}
  showPage(mode==='show'?'plans':'play');
 }
@@ -243,9 +246,7 @@ backend?.addEventListener('stageProgress',r=>{
 backend?.addEventListener('stageResult',r=>{
  live.textContent=r.ok?'':r.message;const field=q('[data-status]',editor);if(field)field.textContent=r.ok?'':r.message;
  loadingId='';if(!r.ok){renderList();toast(r.message);return;}
- const before=currentId,previous=currentGroup;
  groupState(r.id,r.group);renderList();compactList();refreshPlayer();
- if(before!==currentId||previous!==currentGroup)announceGroup(currentGroup);
 });
 backend?.addEventListener('backendState',s=>{
  const prev=currentId,old=currentGroup;
@@ -254,17 +255,9 @@ backend?.addEventListener('backendState',s=>{
   const idx=s.stageRangeWarning%3,g=p.groups[s.stageId.includes('@')?currentGroup:Math.floor(s.stageRangeWarning/3)];
   if(g?.layers[idx]){g.layers[idx].octave=0;persist();if(editor.open)drawEditor();toast('辅助音色的八度超出已确认音域，已恢复原调');}
  }
- if(prev!==currentId||old!==currentGroup){renderList();compactList();if(p)announceGroup(currentGroup);}
+ if(prev!==currentId||old!==currentGroup){renderList();compactList();}
  refreshPlayer();
 });
-function announceGroup(n){
- if(editor.open)return;
- const layer=planBy(currentId)?.groups[n]?.layers[0];if(!layer)return;
- const id='STAGE_GROUP_'+String(n+1).padStart(2,'0');
- const recorded=window.FENGYIN_VOICE_CATALOG?.items.some(item=>item.id===id);
- if(recorded)window.fengyinVoice?.say(id,{tone:true});
- else window.fengyinVoice?.tone(nameOf(layer.tone));
-}
 q('#stage-new').onclick=addPlan;
 for(const b of qa('#stage-modes button'))b.onclick=()=>setMode(b.dataset.mode);
 q('#theme').addEventListener('change',()=>{store.theme=q('#theme').value;persist();});

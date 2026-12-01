@@ -127,6 +127,7 @@ private:
     void startRecordingPrompt();
     void advanceRecordingPrompt(int finishedToken);
     void updateRecordingPerformanceGate();
+    bool stageVoiceMuted = false;
     bool recordingAnnouncementsEnabled = true;
     float recordingPromptVolume = .45f;
     int recordingPromptPhase = 0;

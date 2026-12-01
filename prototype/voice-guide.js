@@ -25,7 +25,7 @@
     // Reuse the reviewed audio-only clip for this legacy step. The updated
     // recording step below explains the current audio/screen workflow in text.
     if(id==='GUIDE_RECORD')id='G010';
-    if(!(tone?toneEnabled:enabled) || !clips.has(id) || (busy()&&!force) || state.recording || state.screenRecordingBusy)return Promise.resolve(false);
+    if(window.stageUi?.inShow() || document.body.classList.contains('stage-loaded') || !(tone?toneEnabled:enabled) || !clips.has(id) || (busy()&&!force) || state.recording || state.screenRecordingBusy)return Promise.resolve(false);
     stop();const request=++token;
     return new Promise(resolve=>{
       pending={request,resolve,completion,timeout:setTimeout(()=>{stop();},45000)};

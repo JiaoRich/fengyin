@@ -405,6 +405,13 @@ void MainComponent::setupWebInterface()
             emitSuperLowLatencyState();
         })
         .withEventListener("stageLoad",[this](juce::var v){if(isActivated)loadStagePlan(v);else sendStageResult(0,false,utf8("请先激活或开始试用"));})
+        .withEventListener("stageVoiceMode",[this](juce::var v){
+            stageVoiceMuted=bool(v["muted"]);
+            if(stageVoiceMuted && recordingPromptPhase<=1){
+                voicePrompts.stop();
+                if(recordingPromptPhase==1)recordingPromptPhase=2;
+            }
+        })
         .withEventListener("stageControlMode",[this](juce::var v){stage.followChannel.store(v["mode"].toString()=="channel");})
         .withEventListener("stageStep",[this](juce::var v){if(stage.active())stage.step(int(v["direction"])<0?-1:1);})
         .withEventListener("stageLeave",[this](juce::var){leaveStage();})
@@ -997,17 +1004,17 @@ void MainComponent::setupWebInterface()
             int size=0;
             const auto* data=BinaryData::getNamedResource((id+"_wav").toRawUTF8(),size);
             const auto gain=static_cast<float>(payload.getProperty("volume",.45));
-            if(token<=0 || !data || recorder.isRecording() || windowRecorder.busy() || !voicePrompts.play(data,size,token,gain))
+            if(stageVoiceMuted || stage.active() || token<=0 || !data || recorder.isRecording() || windowRecorder.busy() || !voicePrompts.play(data,size,token,gain))
                 if(webInterface)webInterface->emitEventIfBrowserIsVisible("voiceFinished",-token);
         })
         .withEventListener("stopVoice", [this](juce::var) {if(recordingPromptPhase==0)voicePrompts.stop();})
         .withEventListener("toggleRecording", [this](juce::var payload) {
-            recordingAnnouncementsEnabled=static_cast<bool>(payload.getProperty("announce",true));
+            recordingAnnouncementsEnabled=!stageVoiceMuted && !stage.active() && static_cast<bool>(payload.getProperty("announce",true));
             recordingPromptVolume=juce::jlimit(0.f,.7f,static_cast<float>(payload.getProperty("volume",.45)));
             if(isActivated || recorder.isRecording() || windowRecorder.busy())toggleRecording();
         })
         .withEventListener("toggleScreenRecording", [this](juce::var payload) {
-            recordingAnnouncementsEnabled=static_cast<bool>(payload.getProperty("announce",true));
+            recordingAnnouncementsEnabled=!stageVoiceMuted && !stage.active() && static_cast<bool>(payload.getProperty("announce",true));
             recordingPromptVolume=juce::jlimit(0.f,.7f,static_cast<float>(payload.getProperty("volume",.45)));
             toggleScreenRecording();
         })
