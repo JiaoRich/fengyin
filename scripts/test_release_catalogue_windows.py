@@ -29,7 +29,9 @@ def until(description, operation, timeout=45):
 
 class AppWindow:
     def __init__(self, exe, cwd):
-        self.process = subprocess.Popen([str(exe)], cwd=cwd)
+        env = os.environ.copy()
+        env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=19281"
+        self.process = subprocess.Popen([str(exe)], cwd=cwd, env=env)
         self.desktop = Desktop(backend="uia")
 
     def document(self):
@@ -152,33 +154,13 @@ def stage_workflow(app, profile, boot):
         return json.loads(store_file.read_text(encoding="utf-8-sig"))["plans"]
 
     def choose(group, layer, stable_id, label):
-        # Select from the actual Windows accessibility list and check the saved stable ID.
-        source = (profile / "web-runtime" / "prototype" / "app.js").read_text(encoding="utf-8-sig")
-        tones, _ = json.JSONDecoder().raw_decode(source.split("window.FENGYIN_TONE_MEDIA = ", 1)[1])
-        box = app.control(label, role="ComboBox")
-        target = tones[stable_id]["name"]
-        box.iface_expand_collapse.Expand()
-        def options():
-            roots = [box, app.document()] + [w for w in app.desktop.windows(visible_only=True)
-                      if w.element_info.class_name in ("Chrome_WidgetWin_0", "Chrome_WidgetWin_1")]
-            for root in roots:
-                if root is None:
-                    continue
-                for item in root.descendants():
-                    if item.window_text() == target and item.element_info.control_type in ("ListItem", "MenuItem", "DataItem"):
-                        return item
-            return None
-        option = until("visible option " + target, options, 12)
-        for action in (lambda: option.iface_selection_item.Select(),
-                       lambda: option.iface_invoke.Invoke(),
-                       lambda: option.iface_legacy_iaccessible.DoDefaultAction()):
-            try:
-                action()
-                time.sleep(.25)
-                if plans()[0]["groups"][group]["layers"][layer]["tone"] == "builtin:" + stable_id:
-                    break
-            except (NoPatternInterfaceError, OSError, RuntimeError):
-                pass
+        # Drive the native HTML select in the running production WebView2.
+        with sync_playwright() as runner:
+            browser = runner.chromium.connect_over_cdp("http://127.0.0.1:19281")
+            page = next(page for context in browser.contexts for page in context.pages
+                        if page.locator("#stage-name").count())
+            box = page.get_by_role("combobox", name=label, exact=True)
+            box.select_option(value="builtin:" + stable_id)
         until(label + " " + stable_id, lambda:
               plans()[0]["groups"][group]["layers"][layer]["tone"] == "builtin:" + stable_id)
 
