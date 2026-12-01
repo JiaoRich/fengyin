@@ -8,7 +8,7 @@ const makeGroup=()=>({id:crypto.randomUUID(),key:0,layers:[makeLayer()]});
 let store={version:1,nextName:1,theme:document.body.dataset.theme,plans:[]}, ready=!backend;
 let mode='normal',compactTab='tones',currentId='',currentGroup=0,editId='',editGroup=0,loadingId='',timer=0;
 let desiredFull='',pedals=[],pedalTarget=0,ordinaryVolume=null;
-const editor=document.createElement('dialog');editor.id='stage-editor';editor.setAttribute('aria-label','编辑演出方案');document.body.append(editor);
+const editor=document.createElement('dialog');editor.id='stage-editor';editor.setAttribute('aria-label','编辑演出方案');q('#page-plans').append(editor);
 const confirmation=document.createElement('dialog');confirmation.id='stage-delete';document.body.append(confirmation);
 const detail=document.createElement('div');detail.id='stage-aux-bubbles';q('#instrument-art').after(detail);
 const live=document.createElement('div');live.id='stage-load-state';live.setAttribute('role','status');q('#page-plans .tone-library-heading').append(live);
@@ -28,6 +28,10 @@ function renderList(){
   const card=document.createElement('article');card.className='instrument-preset-card compact stage-plan-card';card.dataset.id=p.id;
   card.classList.toggle('active',p.id===currentId);card.tabIndex=0;card.setAttribute('role','group');
   card.innerHTML=`<button class="stage-select" data-load aria-pressed="${p.id===currentId}" aria-label="加载${esc(p.name)}"><strong>${esc(p.name)}</strong></button><button data-grip aria-label="拖动排序" title="拖动排序">⠿</button><div class="stage-card-tools"><button data-edit>编辑</button><button data-delete>删除</button></div>`;
+  const status=document.createElement('small');
+  status.setAttribute('role','status');
+  status.textContent=loadingId===p.id?'正在加载…':currentId===p.id?'已加载':'';
+  q('[data-load]',card).append(status);
   q('[data-load]',card).onclick=()=>load(p,0);q('[data-edit]',card).onclick=()=>openEditor(p);q('[data-delete]',card).onclick=()=>confirmDelete(p);
   const grip=q('[data-grip]',card);
   grip.onpointerdown=e=>{
@@ -65,9 +69,9 @@ function load(p,group,preview=false){
  // A newly added empty slot is a draft and has no audio voice.
  const groups=p.groups.map(g=>({...g,layers:g.layers.filter(l=>l.tone)}));
  const partial=preview && !p.groups.every(complete);
- const audible={...p,groups:partial?[groups[group]]:groups};
+ const audible={...p,switchMode:store.controlMode||'channel',groups:partial?[groups[group]]:groups};
  if(partial)audible.id=p.id+'@'+group;
- loadingId=p.id;live.textContent='正在加载…';if(editor.open)q('[data-status]',editor).textContent='正在加载…';
+ loadingId=p.id;renderList();live.textContent='正在加载…';if(editor.open)q('[data-status]',editor).textContent='正在加载…';
  nativeEvent('stageLoad',{plan:audible,group:partial?0:group});
 }
 function changed(rebuild=true){
@@ -77,16 +81,31 @@ function changed(rebuild=true){
 function confirmClose(){
  clearTimeout(timer);
  const p=selected();
- if(p){p.name=p.name.trim()||p.defaultName||'演出方案';persist();
-  if(p.groups[editGroup].layers[0].tone)load(p,editGroup,true);}
+ if(p){
+  if(p.groups.some(g=>!g.layers[0]?.tone&&g.layers.slice(1).some(l=>l.tone))){toast('请补选主音色，或删除该组');return false;}
+  const groups=p.groups.filter(g=>g.layers[0]?.tone);
+  if(!groups.length && originalPlan){toast('请保留一个主音色，或从方案列表删除整套方案');return false;}
+  if(!groups.length)store.plans=store.plans.filter(item=>item.id!==p.id);
+  else {p.groups=groups;p.name=p.name.trim()||p.defaultName||'演出方案';}
+  persist();
+ }
+ q('#page-plans').classList.remove('editing');q('#page-title').textContent='演出方案';
  if(editor.open)editor.close();editId='';renderList();compactList();updateVideoPresentation();
 }
+let originalPlan=false;
 function openEditor(p){
+ originalPlan=p.groups.some(g=>g.layers[0]?.tone);
  editId=p.id;editGroup=p.id===currentId?Math.min(currentGroup,p.groups.length-1):0;
- if(!editor.open){hideNativeVideoViewport();editor.showModal();}
+ if(!editor.open){hideNativeVideoViewport();editor.show();q('#page-plans').classList.add('editing');q('#page-title').textContent='编辑演出方案';}
  drawEditor();nativeEvent('stagePedalDevices');if(p.groups[editGroup].layers[0].tone)load(p,editGroup,true);
 }
 editor.addEventListener('cancel',event=>{event.preventDefault();confirmClose();});
+function removeGroup(index){
+ const p=selected();if(!p)return;
+ p.groups.splice(index,1);if(!p.groups.length)p.groups.push(makeGroup());
+ editGroup=Math.max(0,Math.min(editGroup-(index<editGroup?1:0),p.groups.length-1));
+ changed(false);drawEditor();load(p,editGroup,true);
+}
 const iconClose='<span aria-hidden="true">×</span>';
 function layerCard(layer,i,g){
  const label=i?'辅助音色'+i:'主音色';
@@ -103,13 +122,15 @@ function pedalRow(p){
 }
 function drawEditor(){
  const p=selected();if(!p)return;const g=p.groups[editGroup];const scroll=q('.stage-groups',editor)?.scrollLeft||0;
- editor.innerHTML=`<div class="stage-edit-shell"><header class="stage-edit-head"><input id="stage-name" maxlength="32" aria-label="演出方案名称" value="${esc(p.name)}"><span data-status role="status"></span><button data-done>完成</button></header>
- <div class="stage-groups" role="tablist">${p.groups.map((_,i)=>`<button role="tab" aria-selected="${i===editGroup}" data-group="${i}">音色组${i+1}</button>`).join('')}${p.groups.length<16?'<button data-add-group aria-label="添加音色组">＋</button>':''}</div>
+ editor.innerHTML=`<div class="stage-edit-shell"><header class="stage-edit-head"><input id="stage-name" maxlength="32" aria-label="演出方案名称" value="${esc(p.name)}"><button type="button" data-rename aria-label="修改方案名称">✎</button><span data-status role="status"></span><button data-done>完成</button></header>
+ <div class="stage-groups" role="tablist">${p.groups.map((_,i)=>`<div class="stage-group-slot"><button role="tab" aria-selected="${i===editGroup}" data-group="${i}">音色组${i+1}</button><button data-remove-group="${i}" aria-label="删除音色组${i+1}">×</button></div>`).join('')}${p.groups.length<16?'<button data-add-group aria-label="添加音色组">＋</button>':''}</div>
  <div class="stage-layers">${g.layers.map((l,i)=>layerCard(l,i,g)).join('')}${g.layers.length<3?layerCard(null,g.layers.length,g):''}</div>
- <footer><label>切组方式<select id="stage-switch">${chooseOpts([['channel','CH 通道'],['pedal','MIDI 脚踏']],p.switchMode)}</select></label>${pedalRow(p)}</footer></div>`;
+ </div>`;
  q('.stage-groups',editor).scrollLeft=scroll;q('[role=tab][aria-selected=true]',editor)?.scrollIntoView({block:'nearest',inline:'nearest'});
  q('#stage-name',editor).oninput=e=>{p.name=e.target.value;changed(false);};
  q('[data-done]',editor).onclick=confirmClose;
+ q('[data-rename]',editor).onclick=()=>{q('#stage-name',editor).focus();q('#stage-name',editor).select();};
+ for(const b of qa('[data-remove-group]',editor))b.onclick=()=>removeGroup(+b.dataset.removeGroup);
  for(const btn of qa('[data-group]',editor))btn.onclick=()=>{editGroup=+btn.dataset.group;drawEditor();load(p,editGroup,true);};
  const add=q('[data-add-group]',editor);if(add)add.onclick=()=>{p.groups.push(makeGroup());editGroup=p.groups.length-1;changed(false);drawEditor();};
  const aux=q('[data-add-layer]',editor);if(aux)aux.onclick=()=>{g.layers.push(makeLayer());changed(false);drawEditor();q(`[data-layer="${g.layers.length-1}"] select`,editor)?.focus();};
@@ -119,11 +140,36 @@ function drawEditor(){
   if(key==='key')g.key=+node.value;else g.layers[idx][key]=key==='tone'?node.value:+node.value;
   if(node.type==='range')node.previousElementSibling.textContent=node.value+node.dataset.unit;changed();
  };
- q('#stage-switch',editor).onchange=e=>{p.switchMode=e.target.value;changed();drawEditor();};
- const pedal=q('#stage-pedal-device',editor);
- if(pedal)pedal.onchange=e=>{store.pedal=e.target.value;nativeEvent('stagePedalSetup',{device:store.pedal,prev:store.prev??-1,next:store.next??-1});changed(false);};
- for(const b of qa('[data-learn]',editor))b.onclick=()=>{if(!store.pedal)return toast('请先选择 MIDI 脚踏');pedalTarget=+b.dataset.learn;nativeEvent('stagePedalLearn',{direction:pedalTarget});drawEditor();};
+
 }
+const switches=document.createElement('footer');switches.className='stage-switches';q('#page-plans').append(switches);
+let keyLearn=0;
+function switchSettings(){
+ const mode=store.controlMode||'channel';
+ switches.innerHTML='<label>秒切方式 <select id="stage-switch">'+chooseOpts([['channel','CH 通道'],['pedal','MIDI 脚踏'],['keyboard','键盘']],mode)+'</select></label>';
+ if(mode==='pedal')switches.insertAdjacentHTML('beforeend',pedalRow({switchMode:mode}));
+ if(mode==='keyboard')for(const [dir,label,key] of [[-1,'上一组','prevKey'],[1,'下一组','nextKey']]){
+  const button=document.createElement('button');button.textContent=keyLearn===dir?'请按键':label+' · '+(store[key]||(dir<0?'ArrowLeft':'ArrowRight'));button.onclick=()=>{keyLearn=dir;switchSettings()};switches.append(button);
+ }
+ q('#stage-switch',switches).onchange=e=>{keyLearn=0;store.controlMode=e.target.value;persist();applyControlMode();switchSettings()};
+ const device=q('#stage-pedal-device',switches);if(device)device.onchange=e=>{store.pedal=e.target.value;persist();applyControlMode()};
+ for(const b of qa('[data-learn]',switches))b.onclick=()=>{if(!store.pedal)return toast('请先选择 MIDI 脚踏');pedalTarget=+b.dataset.learn;nativeEvent('stagePedalLearn',{direction:pedalTarget});switchSettings()};
+}
+function applyControlMode(){
+ const mode=store.controlMode||'channel';
+ nativeEvent('stageControlMode',{mode});
+ nativeEvent('stagePedalSetup',{device:mode==='pedal'?(store.pedal||''):'',prev:store.prev??-1,next:store.next??-1});
+ if(mode==='pedal')nativeEvent('stagePedalDevices');
+}
+document.addEventListener('keydown',e=>{
+ if(store.controlMode!=='keyboard'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+ if(keyLearn&&switches.offsetParent){
+  e.preventDefault();if(e.code!=='Escape'){const other=keyLearn<0?(store.nextKey||'ArrowRight'):(store.prevKey||'ArrowLeft');if(other===e.code){toast('两个方向请使用不同按键');return;}store[keyLearn<0?'prevKey':'nextKey']=e.code;persist();}keyLearn=0;switchSettings();return;
+ }
+ if(!currentId||editor.open||qa('dialog[open],[role=dialog]:not([hidden]):not(.page)').some(el=>el.getClientRects().length)||e.target.closest('input,select,textarea,[contenteditable=true]'))return;
+ const dir=e.code===(store.prevKey||'ArrowLeft')?-1:e.code===(store.nextKey||'ArrowRight')?1:0;
+ if(dir){e.preventDefault();nativeEvent('stageStep',{direction:dir});}
+});
 function compactList(){
  const node=q('#compact-tones');if(!node)return;
  let bar=q('h3',node);if(!bar){bar=document.createElement('h3');node.prepend(bar);}
@@ -142,11 +188,12 @@ function controls(){
  play.lastChild.textContent=mode==='show'?'开始演出':'开始演奏';library.lastChild.textContent=mode==='show'?'演出方案':'音色方案';
 }
 function setMode(next){
+ if(editor.open&&confirmClose()===false)return;
  if(next==='compact'){nativeEvent('setCompactMode',{compact:true});return;}
  if(next==='normal' && (currentId||loadingId)){
   clearTimeout(timer);nativeEvent('stageLeave');currentId=loadingId='';refreshPlayer();
  }
- mode=next;desiredFull=next;controls();
+ mode=next;document.body.classList.toggle('show-mode',next==='show');desiredFull=next;controls();
  if(compactMode){nativeEvent('setCompactMode',{compact:false});return;}
  showPage(mode==='show'?'plans':'play');
 }
@@ -181,9 +228,14 @@ for(const [id,d] of [['#favorite-prev',-1],['#favorite-next',1]])q(id).addEventL
 function groupState(id,index){
  const [base,partial]=String(id||'').split('@');currentId=base;currentGroup=partial===undefined?Number(index)||0:Number(partial);
 }
+backend?.addEventListener('stageProgress',r=>{
+ const card=qa('#stage-list .stage-plan-card').find(el=>el.dataset.id===loadingId);
+ const label=card?.querySelector('[data-load] small');
+ if(label)label.textContent='正在加载 '+r.done+' / '+r.total;
+});
 backend?.addEventListener('stageResult',r=>{
  live.textContent=r.ok?'':r.message;const field=q('[data-status]',editor);if(field)field.textContent=r.ok?'':r.message;
- loadingId='';if(!r.ok){toast(r.message);return;}
+ loadingId='';if(!r.ok){renderList();toast(r.message);return;}
  const before=currentId,previous=currentGroup;
  groupState(r.id,r.group);renderList();compactList();refreshPlayer();
  if(before!==currentId||previous!==currentGroup)announceGroup(currentGroup);
@@ -220,11 +272,11 @@ backend?.addEventListener('stageStored',v=>{
  if(v?.version===1 && Array.isArray(v.plans))store=v;
  ready=true;
  const theme=q('#theme');if([...theme.options].some(o=>o.value===store.theme)){theme.value=store.theme;document.body.dataset.theme=store.theme;updateStaticTheme();requestVisualFrame();}
- if(store.pedal)nativeEvent('stagePedalSetup',{device:store.pedal,prev:store.prev??-1,next:store.next??-1});
+ applyControlMode();switchSettings();
  renderList();compactList();
 });
-backend?.addEventListener('stagePedals',devices=>{pedals=devices||[];if(editor.open && selected()?.switchMode==='pedal')drawEditor();});
-backend?.addEventListener('stagePedalResult',r=>{if(!r.ok)toast(r.message);if(r.code>=0 && r.direction){store[r.direction<0?'prev':'next']=r.code;persist();}pedalTarget=0;if(editor.open)drawEditor();});
+backend?.addEventListener('stagePedals',devices=>{pedals=devices||[];switchSettings();});
+backend?.addEventListener('stagePedalResult',r=>{if(!r.ok)toast(r.message);if(r.code>=0 && r.direction){store[r.direction<0?'prev':'next']=r.code;persist();}pedalTarget=0;switchSettings();});
 window.stageUi={inShow:()=>mode==='show',title:page=>page==='plans'?'演出方案':page==='play'&&mode==='show'?'开始演出':'',compactList,windowMode};
 controls();renderList();compactList();nativeEvent('stageStoreRead');
 })();

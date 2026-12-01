@@ -310,16 +310,16 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
     .instrument-art.empty #breath-ring,body.presentation-hidden #breath-ring{display:none}
     @media(prefers-reduced-motion:reduce){#breath-ring{transition:none}}
 </style>
+  <link rel="stylesheet" href="performance-themes.css">
 </head>
-<body data-theme="neon">
+<body data-theme="mountain">
   <div class="ambient ambient-a"></div>
   <div class="ambient ambient-b"></div>
   <canvas id="theme-atmosphere" aria-hidden="true"></canvas>
   <div class="app-shell">
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-mark"><img src="../assets/fengyin-app-icon.png" alt="风吟软件图标"></div>
-        <div class="brand-copy" aria-label="风吟"><strong aria-hidden="true"><span class="brand-glyph">风</span><span class="brand-glyph">吟</span></strong></div>
+        <div class="brand-lockup"><img src="note.webp" alt=""></div><img class="brush-title" src="word.webp" alt="风吟">
       </div>
       <div class="sidebar-modules">
       <nav id="nav">
@@ -327,6 +327,7 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
         <button class="nav-item" data-page="sounds"><span>♫</span>音色方案</button>
 
 
+        <button class="nav-item" data-page="wind"><span>✦</span>智能适配</button>
       </nav>
       <section id="tone-favorites" aria-label="我的收藏">
         <div class="favorites-heading"><span>我的收藏</span><small id="favorite-count">0 / 20</small></div>
@@ -336,7 +337,7 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
         <span class="status-dot"></span>
         <div><b>尚未连接电吹管</b><small>点击连接</small></div>
       </div>
-        <button class="nav-item" data-page="wind"><span>✦</span>智能适配</button>
+
       </div>
     </aside>
 
@@ -346,7 +347,7 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
         <div><p class="eyebrow" id="time-greeting">您好</p><h1 id="page-title">开始演奏</h1></div>
         <div id="mode-slot"><div id="stage-modes" role="group" aria-label="显示模式"><button data-mode="normal" aria-pressed="true">普通模式</button><button data-mode="show">演出模式</button><button id="window-mode-toggle" data-mode="compact">精简模式</button></div></div>
         <div class="system-pills"><span class="readout">延迟 <b id="latency">—</b></span><span class="readout">CPU <b id="cpu">—</b></span>
-        <button class="nav-item" data-page="settings"><span>⚙</span>高级设置</button>
+        <button class="nav-item" data-page="settings" aria-label="高级设置" title="高级设置">⚙</button>
         </div>
       </header>
 
@@ -418,7 +419,7 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
           <div class="global-controls">
             <label class="global-control" title="只调节乐器混响，伴奏保持清晰">混响 <input id="performance-reverb" type="range" min="0" max="60" value="28"><b id="performance-reverb-value">28%</b></label>
             <label class="global-control">吹奏音量 <input id="master-volume" type="range" min="0" max="100" value="78"><b id="master-volume-value">78%</b></label>
-            <select id="theme" aria-label="视觉主题"><option value="neon">霓虹舞台</option><option value="spring">春风</option><option value="summer">夏荷</option><option value="autumn">秋雨</option><option value="winter">冬雪</option><option value="china-red">中国红</option><option value="gold">金色大厅</option><option value="minimal">极简专业</option></select>
+            <select id="theme" aria-label="视觉主题"><option value="mountain">山月入笛</option><option value="dunhuang">敦煌回响</option><option value="midnight">午夜蓝调</option><option value="rain">雨过天青</option><option value="begonia">海棠听雨</option></select>
           </div>
         </div>
         </div>
@@ -465,7 +466,7 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
   </div>
   <div class="dialog-backdrop" id="technique-dialog" hidden>
     <section class="technique-dialog technique-planner" role="dialog" aria-modal="true" aria-labelledby="technique-dialog-title">
-      <header class="technique-dialog-head"><div><p class="technique-eyebrow">当前电吹管全局设置</p><h2 id="technique-dialog-title">全局演奏技巧</h2><p id="technique-dialog-subtitle">映射一次，切换乐器继续使用</p></div><div class="technique-head-actions"><span class="technique-ready" id="technique-ready">已配置</span><button id="close-technique-dialog-top" type="button" aria-label="关闭演奏技巧">×</button></div></header>
+      <header class="technique-dialog-head"><div><p class="technique-eyebrow">当前电吹管全局设置</p><h2 id="technique-dialog-title">演奏技巧</h2><p id="technique-dialog-subtitle">映射一次，切换乐器继续使用</p></div><div class="technique-head-actions"><span class="technique-ready" id="technique-ready">已配置</span><button id="close-technique-dialog-top" type="button" aria-label="关闭演奏技巧">×</button></div></header>
       <div class="technique-mode-bar"><div><small>整体控制方式</small><strong id="technique-mode-summary">气息控制</strong></div><div class="technique-mode-options" role="group" aria-label="整体控制方式"><button data-tech-global="hardware">硬件控制</button><button class="active" data-tech-global="breath">气息控制</button></div></div>
       <div class="technique-list" id="technique-list"></div>
       <button class="technique-more" id="technique-more" type="button">显示更多可用技巧⌄</button>

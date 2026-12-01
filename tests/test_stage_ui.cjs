@@ -47,7 +47,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
  assert.equal(await page.locator('#master-volume').inputValue(),'78');
  assert(await page.evaluate(()=>window.events.some(([event])=>event==='stageLeave')));
  await page.locator('[data-mode=show]').click();
- await page.locator('#stage-new').click();assert.equal(await page.locator('#stage-name').inputValue(),'演出方案2');await page.locator('[data-done]').click();
+ await page.locator('#stage-new').click();assert.equal(await page.locator('#stage-name').inputValue(),'演出方案2');await page.locator('[data-layer="0"] [data-field=tone]').selectOption('builtin:sf2-ocarina');
+ await page.locator('[data-add-group]').click();await page.locator('[data-done]').click();
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('stage-fixture')).plans.at(-1).groups.length),1);
  await page.reload();await setup();await page.locator('[data-mode=show]').click();assert.equal(await page.locator('.stage-plan-card').count(),2);
  await page.locator('.stage-plan-card').last().locator('[data-delete]').click();await page.locator('[data-confirm]').click();assert.equal(await page.locator('.stage-plan-card').count(),1);
  await page.locator('[data-page=settings]').click();assert(await page.locator('#page-settings').isVisible());

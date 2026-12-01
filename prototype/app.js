@@ -933,6 +933,8 @@ function toast(message) {
 
 function showPage(page) {
   if(page==='audio')page='settings';
+  if(page==='settings' && $('#page-settings').classList.contains('active'))page=window.settingsReturnPage||'play';
+  else if(page==='settings')window.settingsReturnPage=document.querySelector('.page.active')?.id.slice(5)||'play';
   if(page==='sounds' && window.stageUi?.inShow())page='plans';
   closeRecordingMenu();
   if(page!=='play')$('#record-success').hidden=true;
@@ -2357,7 +2359,7 @@ $$('[data-adapter-mode]').forEach(button => button.addEventListener('click', () 
 function openTechniqueDialog() {
   if (!currentPluginLoaded || !currentInstrument) return toast('请先选择并加载一个音色方案');
   if (!techniquePlan.length) techniquePlan = buildAdaptiveTechniquePlan(currentInstrument.instrumentKey, latestBackendState);
-  $('#technique-dialog-title').textContent = '全局演奏技巧';
+  $('#technique-dialog-title').textContent = '演奏技巧';
   $('#technique-dialog-subtitle').textContent = `${latestBackendState.deviceName || '当前电吹管'} · 映射一次，切换乐器继续使用`;
   $('#technique-ready').textContent = `已开启 ${techniquePlan.filter(item => item.mode !== 'off' && item.pluginSupported).length} 项`;
   techniqueDialog.hidden = false;
@@ -2778,7 +2780,7 @@ function backendControlsChanged(state) {
   // These counters/meters have a fast path below. They must not rebuild every
   // hidden settings panel, artwork and style selector at the audio-meter rate.
   for (const key of ['breath','rawBreath','instrumentPeak','outputLeftPeak','outputRightPeak',
-    'audioCpu','audioXruns','callbackOverruns','overloadSamples','droppedMidiEvents','note','noteReceived','videoClock']) delete controls[key];
+    'audioCpu','audioXruns','callbackOverruns','overloadSamples','droppedMidiEvents','note','noteSerial','noteReceived','videoClock']) delete controls[key];
   const signature = JSON.stringify(controls);
   if (signature === backendControlSignature) return false;
   backendControlSignature = signature;
@@ -2793,6 +2795,7 @@ function renderBackendMeters(packet,replace=false) {
   const state=replace?packet:{...latestBackendState,...packet};
   const visualSignature = value=>JSON.stringify([Math.round(Number(value.breath||0)*127),Math.round(Number(value.instrumentPeak||0)*200),Math.round(Number(value.outputLeftPeak||0)*200),Math.round(Number(value.outputRightPeak||0)*200),!!value.pluginLoaded]);
   const visualChanged = visualSignature(state) !== visualSignature(latestBackendState);
+  acceptStaffNote(state);
   latestBackendState = state || {};
   hardwareBreath = state.deviceConnected ? Math.max(0,Math.min(100,Number(state.breath || 0)*100)) : null;
   if (Number.isFinite(Number(state.audioCpu))) setTextIfChanged($('#cpu'),`${Math.round(Number(state.audioCpu)*100)}%`);
@@ -3480,15 +3483,11 @@ window.fengyinSetPresentationVisible = visible => {
 window.__JUCE__?.backend?.addEventListener('presentationVisibility', window.fengyinSetPresentationVisible);
 function requestVisualFrame() {
   if (visualTimer !== null || document.hidden || !nativePresentationVisible) return;
-  const fps = document.body.classList.contains('realtime-rendering') ? 12 : 24;
+  const fps = 24;
   visualTimer = setTimeout(()=>{animationFrame=requestAnimationFrame(draw);},Math.max(0,1000/fps-(performance.now()-lastDrawAt)));
 }
 function updateStaticTheme() {
-  const palettes = {spring:['#123c2b','#68e7ac'],summer:['#103940','#65e0d2'],autumn:['#38271c','#e7aa5e'],winter:['#183454','#b7ecff'],'china-red':['#431316','#ff4b52'],gold:['#392719','#ffc85a'],minimal:['#202b36','#75a9dc']};
-  const [base,accent] = palettes[document.body.dataset.theme] || ['#112d49','#43d9ff'];
-  const edge=getComputedStyle(document.body).getPropertyValue('--bg').trim();
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000"><defs><radialGradient id="g"><stop stop-color="${base}"/><stop offset="1" stop-color="${edge}"/></radialGradient></defs><rect width="1600" height="1000" fill="url(#g)"/><path d="M0 850 Q600 500 1600 120 M0 930 Q800 620 1600 280" fill="none" stroke="${accent}" stroke-opacity=".12" stroke-width="3"/></svg>`;
-  document.body.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  document.body.style.removeProperty('background-image');
 }
 // Restore the familiar three breath rings. Geometry is prebuilt once; only
 // quantised breath changes update transform/opacity on the existing meter clock.
@@ -3518,11 +3517,50 @@ function updateBreathRing(breath){
   }
 }
 
+const staffNotes=[];
+let lastStaffSerial=null;
+function acceptStaffNote(state){
+  if(state.noteSerial===undefined)return;
+  const serial=Number(state.noteSerial);
+  if(serial!==lastStaffSerial && state.noteReceived && state.deviceConnected && state.note>=0 && state.note<=127){
+    staffNotes.push({pitch:Math.round(state.note),time:performance.now()});
+    if(staffNotes.length>96)staffNotes.shift();
+    requestVisualFrame();
+  }
+  lastStaffSerial=serial;
+}
+function drawStaff(time,w,h,ink){
+  const lifetime=8500;
+  while(staffNotes.length && time-staffNotes[0].time>lifetime)staffNotes.shift();
+  const gap=Math.min(9,h/13),bottom=h*.60+gap*2;
+  ctx.strokeStyle=ctx.fillStyle=ink;ctx.lineWidth=1;
+  ctx.globalAlpha=.18;ctx.beginPath();
+  for(let i=0;i<5;i++){const y=bottom-gap*i;ctx.moveTo(18,y);ctx.lineTo(w-14,y);}ctx.stroke();
+  ctx.globalAlpha=.72;ctx.font=Math.round(gap*5)+'px serif';ctx.fillText('𝄞',16,bottom+gap*.8);
+  const degrees=[0,0,1,1,2,3,3,4,4,5,5,6];
+  for(const n of staffNotes){
+    const x=w-25-(time-n.time)/lifetime*(w-50);
+    // Treble staff bottom line is E4 (MIDI 64). Keep ledger lines with the note.
+    const step=(Math.floor(n.pitch/12)-5)*7+degrees[n.pitch%12]-2;
+    const y=bottom-step*gap/2;
+    const stem=step>=4?-1:1;
+    ctx.globalAlpha=Math.min(.9,Math.max(0,(x-30)/32));
+    ctx.beginPath();ctx.ellipse(x,y,5.6,3.6,-.28,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.moveTo(x+stem*5,y);ctx.lineTo(x+stem*5,y-stem*gap*2.8);
+    for(let k=step<0?-2:10;step<0?k>=step:k<=step;k+=step<0?-2:2){
+      const ly=bottom-k*gap/2;ctx.moveTo(x-8,ly);ctx.lineTo(x+8,ly);
+    }
+    ctx.stroke();if([1,3,6,8,10].includes(n.pitch%12)){ctx.font='12px serif';ctx.fillText('♯',x-17,y+3);}
+  }
+  ctx.globalAlpha=1;
+  if(staffNotes.length)requestVisualFrame();
+}
+
 function draw(timestamp = performance.now()) {
   visualTimer = null;
   if (document.hidden || !nativePresentationVisible || !$('#page-play').classList.contains('active') || !$('#technique-dialog').hidden) return;
   const realtime = document.body.classList.contains('realtime-rendering');
-  const targetInterval = realtime ? 1000/12 : 1000/24;
+  const targetInterval = 1000/24;
   if (timestamp - lastDrawAt < targetInterval) {
     requestVisualFrame();
     return;
@@ -3547,25 +3585,8 @@ function draw(timestamp = performance.now()) {
     document.body.style.setProperty('--breath-energy', compactRimBreath.toFixed(3));
     document.body.style.setProperty('--breath-speed', `${12-compactRimBreath*6}s`);
   }
-  const tonePeak = currentPluginLoaded ? Math.min(1, Math.max(0, Number(latestBackendState.instrumentPeak || 0))) : 0;
-  const styles = getComputedStyle(document.body);
-  const a = styles.getPropertyValue('--accent').trim();
-  const b = styles.getPropertyValue('--accent-2').trim();
   updateBreathRing(safeBreath);
-  const bars = compactMode ? 0 : 66;
-  for(let i=0;i<bars;i++) {
-    const x = i*bounds.width/bars;
-    const wave = Math.abs(Math.sin(i*.24+tick*3)+Math.sin(i*.08-tick)*.45);
-    const availableHeight = Math.max(0,bounds.height-4);
-    const fraction = Math.min(1,(wave/1.45)*(safeBreath/100)*(.45+Math.sin(i/bars*Math.PI)*.55));
-    const h = Math.min(availableHeight,Math.max(Math.min(3,availableHeight),fraction*availableHeight));
-    const gradient = ctx.createLinearGradient(0,bounds.height-h,0,bounds.height);
-    gradient.addColorStop(0,a); gradient.addColorStop(1,b);
-    ctx.fillStyle = gradient;
-    ctx.globalAlpha = .35 + wave*.55;
-    ctx.fillRect(x,bounds.height-2-h,Math.max(1,bounds.width/bars-5),h);
-  }
-  ctx.globalAlpha = 1;
+  if(!compactMode && bounds.width>0)drawStaff(timestamp,bounds.width,bounds.height,getComputedStyle(document.body).getPropertyValue('--slider').trim());
   setTextIfChanged($('#breath-value'),currentPluginLoaded ? `${Math.round(safeBreath)}%` : '—');
   $('#breath-bar').style.width = currentPluginLoaded ? `${safeBreath}%` : '0%';
   if (!window.__JUCE__?.backend?.emitEvent) $('#cpu').textContent = `${Math.round(14+Math.abs(Math.sin(tick*.3))*9)}%`;
@@ -3615,6 +3636,11 @@ document.head.append(studioCss);
 $('#advanced-studio').insertAdjacentHTML('beforeend',`<div class="tone-diagnostic-section"><button id="studio-entry" type="button">调音师入口</button><span id="studio-session-status" role="status"></span></div>`);
 document.body.insertAdjacentHTML('beforeend',`<div class="studio-login" id="studio-login" hidden role="dialog" aria-modal="true" aria-labelledby="studio-login-title"><div><h2 id="studio-login-title">调音师入口</h2><label>密码<input id="studio-password" type="password" autocomplete="off"></label><p id="studio-login-status" role="status"></p><footer><button id="studio-login-cancel">取消</button><button id="studio-login-confirm" class="primary-button">进入</button></footer></div></div>`);
 $('#page-chain .panel').insertAdjacentHTML('afterbegin',`<div class="studio-toolbar"><div><button id="studio-new">新建音色</button> <button id="studio-import">导入方案包</button> <button id="studio-show-drafts">草稿箱</button></div><button id="studio-exit">退出调音师</button></div><p id="studio-import-status" role="status" hidden></p><div id="studio-drafts" hidden></div>`);
+const studioToolbar = document.querySelector('#page-chain .studio-toolbar');
+const studioForm = document.createElement('div');
+studioForm.className = 'studio-form-scroll';
+while (studioToolbar.nextSibling) studioForm.append(studioToolbar.nextSibling);
+studioToolbar.after(studioForm);
 $('#custom-tone-editor .custom-tone-step').insertAdjacentHTML('beforeend',`<div class="studio-names"><input id="studio-instrument-name" type="hidden"><label>音色名称<input id="studio-style-name" placeholder="例如：次中萨-醇厚" aria-describedby="tone-name-limit"><small id="tone-name-limit">最多10个字（含字母、数字、标点）</small></label></div>`);
 $('#custom-effects-step').insertAdjacentHTML('afterbegin',`<div id="studio-effects"><h3>第三方效果器</h3><div class="studio-fx-add" id="studio-fx-add"></div><div id="studio-fx-chain"></div><p class="studio-final-label">最后 · 风吟内置效果</p></div>`);
 document.querySelector('#custom-effects-step > h3').after($('#studio-effects'));

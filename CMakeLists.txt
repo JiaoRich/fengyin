@@ -55,6 +55,14 @@ juce_add_binary_data(FengYinWebAssets SOURCES
     prototype/voice-guide.js
     prototype/index.html
     prototype/styles.css
+    prototype/mountain.webp
+    prototype/dunhuang.webp
+    prototype/midnight.webp
+    prototype/rain.webp
+    prototype/begonia.webp
+    prototype/note.webp
+    prototype/word.webp
+    prototype/performance-themes.css
     prototype/app.js
     prototype/stage.js
     assets/fengyin-app-icon.png

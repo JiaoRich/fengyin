@@ -87,6 +87,12 @@ class AppWindow:
     def close(self):
         subprocess.run(["powershell","-NoProfile","-Command",
                         f"if (-not (Get-Process -Id {self.process.pid}).CloseMainWindow()) {{ exit 1 }}"], check=True)
+        def exit_button():
+            for w in self.desktop.windows(process=self.process.pid, visible_only=True):
+                for button in w.descendants(control_type="Button"):
+                    if button.window_text() == "退出":
+                        return button
+        self.press(until("exit confirmation", exit_button))
         assert self.process.wait(timeout=30) == 0
 
     def cleanup(self):

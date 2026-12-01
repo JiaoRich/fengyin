@@ -15,7 +15,7 @@
 class FengYinApplication final : public juce::JUCEApplication
 {
 public:
-    const juce::String getApplicationName() override { return juce::String::fromUTF8("风吟演出测试版"); }
+    const juce::String getApplicationName() override { return juce::String::fromUTF8("风吟演出测试版2"); }
     const juce::String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
     bool moreThanOneInstanceAllowed() override
     {
@@ -56,7 +56,23 @@ public:
         scanWorker.reset(); mainWindow.reset();
         juce::Logger::setCurrentLogger(nullptr); logger.reset();
     }
-    void systemRequestedQuit() override { quit(); }
+    void systemRequestedQuit() override
+    {
+        if(!mainWindow){quit();return;}
+        if(confirmingExit)return;
+        confirmingExit=true;
+        juce::AlertWindow::showAsync(juce::MessageBoxOptions()
+            .withIconType(juce::MessageBoxIconType::QuestionIcon)
+            .withTitle(juce::String::fromUTF8("退出风吟？"))
+            .withMessage(juce::String::fromUTF8("当前演奏将结束。"))
+            .withButton(juce::String::fromUTF8("退出"))
+            .withButton(juce::String::fromUTF8("取消"))
+            .withAssociatedComponent(mainWindow.get()),[this](int result){
+                confirmingExit=false;
+                if(result==1)quit();
+            });
+    }
+    bool confirmingExit=false;
 
 private:
     class MainWindow final : public juce::DocumentWindow, private juce::Timer
@@ -147,7 +163,7 @@ private:
         }
 
         juce::BorderSize<int> getBorderThickness() const override
-        { return borderless ? juce::BorderSize<int>(0) : DocumentWindow::getBorderThickness(); }
+        { return (borderless || isFullScreen()) ? juce::BorderSize<int>(0) : DocumentWindow::getBorderThickness(); }
 
         void closeButtonPressed() override
         {

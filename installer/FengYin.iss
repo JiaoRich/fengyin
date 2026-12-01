@@ -13,18 +13,18 @@
 
 [Setup]
 AppId={{EC978A20-D542-4111-9CC9-AD2EC60F519B}
-AppName=风吟演出测试版
+AppName=风吟演出测试版2
 AppVersion={#AppVersion}
 VersionInfoVersion={#AppVersion}.0
 AppPublisher=风吟
-DefaultDirName={autopf}\风吟演出测试版
-DefaultGroupName=风吟演出测试版
+DefaultDirName={autopf}\风吟演出测试版2
+DefaultGroupName=风吟演出测试版2
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 OutputDir={#OutputDir}
-OutputBaseFilename=风吟演出测试版-{#AppVersion}-Windows-x64
+OutputBaseFilename=风吟演出测试版2-{#AppVersion}-Windows-x64
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -33,7 +33,7 @@ InfoBeforeFile={#SourceDir}\InstallNotice.txt
 CloseApplications=yes
 RestartApplications=no
 AlwaysRestart=yes
-UninstallDisplayName=风吟演出测试版
+UninstallDisplayName=风吟演出测试版2
 
 [Languages]
 Name: "chinesesimp"; MessagesFile: "{#ChineseMessages}"
@@ -54,11 +54,11 @@ Source: "{#SourceDir}\sf2-resources\*.sf2"; DestDir: "C:\fengyin\SF2"; Flags: ig
 Source: "{#SourceDir}\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
 [Icons]
-Name: "{group}\风吟演出测试版"; Filename: "{app}\FengYin.exe"
+Name: "{group}\风吟演出测试版2"; Filename: "{app}\FengYin.exe"
 Name: "{group}\安装 ASIO4ALL 低延迟组件"; Filename: "{app}\components\ASIO4ALL\ASIO4ALL_2_22.exe"
 Name: "{group}\安装 VB-CABLE 网页声音组件"; Filename: "{app}\components\VB-CABLE\VBCABLE_Setup_x64.exe"
 Name: "{group}\安装 Fresh Air 音色效果器"; Filename: "{app}\components\Fresh Air\Setup Fresh Air v1.0.8.exe"
-Name: "{autodesktop}\风吟演出测试版"; Filename: "{app}\FengYin.exe"; Tasks: desktopicon
+Name: "{autodesktop}\风吟演出测试版2"; Filename: "{app}\FengYin.exe"; Tasks: desktopicon
 
 [InstallDelete]
 Type: files; Name: "{group}\修复肯萨 KeySpace 组件.lnk"

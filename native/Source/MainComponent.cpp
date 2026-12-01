@@ -405,6 +405,8 @@ void MainComponent::setupWebInterface()
             emitSuperLowLatencyState();
         })
         .withEventListener("stageLoad",[this](juce::var v){if(isActivated)loadStagePlan(v);else sendStageResult(0,false,utf8("请先激活或开始试用"));})
+        .withEventListener("stageControlMode",[this](juce::var v){stage.followChannel.store(v["mode"].toString()=="channel");})
+        .withEventListener("stageStep",[this](juce::var v){if(stage.active())stage.step(int(v["direction"])<0?-1:1);})
         .withEventListener("stageLeave",[this](juce::var){leaveStage();})
         .withEventListener("stageGroup",[this](juce::var v){if(stage.active()){stage.select(int(v["group"]));lastWebStateAtMs=0;}})
         .withEventListener("stagePedalDevices",[this](juce::var){
@@ -1047,7 +1049,7 @@ juce::File MainComponent::prepareLocalWebInterface()
     const auto root = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
                           .getChildFile("FengYinPerformanceTest").getChildFile("web-runtime");
     juce::StringArray files {
-        "prototype/index.html", "prototype/styles.css", "prototype/app.js", "prototype/stage.js", "prototype/voice-catalog.js", "prototype/voice-guide.js", "assets/fengyin-app-icon.png"
+        "prototype/index.html", "prototype/styles.css", "prototype/mountain.webp", "prototype/dunhuang.webp", "prototype/midnight.webp", "prototype/rain.webp", "prototype/begonia.webp", "prototype/note.webp", "prototype/word.webp", "prototype/performance-themes.css", "prototype/app.js", "prototype/stage.js", "prototype/voice-catalog.js", "prototype/voice-guide.js", "assets/fengyin-app-icon.png"
     };
     for (int i = 0; i < BinaryData::namedResourceListSize; ++i)
     {
@@ -1277,6 +1279,14 @@ std::optional<juce::WebBrowserComponent::Resource> MainComponent::getWebResource
     int size = 0;
     juce::String mime;
     if (requested == "index.html") { data = BinaryData::index_html; size = BinaryData::index_htmlSize; mime = "text/html"; }
+    else if (requested == "performance-themes.css") { data = BinaryData::performancethemes_css; size = BinaryData::performancethemes_cssSize; mime = "text/css"; }
+    else if (requested == "word.webp") { data = BinaryData::word_webp; size = BinaryData::word_webpSize; mime = "image/webp"; }
+    else if (requested == "note.webp") { data = BinaryData::note_webp; size = BinaryData::note_webpSize; mime = "image/webp"; }
+    else if (requested == "begonia.webp") { data = BinaryData::begonia_webp; size = BinaryData::begonia_webpSize; mime = "image/webp"; }
+    else if (requested == "rain.webp") { data = BinaryData::rain_webp; size = BinaryData::rain_webpSize; mime = "image/webp"; }
+    else if (requested == "midnight.webp") { data = BinaryData::midnight_webp; size = BinaryData::midnight_webpSize; mime = "image/webp"; }
+    else if (requested == "dunhuang.webp") { data = BinaryData::dunhuang_webp; size = BinaryData::dunhuang_webpSize; mime = "image/webp"; }
+    else if (requested == "mountain.webp") { data = BinaryData::mountain_webp; size = BinaryData::mountain_webpSize; mime = "image/webp"; }
     else if (requested == "styles.css") { data = BinaryData::styles_css; size = BinaryData::styles_cssSize; mime = "text/css"; }
     else if (requested == "stage.js") { data=BinaryData::stage_js;size=BinaryData::stage_jsSize;mime="text/javascript"; }
     else if (requested == "app.js") { data = BinaryData::app_js; size = BinaryData::app_jsSize; mime = "text/javascript"; }
@@ -1904,6 +1914,7 @@ void MainComponent::timerCallback()
         meters->setProperty("breath",snapshot.breath);
         meters->setProperty("rawBreath",snapshot.rawBreath);
         meters->setProperty("note",snapshot.lastNote);
+        meters->setProperty("noteSerial",double(snapshot.noteOnCount));
         meters->setProperty("noteReceived",snapshot.lastNote>=0);
         meters->setProperty("audioCpu",currentAudio.cpuUsage);
         meters->setProperty("outputLeftPeak",masterOutput.getLeftPeak());
@@ -1956,6 +1967,7 @@ void MainComponent::timerCallback()
         state->setProperty("breath", snapshot.breath);
         state->setProperty("rawBreath", snapshot.rawBreath);
         state->setProperty("note", snapshot.lastNote);
+        state->setProperty("noteSerial",double(snapshot.noteOnCount));
         state->setProperty("noteReceived", snapshot.lastNote >= 0);
         state->setProperty("audioDevice", currentAudio.deviceName);
         state->setProperty("audioDeviceType", currentAudio.deviceType);
@@ -2047,6 +2059,16 @@ void MainComponent::timerCallback()
         state->setProperty("bendRangeRemembered", bendRangeRemembered);
         state->setProperty("bendRecommended", currentPluginBrand == "kong" ? 3 : 1);
         state->setProperty("bendPreferenceKey", bendPreferenceKey());
+        if(auto bank=stage.current()){
+            const int index=stage.selected();
+            auto& main=*bank->groups.at(size_t(index))->layers[0];
+            const int range=main.host.getBendRange();
+            state->setProperty("bendPreferenceKey",bank->id+"|"+juce::String(index));
+            state->setProperty("bendRange",range);
+            state->setProperty("bendRangeApplied",range>0);
+            state->setProperty("bendRangeRemembered",false);
+            state->setProperty("bendRecommended",main.preset.pluginBrand=="kong"?3:main.preset.pluginBrand=="sf2"?2:1);
+        }
         juce::Array<juce::var> instrumentModels;
         const auto swamModelNames = currentPluginBrand == "swam" ? pluginHost.getInstrumentModelNames()
                                                                   : juce::StringArray();
@@ -4241,6 +4263,21 @@ void MainComponent::changeInstrumentBendRange(const juce::var& payload)
         if (webInterface != nullptr)
             webInterface->emitEventIfBrowserIsVisible("bendRangeResult", juce::var(result.release()));
     };
+    if(auto bank=stage.current()){
+        const int index=stage.selected();
+        if(payload["key"].toString()!=bank->id+"|"+juce::String(index)){reply(false,utf8("音色组已切换，请重新设置"));return;}
+        auto& layers=bank->groups.at(size_t(index))->layers;
+        const auto& brand=layers[0]->preset.pluginBrand;
+        const int value=bool(payload["reset"])?(brand=="kong"?3:brand=="sf2"?2:1):int(payload["value"]);
+        if(value<1 || value>4 || !layers[0]->host.setBendRange(value)){reply(false,utf8("主音色未提供可调弯音范围"));return;}
+        for(size_t i=1;i<layers.size();++i)if(layers[i])layers[i]->host.setBendRange(value);
+        lastWebStateAtMs=0;
+        auto result=std::make_unique<juce::DynamicObject>();
+        result->setProperty("success",true);result->setProperty("value",value);
+        result->setProperty("message",utf8("已调整当前音色组弯音范围"));
+        if(webInterface)webInterface->emitEventIfBrowserIsVisible("bendRangeResult",juce::var(result.release()));
+        return;
+    }
     if (! pluginHost.hasPlugin() || payload.getProperty("key", {}).toString() != bendPreferenceKey())
     { reply(false, utf8("当前乐器已切换，请重新设置。")); return; }
     const bool reset = static_cast<bool>(payload.getProperty("reset", false));
@@ -5029,7 +5066,7 @@ void MainComponent::applyStageControls(const juce::var& payload)
             l->gain.store(i?juce::jlimit(0,100,int(layers[i].getProperty("gain",100)))*.01f:1.f);
         }
     }
-    stage.followChannel.store(plan.getProperty("switchMode","channel").toString()=="channel");
+    // Global control mode survives plan loads and editor previews.
     stage.select(int(payload["group"]));
     masterOutput.setGain(juce::jlimit(0,100,int(plan.getProperty("volume",90)))*.01f);
     stage.setMix(juce::jlimit(0,100,int(plan.getProperty("reverb",20)))*.01f);
@@ -5096,6 +5133,12 @@ void MainComponent::loadStagePlan(const juce::var& payload)
 void MainComponent::buildStageLayer(std::shared_ptr<fengyin::StageBank> bank,int group,int slot,juce::var payload,uint64_t ticket)
 {
     if(ticket!=stageRequest || !isActivated)return;
+    if(slot==0 && webInterface){
+        juce::DynamicObject::Ptr progress=new juce::DynamicObject();
+        progress->setProperty("done",group);
+        progress->setProperty("total",int(bank->groups.size()));
+        webInterface->emitEventIfBrowserIsVisible("stageProgress",juce::var(progress.get()));
+    }
     const auto device=audio.getStatus();const double rate=device.sampleRate>0?device.sampleRate:48000;
     const int block=device.bufferSize>0?device.bufferSize:128;
     const juce::Component::SafePointer<MainComponent> safe(this);

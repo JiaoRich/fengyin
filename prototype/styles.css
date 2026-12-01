@@ -199,8 +199,8 @@ body:not(.compact-mode) .compact-action-row #music-tempo,body:not(.compact-mode)
 #page-settings .prototype-note{text-align:right;margin-top:14px;font-size:12px;color:var(--muted)}
 @media(max-width:960px){.advanced-grid{grid-template-columns:1fr}.advanced-card{padding:18px}}
 #page-settings.active{height:calc(100vh - 145px);min-height:0}
-#page-settings .advanced-settings-shell{display:flex;flex-direction:column;height:100%;gap:18px;min-height:0}
-.advanced-main{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 2px 2px}
+#page-settings .advanced-settings-shell{background-color:transparent!important;display:flex;flex-direction:column;height:100%;gap:18px;min-height:0}
+.advanced-main{background-color:var(--panel);border-radius:inherit;flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 2px 2px}
 .advanced-footer{flex:0 0 auto;min-width:0}
 .advanced-footer .advanced-extras{margin:0;gap:12px 24px}
 #page-settings .advanced-footer .prototype-note{margin:12px 0 0}
@@ -228,7 +228,7 @@ body:not(.compact-mode) .compact-action-row #music-tempo,body:not(.compact-mode)
 #stage-modes button[aria-pressed=true],.system-pills [data-page=settings].active,.sidebar-modules>[data-page=wind].active{background:var(--accent-soft);color:var(--accent)}
 .system-pills>.readout{display:inline-flex;align-items:baseline;gap:.35em;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important;white-space:nowrap;font-size:12px}
 .readout b{font-variant-numeric:tabular-nums;display:inline-block;text-align:right;min-width:5.3ch}.readout #cpu{min-width:4.1ch}
-body[data-current-page=settings] #page-settings{border-top:2px solid var(--accent);border-top-right-radius:11px}
+body[data-current-page=settings] #page-settings{border:0}
 body[data-current-page=wind] #page-wind{border-left:2px solid var(--accent);border-radius:11px}
 .sidebar-modules>[data-page=wind]{margin-top:6px;min-height:42px}.sidebar-modules:has(>[data-page=wind]){grid-template-rows:auto minmax(0,1fr) auto auto}
 #page-plans.active{display:flex;flex-direction:column;min-height:0;max-height:calc(100dvh - 106px)}
@@ -261,3 +261,31 @@ body.stage-loaded .performance-card:has(#stage-aux-bubbles:not(:empty)) .instrum
 #compact-tones [hidden]{display:none!important}
 @media(max-width:850px){#stage-modes button{font-size:11px;padding:5px 6px}.window-mode-bar .compact-brand{display:none!important}.window-mode-bar{gap:3px}}
 @media(max-height:610px){#stage-editor[open]{padding:8px 16px}.stage-edit-shell{gap:7px}.stage-layer{gap:5px;padding:10px}.stage-layer label{gap:2px}.stage-edit-shell select{padding:4px}.stage-edit-head input{font-size:18px}}
+
+/* Keep navigation visible while only the tuner form scrolls. */
+body:not(.compact-mode):is([data-current-page="settings"],[data-current-page="chain"]) main{display:flex;flex-direction:column;overflow:hidden}
+body:is([data-current-page="settings"],[data-current-page="chain"]) main>header{flex:none}
+#page-chain.active,#page-settings.active{display:flex;flex:1;min-height:0;height:auto}
+#page-chain.active>.panel{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+#page-chain .studio-toolbar{flex:none;margin-bottom:10px}
+.studio-form-scroll{min-height:0;overflow:auto;overscroll-behavior:contain}
+#page-settings .advanced-settings-shell{width:100%}
+#page-settings .advanced-main{background:transparent;border-radius:0}
+#page-settings .audio-summary,#page-settings .audio-summary>div,#page-settings #audio-latency-value{border:0;background:transparent!important;box-shadow:none;padding:0}
+#page-settings .audio-summary p:empty{display:none}
+#page-settings .advanced-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+#page-settings .audio-setting:nth-child(-n+2){grid-column:auto}
+@media(max-height:800px){
+ #page-settings .advanced-settings-shell,#page-settings .advanced-grid{gap:8px}
+ #page-settings .advanced-card{padding:10px 14px}
+ #page-settings .advanced-card h3,#page-settings .activation h3{margin:0 0 6px}
+ #page-settings .audio-settings-grid,#page-settings .license-actions{gap:6px 10px}
+ #page-settings .audio-setting{gap:2px}
+ #page-settings .audio-setting label{margin:0}
+ #page-settings .audio-setting select{min-height:32px;padding:4px 22px 4px 7px}
+ #page-settings .machine-code-row,#page-settings .audio-summary{margin:5px 0}
+ #page-settings .breath-sensitivity-card{margin-top:8px}
+ #page-settings .breath-sensitivity-control{margin-top:0;padding-top:20px}
+ #page-settings #breath-sensitivity{height:30px}
+ #page-settings .advanced-footer .prototype-note{margin-top:2px}
+}
