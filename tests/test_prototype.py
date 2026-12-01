@@ -84,9 +84,9 @@ class PrototypeStructureTests(unittest.TestCase):
         for element_id in ("theme-atmosphere", "breath-wave", "lower-stage", "instrument-picture",
                            "instrument-model-switcher", "tone-style-switcher"):
             self.assertIn(f'id="{element_id}"', HTML)
-        for theme in ("spring", "summer", "autumn", "winter", "china-red", "gold", "neon", "minimal"):
+        for theme in ("mountain", "dunhuang", "midnight", "rain", "begonia"):
             self.assertIn(f'value="{theme}"', HTML)
-        self.assertIn("drawThemeAtmosphere", JS)
+        self.assertIn("drawStaff", JS)
 
     def test_compact_mode_visual_polish_is_theme_driven(self):
         self.assertIn('class="compact-brand"', HTML)

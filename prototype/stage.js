@@ -228,6 +228,13 @@ for(const [id,d] of [['#favorite-prev',-1],['#favorite-next',1]])q(id).addEventL
 function groupState(id,index){
  const [base,partial]=String(id||'').split('@');currentId=base;currentGroup=partial===undefined?Number(index)||0:Number(partial);
 }
+backend?.addEventListener('bendRangeResult',r=>{
+ if(!r.ok&&!r.success)return;
+ if(!r.stageId)return;
+ const [id,previewGroup]=r.stageId.split('@');
+ const group=planBy(id)?.groups[Number(previewGroup??r.stageGroup)];
+ if(group){group.bendSemitones=r.value;persist();}
+});
 backend?.addEventListener('stageProgress',r=>{
  const card=qa('#stage-list .stage-plan-card').find(el=>el.dataset.id===loadingId);
  const label=card?.querySelector('[data-load] small');
@@ -277,6 +284,6 @@ backend?.addEventListener('stageStored',v=>{
 });
 backend?.addEventListener('stagePedals',devices=>{pedals=devices||[];switchSettings();});
 backend?.addEventListener('stagePedalResult',r=>{if(!r.ok)toast(r.message);if(r.code>=0 && r.direction){store[r.direction<0?'prev':'next']=r.code;persist();}pedalTarget=0;switchSettings();});
-window.stageUi={inShow:()=>mode==='show',title:page=>page==='plans'?'演出方案':page==='play'&&mode==='show'?'开始演出':'',compactList,windowMode};
+window.stageUi={finishEditor:()=>editor.open?confirmClose():true,inShow:()=>mode==='show',title:page=>page==='plans'?'演出方案':page==='play'&&mode==='show'?'开始演出':'',compactList,windowMode};
 controls();renderList();compactList();nativeEvent('stageStoreRead');
 })();

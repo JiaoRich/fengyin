@@ -24,6 +24,7 @@ struct StageLayer {
     StageLayer() { sounding.fill(-1); host.makeStageLayer(); host.setMasterOutputService(&output); }
 };
 struct StageGroup {
+    int bendSemitones=0; // Owned by the message thread.
     std::array<std::unique_ptr<StageLayer>,3> layers;
     std::atomic<int> key{0};
 };

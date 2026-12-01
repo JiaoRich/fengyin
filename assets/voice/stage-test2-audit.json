@@ -1,0 +1,146 @@
+[
+  {
+    "id": "STAGE_GROUP_01",
+    "text": "音色组一",
+    "speechText": "音色组一",
+    "scene": "切换音色组",
+    "group": "演出",
+    "voice": "Tingting",
+    "sha256": "066af94273e087c568107495d8ee889d0aafff2ff521f15166e26b7bc0ded202"
+  },
+  {
+    "id": "STAGE_GROUP_02",
+    "text": "音色组二",
+    "speechText": "音色组二",
+    "scene": "切换音色组",
+    "group": "演出",
+    "voice": "Tingting",
+    "sha256": "64f03413a658dfef1d6f96819f9af08671934b3ae5ea5e47585ae10f74a60ee1"
+  },
+  {
+    "id": "STAGE_GROUP_03",
+    "text": "音色组三",
+    "speechText": "音色组三",
+    "scene": "切换音色组",
+    "group": "演出",
+    "voice": "Tingting",
+    "sha256": "b948b55d091743cb9d547552f3235d5325329b8dc09420b77c4cd9f1d9fd65c2"
+  },
+  {
+    "id": "STAGE_GROUP_04",
+    "text": "音色组四",
+    "speechText": "音色组四",
+    "scene": "切换音色组",
+    "group": "演出",
+    "voice": "Tingting",
+    "sha256": "47a51132882752d789e4866040e62229e7db6370b23e85defb1cbb034ea6e285"
+  },
+  {
+    "id": "STAGE_GROUP_05",
+    "text": "音色组五",
+    "speechText": "音色组五",
+    "scene": "切换音色组",
+    "group": "演出",
+    "voice": "Tingting",
+    "sha256": "e5f46a3059b568e58ea524df6a4373f1e3f5bebf4b7f92d54d721f48cecb1366"
+  },
+  {
+    "id": "STAGE_GROUP_06",
+    "text": "音色组六",
+    "speechText": "音色组六",
+    "scene": "切换音色组",
+    "group": "演出",
+    "voice": "Tingting",
+    "sha256": "98092168675e6c7cb37f58fa9d5d9a8e21de8b607a907cb958f06970f4c381fc"
+  },
+  {
+    "id": "STAGE_GROUP_07",
+    "text": "音色组七",
+    "speechText": "音色组七",
+    "scene": "切换音色组",
+    "group": "演出",
+    "voice": "Tingting",
+    "sha256": "7700e65381879dd903775128f2252af737a7a766b5c21b9238cb05079cb62938"
+  },
+  {
+    "id": "STAGE_GROUP_08",
+    "text": "音色组八",
+    "speechText": "音色组八",
+    "scene": "切换音色组",
+    "group": "演出",
+    "voice": "Tingting",
+    "sha256": "8790a3e4d98d4c9785ecdc4a8b61c2fc2d647bf651d42e7b4b348fc8cb8319d3"
+  },
+  {
+    "id": "STAGE_GROUP_09",
+    "text": "音色组九",
+    "speechText": "音色组九",
+    "scene": "切换音色组",
+    "group": "演出",
+    "voice": "Tingting",
+    "sha256": "03e86731341ce79107ca584756316aee0717232e6620556580d9200953bbdecb"
+  },
+  {
+    "id": "STAGE_GROUP_10",
+    "text": "音色组十",
+    "speechText": "音色组十",
+    "scene": "切换音色组",
+    "group": "演出",
+    "voice": "Tingting",
+    "sha256": "15226abf4b3ee451e3662e2c0843df471540b41632e217a9976fc82af867a3fa"
+  },
+  {
+    "id": "STAGE_GROUP_11",
+    "text": "音色组十一",
+    "speechText": "音色组十一",
+    "scene": "切换音色组",
+    "group": "演出",
+    "voice": "Tingting",
+    "sha256": "2dba4a75b2a34636543afba7da20dfd34837ae75aeadb6227142eb660f4c71b2"
+  },
+  {
+    "id": "STAGE_GROUP_12",
+    "text": "音色组十二",
+    "speechText": "音色组十二",
+    "scene": "切换音色组",
+    "group": "演出",
+    "voice": "Tingting",
+    "sha256": "571596ad49079ef7b9600a3e4528812f31ce90e08e449ad5ff9362de7935eb5e"
+  },
+  {
+    "id": "STAGE_GROUP_13",
+    "text": "音色组十三",
+    "speechText": "音色组十三",
+    "scene": "切换音色组",
+    "group": "演出",
+    "voice": "Tingting",
+    "sha256": "c3e31622706304afc94bae48890846391ee8c0991fa330af17c8f7a642a5fc31"
+  },
+  {
+    "id": "STAGE_GROUP_14",
+    "text": "音色组十四",
+    "speechText": "音色组十四",
+    "scene": "切换音色组",
+    "group": "演出",
+    "voice": "Tingting",
+    "sha256": "b4bd2b836e47ae6c298580ac9288437341abf287d44e4baaff36d6f5bbcb102c"
+  },
+  {
+    "id": "STAGE_GROUP_15",
+    "text": "音色组十五",
+    "speechText": "音色组十五",
+    "scene": "切换音色组",
+    "group": "演出",
+    "voice": "Tingting",
+    "sha256": "4f496167571b260058829253f75463d9bcf71d8700f6a4f58c3e5abeb623d36e"
+  },
+  {
+    "id": "STAGE_GROUP_16",
+    "text": "音色组十六",
+    "speechText": "音色组十六",
+    "scene": "切换音色组",
+    "group": "演出",
+    "voice": "Tingting",
+    "sha256": "276956096ed663e7567482830893e1351bd132989c90511446d52b01ac7a7dd5"
+  }
+]

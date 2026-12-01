@@ -18,7 +18,16 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
  const play=page.locator('[data-page=play]'),library=page.locator('[data-page=sounds]');
  async function setup(){await page.evaluate(()=>window.listeners.backendState({activated:true,featuresUnlocked:true,pluginLoaded:false,
   publishedTones:Object.entries(window.FENGYIN_TONE_MEDIA).map(([id,info])=>({id,name:info.name,instrumentKey:id,kind:'package'})),presets:[],instruments:[]}));}
- await setup();await page.locator('[data-mode=show]').click();
+ await setup();
+ for(const theme of ['mountain','dunhuang','midnight','rain','begonia']){
+  await page.selectOption('#theme',theme,{force:true});
+  const values=await page.evaluate(()=>{
+   const active=document.querySelector('#stage-modes [aria-pressed=true]');
+   return [document.body.dataset.theme,getComputedStyle(active).backgroundColor,getComputedStyle(document.querySelector('.sidebar')).backgroundImage];
+  });
+  assert.equal(values[0],theme);assert(values[2].includes('gradient'));assert.notEqual(values[1],'rgba(0, 0, 0, 0)');
+ }
+ await page.locator('[data-mode=show]').click();
  assert(await page.locator('#page-plans').isVisible());await page.locator('#stage-new').click();
  const dialog=page.locator('#stage-editor');
  assert(await dialog.isVisible());assert.equal(await page.locator('#stage-name').inputValue(),'演出方案1');
@@ -34,9 +43,18 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
  }
  await page.locator('[data-add-group]').click();
  await page.locator('[data-layer="0"] [data-field=tone]').selectOption('builtin:sf2-ocarina');
+ for(let i=2;i<16;i++)await page.locator('[data-add-group]').click();
+ const slots=await page.locator('.stage-group-slot').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().top));
+ assert.equal(slots.length,16);assert.equal(slots[0],slots[7]);assert(slots[8]>slots[7]);assert.equal(slots[8],slots[15]);
+ assert.equal(await page.locator('[data-add-group]').count(),0);
+ await page.locator('[data-remove-group="15"]').click();
  await page.locator('#stage-name').fill('晚场');
  await page.locator('[data-done]').click();assert.equal(await page.locator('#stage-list .stage-plan-card').count(),1);
- await page.locator('[data-load]').click();await play.click();assert(await page.locator('#choose-video').isVisible());
+ await page.locator('[data-load]').click();await page.selectOption('#stage-switch','keyboard');
+ await page.locator('.stage-switches button').last().click();await page.keyboard.press('F8');
+ await play.click();await page.keyboard.press('F8');
+ assert(await page.evaluate(()=>window.events.some(([event,v])=>event==='stageStep' && v.direction===1)));
+ assert(await page.locator('#choose-video').isVisible());
  assert.equal(await page.locator('#stage-aux-bubbles span').count(),2);await page.locator('#favorite-next').click();await page.waitForFunction(()=>document.querySelector('#sound-name').textContent.includes('陶笛'));
  await page.locator('[data-mode=compact]').click();await page.locator('[data-tab=plans]').click();assert(await page.locator('#compact-tones [data-stage-plan]').isVisible());
  assert.equal(await page.locator('#compact-tones [data-edit]').count(),0);await page.locator('[data-mode=show]').click();await library.click();

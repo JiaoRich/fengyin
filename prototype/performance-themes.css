@@ -132,3 +132,32 @@ body .visualizer .spectrum-body,body .visualizer #spectrum{position:absolute;ins
 @keyframes rain-reflection{from{transform:skewX(-8deg);opacity:.08}to{transform:skewX(9deg);opacity:.18}}
 @keyframes petal-ripples{from{transform:scale(.85,.65);opacity:.08}to{transform:scale(1.13,1.15);opacity:.29}}
 @keyframes stage-mist{from{transform:translateX(-1%);opacity:.14}to{transform:translateX(2%);opacity:.24}}
+
+body .app-shell button:not(:disabled),body .app-shell select{background:var(--surface)!important;color:var(--text)!important;border-color:var(--line)!important}
+body .app-shell .sidebar .nav-item:not(.active),body .app-shell #stage-modes button:not([aria-pressed=true]),body .app-shell header [data-page=settings],body .app-shell .stage-plan-card button[data-load]{background:transparent!important;border-color:transparent!important}
+body .app-shell #stage-modes button[aria-pressed=true],body .app-shell .sidebar .nav-item.active,body .app-shell #stage-new,body .app-shell button.primary-button,body .app-shell button[aria-selected=true],body .app-shell #adapter-technique-grid button.active,body .app-shell #page-wind button.active,body #stage-editor button[aria-selected=true],body #stage-editor [data-done]{background:var(--accent)!important;color:var(--on)!important;border-color:var(--line)!important}
+body .app-shell #page-sounds #preset-grid .tone-favorite{background:transparent!important;border:0!important;box-shadow:none!important;color:var(--text)!important;opacity:.50}
+body .app-shell #page-sounds #preset-grid .tone-favorite[aria-pressed=true]{opacity:1;color:var(--slider)!important}
+body #page-sounds #preset-grid .tone-favorite[aria-pressed=true] svg{fill:currentColor!important}
+body #preset-grid .instrument-preset-card.active{box-shadow:inset 0 0 0 1.5px var(--slider)!important;color:var(--text)!important}
+body #preset-grid .instrument-preset-card h3{align-self:center;text-align:center;padding:0 4px;color:var(--text)!important}
+body .app-shell #stage-list .stage-plan-card{display:block;height:106px;padding:0;overflow:hidden}
+body .app-shell #stage-list .stage-select{display:grid;position:absolute;inset:0 0 30px;height:auto;min-height:0;place-content:center;gap:1px;text-align:center;padding:6px 32px!important}
+body .stage-select small{font-size:12px;font-weight:400;opacity:.85}
+body .app-shell #stage-list [data-grip],body .app-shell #stage-list .stage-card-tools button{background:transparent!important;border:none!important;box-shadow:none!important;color:var(--text)!important;padding:3px 8px;min-width:28px}
+body #stage-list .stage-card-tools{bottom:5px;right:10px;align-items:center;gap:4px}
+body #stage-list .stage-card-tools button+button{border-left:1px solid var(--line)!important;border-radius:0}
+body #stage-editor .stage-edit-head{background:none!important}body #stage-editor .stage-layer header{background:transparent!important}
+body #stage-editor .stage-add-layer{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px}
+body .app-shell .brand-lockup{background:var(--surface)!important}
+body #page-sounds .tone-library-heading h2,body #page-plans .tone-library-heading h2{display:none}
+body #page-sounds .tone-library-heading:has(>h2:only-child){display:none}
+body #page-plans .tone-library-heading{justify-content:flex-end;margin-bottom:12px}
+body #page-plans #stage-load-state:empty{display:none}
+body .app-shell #preset-grid .instrument-preset-card h3{width:calc(100% - 32px);max-width:none;margin:0;text-overflow:clip;white-space:normal;font-size:clamp(14px,1.12vw,17px);line-height:1.28}
+body .app-shell .sidebar .nav-item.active{background:var(--nav)!important;color:var(--text)!important}
+body .app-shell #stage-modes button[aria-pressed=true],body .app-shell #music-tempo button[aria-pressed=true]{background:var(--accent)!important;color:var(--on)!important}
+body .status-dot{background:var(--slider);box-shadow:none!important}
+body .visualizer .spectrum-body{overflow:hidden}
+body .app-shell :is(.green,.amber,.warning,.error,.readout strong,.latency-pill){color:var(--text)!important}
+body .app-shell :is(.preset-grid,.stage-switches) button:focus-visible{outline:2px solid var(--slider);outline-offset:2px}

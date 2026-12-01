@@ -25,7 +25,8 @@ class RealtimeRenderBudget(unittest.TestCase):
     def test_meter_events_and_decorations_have_separate_budget(self):
         js=(ROOT/'prototype/app.js').read_text(encoding='utf-8')
         self.assertIn('if (!backendControlsChanged(state)) return;',js)
-        self.assertIn('realtime ? 1000/12 : 1000/24',js)
+        self.assertIn('const targetInterval = 1000/24',js)
+        self.assertIn('if(staffNotes.length)requestVisualFrame()',js)
         self.assertIn('updateBreathRing(safeBreath);',js)
         wind=js.split('function updateBreathRing(',1)[1].split('function draw(',1)[0]
         self.assertNotIn('setInterval(',wind)

@@ -57,7 +57,7 @@ class RecordingInteraction128(unittest.TestCase):
 
     def test_advanced_settings_and_compact_layout_contract(self):
         html=read('prototype/index.html');js=read('prototype/app.js');css=read('prototype/styles.css')
-        self.assertIn('data-page="settings"><span>⚙</span>高级设置',html)
+        self.assertIn('data-page="settings" aria-label="高级设置" title="高级设置">⚙',html)
         self.assertNotIn('data-page="audio"',html)
         for removed in ['id="low-performance"','id="audio-auto-optimize"','启动时进入演奏页面','自动保存设置','检查软件更新']:
             self.assertNotIn(removed,html)

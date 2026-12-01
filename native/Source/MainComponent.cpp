@@ -2062,7 +2062,7 @@ void MainComponent::timerCallback()
         if(auto bank=stage.current()){
             const int index=stage.selected();
             auto& main=*bank->groups.at(size_t(index))->layers[0];
-            const int range=main.host.getBendRange();
+            const int range=bank->groups.at(size_t(index))->bendSemitones;
             state->setProperty("bendPreferenceKey",bank->id+"|"+juce::String(index));
             state->setProperty("bendRange",range);
             state->setProperty("bendRangeApplied",range>0);
@@ -4270,11 +4270,13 @@ void MainComponent::changeInstrumentBendRange(const juce::var& payload)
         const auto& brand=layers[0]->preset.pluginBrand;
         const int value=bool(payload["reset"])?(brand=="kong"?3:brand=="sf2"?2:1):int(payload["value"]);
         if(value<1 || value>4 || !layers[0]->host.setBendRange(value)){reply(false,utf8("主音色未提供可调弯音范围"));return;}
+        bank->groups.at(size_t(index))->bendSemitones=value;
         for(size_t i=1;i<layers.size();++i)if(layers[i])layers[i]->host.setBendRange(value);
         lastWebStateAtMs=0;
         auto result=std::make_unique<juce::DynamicObject>();
         result->setProperty("success",true);result->setProperty("value",value);
         result->setProperty("message",utf8("已调整当前音色组弯音范围"));
+        result->setProperty("stageId",bank->id);result->setProperty("stageGroup",index);
         if(webInterface)webInterface->emitEventIfBrowserIsVisible("bendRangeResult",juce::var(result.release()));
         return;
     }
@@ -5177,6 +5179,15 @@ void MainComponent::buildStageLayer(std::shared_ptr<fengyin::StageBank> bank,int
     auto advance=[safe,bank,group,slot,payload,ticket](bool ok,const juce::String& error){
         if(!safe || ticket!=safe->stageRequest)return;
         if(!ok){safe->sendStageResult(ticket,false,error);return;}
+        auto& loaded=*bank->groups[size_t(group)];
+        auto& host=loaded.layers[size_t(slot)]->host;
+        if(slot==0){
+            const int configured=int(payload["plan"]["groups"][group].getProperty("bendSemitones",0));
+            if(configured>=1 && configured<=4)host.setBendRange(configured);
+            loaded.bendSemitones=host.getBendRange();
+        }else if(loaded.bendSemitones>0){
+            host.setBendRange(loaded.bendSemitones);
+        }
         int next=slot+1;int g=group;
         if(next==3 || !bank->groups[size_t(g)]->layers[size_t(next)]){next=0;++g;}
         juce::MessageManager::callAsync([safe,bank,g,next,payload,ticket]{if(safe)safe->buildStageLayer(bank,g,next,payload,ticket);});

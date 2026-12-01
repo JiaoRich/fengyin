@@ -25,7 +25,8 @@ class TransposePresentationTests(unittest.TestCase):
         self.assertEqual(items['V026_12']['text'], '演奏调已设为B调。')
         self.assertEqual(catalog['voice'],'x6_lingyuyan_pro')
         for item in items.values():
-            self.assertEqual(item.get('voice',catalog['voice']), catalog['voice'])
+            expected_voice='Tingting' if item['id'].startswith('STAGE_GROUP_') else catalog['voice']
+            self.assertEqual(item.get('voice',catalog['voice']),expected_voice)
             self.assertGreater((ROOT/'assets/voice'/f"{item['id']}.wav").stat().st_size,4096)
             with wave.open(str(ROOT/'assets/voice'/f"{item['id']}.wav")) as wav:
                 self.assertEqual(wav.getsampwidth(),2)

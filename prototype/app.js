@@ -933,6 +933,7 @@ function toast(message) {
 
 function showPage(page) {
   if(page==='audio')page='settings';
+  if(page!=='plans'&&page!=='sounds'&&window.stageUi?.finishEditor?.()===false)return;
   if(page==='settings' && $('#page-settings').classList.contains('active'))page=window.settingsReturnPage||'play';
   else if(page==='settings')window.settingsReturnPage=document.querySelector('.page.active')?.id.slice(5)||'play';
   if(page==='sounds' && window.stageUi?.inShow())page='plans';
@@ -2037,7 +2038,7 @@ function renderBendRange(state) {
   bendState = state;
   const loaded = !!state.pluginLoaded && !state.pluginLoading;
   const key = state.bendPreferenceKey || '';
-  const recommended = Number(state.bendRecommended) === 3 ? 3 : 1;
+  const recommended = Math.max(1,Math.min(4,Number(state.bendRecommended)||1));
   $('#bend-range-button').disabled = !loaded;
   $('#bend-range-value').textContent = !loaded ? '—' : state.bendRangeApplied ? `±${state.bendRange}` : '待设置';
   $('#bend-range-button').title = loaded && !state.bendRangeApplied ? '音源弯音参数尚未确认，请打开设置查看' : '';
