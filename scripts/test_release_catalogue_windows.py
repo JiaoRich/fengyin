@@ -184,9 +184,11 @@ def stage_workflow(app, profile, boot):
 
     if boot == 0:
         app.click(auto_id="stage-new")
-        app.click("修改方案名称")
-        name = app.control("演出方案名称", role="Edit")
-        name.iface_value.SetValue("Stage2")
+        from pywinauto.keyboard import send_keys
+        pencil = app.control("修改方案名称")
+        pencil.click_input()
+        until("name editor focused", lambda: app.control("演出方案名称", role="Edit").element_info.element.CurrentHasKeyboardFocus)
+        send_keys("^aStage2{TAB}", pause=.08)
         until("plan name committed", lambda: plans()[0]["name"] == "Stage2")
         choose(0, 0, "sf2-accordion", "主音色")
         app.click("添加辅助音色1")
