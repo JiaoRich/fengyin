@@ -525,12 +525,12 @@ window.FENGYIN_TONE_MEDIA = {
     "voiceId": "TONE_149_SOPRANO_POP"
   },
   "dj-source-02": {
-    "name": "#清韵高萨",
+    "name": "清韵高萨",
     "artwork": "instrument_soprano_sax.png",
     "voiceId": "TONE_149_DJ_SOURCE_02"
   },
   "dj-source-03": {
-    "name": "#悠扬高萨",
+    "name": "悠扬高萨",
     "artwork": "instrument_soprano_sax.png",
     "voiceId": "TONE_149_DJ_SOURCE_03"
   },
@@ -565,17 +565,17 @@ window.FENGYIN_TONE_MEDIA = {
     "voiceId": "TONE_149_ALTO_BREATHY"
   },
   "dj-source-05": {
-    "name": "#明亮中萨",
+    "name": "明亮中萨",
     "artwork": "instrument_alto_sax.png",
     "voiceId": "TONE_149_DJ_SOURCE_05"
   },
   "dj-source-06": {
-    "name": "#温润中萨",
+    "name": "温润中萨",
     "artwork": "instrument_alto_sax.png",
     "voiceId": "TONE_149_DJ_SOURCE_06"
   },
   "dj-source-07": {
-    "name": "#丝滑中萨",
+    "name": "丝滑中萨",
     "artwork": "instrument_alto_sax.png",
     "voiceId": "TONE_149_DJ_SOURCE_07"
   },
@@ -600,22 +600,22 @@ window.FENGYIN_TONE_MEDIA = {
     "voiceId": "TONE_149_TENOR_BREATH_GROWL"
   },
   "dj-source-10": {
-    "name": "#原声次中萨",
+    "name": "原声次中萨",
     "artwork": "instrument_tenor_sax.png",
     "voiceId": "TONE_149_DJ_SOURCE_10"
   },
   "dj-source-13": {
-    "name": "#丝滑次中萨",
+    "name": "丝滑次中萨",
     "artwork": "instrument_tenor_sax.png",
     "voiceId": "TONE_149_DJ_SOURCE_13"
   },
   "dj-source-14": {
-    "name": "#醇韵次中萨",
+    "name": "醇韵次中萨",
     "artwork": "instrument_tenor_sax.png",
     "voiceId": "TONE_149_DJ_SOURCE_14"
   },
   "dj-source-15": {
-    "name": "#经典爵士次中萨",
+    "name": "经典爵士次中萨",
     "artwork": "instrument_tenor_sax.png",
     "voiceId": "TONE_149_DJ_SOURCE_15"
   },
@@ -625,22 +625,22 @@ window.FENGYIN_TONE_MEDIA = {
     "voiceId": "TONE_149_TENOR_AIR_POCKET"
   },
   "dj-source-16": {
-    "name": "#柔和气包次中萨",
+    "name": "柔和气包次中萨",
     "artwork": "instrument_tenor_sax.png",
     "voiceId": "TONE_149_DJ_SOURCE_16"
   },
   "dj-source-18": {
-    "name": "#浓郁气包次中萨",
+    "name": "浓郁气包次中萨",
     "artwork": "instrument_tenor_sax.png",
     "voiceId": "TONE_149_DJ_SOURCE_18"
   },
   "dj-source-19": {
-    "name": "#浑厚低萨",
+    "name": "浑厚低萨",
     "artwork": "instrument_tenor_sax.png",
     "voiceId": "TONE_149_DJ_SOURCE_19"
   },
   "dj-source-20": {
-    "name": "#丝滑低萨",
+    "name": "丝滑低萨",
     "artwork": "instrument_tenor_sax.png",
     "voiceId": "TONE_149_DJ_SOURCE_20"
   },
@@ -669,7 +669,11 @@ window.FENGYIN_TONE_MEDIA = {
     "artwork": "instrument_bass_trombone.png",
     "voiceId": "TONE_149_BASS_TROMBONE"
   },
-  "sf2-trombone": {"name":"长号2","artwork":"instrument_tenor_trombone.png","voiceId":"TONE_149_SF2_TROMBONE"},
+  "sf2-trombone": {
+    "name": "长号2",
+    "artwork": "instrument_tenor_trombone.png",
+    "voiceId": "TONE_149_SF2_TROMBONE"
+  },
   "flute": {
     "name": "长笛",
     "artwork": "instrument_flute.png",
@@ -680,8 +684,51 @@ window.FENGYIN_TONE_MEDIA = {
     "artwork": "instrument_piccolo.png",
     "voiceId": "TONE_149_PICCOLO"
   },
-  "sf2-whistle": {"name":"哨笛","artwork":"instrument_sf2_whistle.png","voiceId":"TONE_149_SF2_WHISTLE"},
-  "sf2-panflute": {"name":"排箫","artwork":"instrument_sf2_panflute.png","voiceId":"TONE_149_SF2_PANFLUTE"},
+  "sf2-whistle": {
+    "name": "哨笛",
+    "artwork": "instrument_sf2_whistle.png",
+    "voiceId": "TONE_149_SF2_WHISTLE"
+  },
+  "sf2-ocarina": {
+    "name": "陶笛",
+    "artwork": "instrument_sf2_ocarina.png",
+    "voiceId": "TONE_149_SF2_OCARINA"
+  },
+  "kong-qudi-straight": {
+    "name": "曲笛1",
+    "artwork": "instrument_kong_dizi.png",
+    "voiceId": "TONE_149_KONG_QUDI_STRAIGHT"
+  },
+  "kong-qudi": {
+    "name": "曲笛2*",
+    "artwork": "instrument_kong_dizi.png",
+    "voiceId": "TONE_149_KONG_QUDI"
+  },
+  "kong-bangdi": {
+    "name": "梆笛*",
+    "artwork": "instrument_kong_dizi.png",
+    "voiceId": "TONE_149_KONG_BANGDI"
+  },
+  "sf2-panflute": {
+    "name": "排箫",
+    "artwork": "instrument_sf2_panflute.png",
+    "voiceId": "TONE_149_SF2_PANFLUTE"
+  },
+  "kong-nanxiao": {
+    "name": "南箫",
+    "artwork": "instrument_kong_xiao.png",
+    "voiceId": "TONE_149_KONG_NANXIAO"
+  },
+  "kong-dongxiao": {
+    "name": "洞箫",
+    "artwork": "instrument_kong_xiao.png",
+    "voiceId": "TONE_149_KONG_DONGXIAO"
+  },
+  "sf2-beixiao": {
+    "name": "北箫",
+    "artwork": "instrument_kong_xiao.png",
+    "voiceId": "TONE_149_SF2_BEIXIAO"
+  },
   "clarinet": {
     "name": "单簧管1",
     "artwork": "instrument_clarinet.png",
@@ -713,7 +760,7 @@ window.FENGYIN_TONE_MEDIA = {
     "voiceId": "TONE_149_KONG_VIOLIN_2"
   },
   "dj-source-27": {
-    "name": "#小提琴3",
+    "name": "小提琴3",
     "artwork": "instrument_violin.png",
     "voiceId": "TONE_149_DJ_SOURCE_27"
   },
@@ -723,17 +770,32 @@ window.FENGYIN_TONE_MEDIA = {
     "voiceId": "TONE_149_CELLO"
   },
   "dj-source-28": {
-    "name": "#大提琴2",
+    "name": "大提琴2",
     "artwork": "instrument_cello.png",
     "voiceId": "TONE_149_DJ_SOURCE_28"
   },
-  "sf2-accordion": {"name":"手风琴","artwork":"instrument_sf2_accordion.png","voiceId":"TONE_149_SF2_ACCORDION"},
-  "sf2-electronic-1": {"name":"电音1","artwork":"instrument_sf2_synth.png","voiceId":"TONE_149_SF2_ELECTRONIC_1"},
-  "sf2-electronic-2": {"name":"电音2","artwork":"instrument_sf2_synth.png","voiceId":"TONE_149_SF2_ELECTRONIC_2"},
-  "sf2-harmonica": {"name":"口琴","artwork":"instrument_sf2_harmonica.png","voiceId":"TONE_149_SF2_HARMONICA"},
-  "sf2-ocarina": {"name":"陶笛","artwork":"instrument_sf2_ocarina.png","voiceId":"TONE_149_SF2_OCARINA"},
+  "sf2-accordion": {
+    "name": "手风琴",
+    "artwork": "instrument_sf2_accordion.png",
+    "voiceId": "TONE_149_SF2_ACCORDION"
+  },
+  "sf2-electronic-1": {
+    "name": "电音1",
+    "artwork": "instrument_sf2_synth.png",
+    "voiceId": "TONE_149_SF2_ELECTRONIC_1"
+  },
+  "sf2-electronic-2": {
+    "name": "电音2",
+    "artwork": "instrument_sf2_synth.png",
+    "voiceId": "TONE_149_SF2_ELECTRONIC_2"
+  },
+  "sf2-harmonica": {
+    "name": "口琴",
+    "artwork": "instrument_sf2_harmonica.png",
+    "voiceId": "TONE_149_SF2_HARMONICA"
+  },
   "dj-source-35": {
-    "name": "#马头琴",
+    "name": "马头琴",
     "artwork": "instrument_cello.png",
     "voiceId": "TONE_149_DJ_SOURCE_35"
   },
@@ -762,32 +824,6 @@ window.FENGYIN_TONE_MEDIA = {
     "artwork": "instrument_kong_hulusi.png",
     "voiceId": "TONE_149_KONG_HULUSI_VIBRATO"
   },
-  "kong-qudi-straight": {
-    "name": "曲笛1",
-    "artwork": "instrument_kong_dizi.png",
-    "voiceId": "TONE_149_KONG_QUDI_STRAIGHT"
-  },
-  "kong-qudi": {
-    "name": "曲笛2*",
-    "artwork": "instrument_kong_dizi.png",
-    "voiceId": "TONE_149_KONG_QUDI"
-  },
-  "kong-bangdi": {
-    "name": "梆笛*",
-    "artwork": "instrument_kong_dizi.png",
-    "voiceId": "TONE_149_KONG_BANGDI"
-  },
-  "kong-nanxiao": {
-    "name": "南箫",
-    "artwork": "instrument_kong_xiao.png",
-    "voiceId": "TONE_149_KONG_NANXIAO"
-  },
-  "kong-dongxiao": {
-    "name": "洞箫",
-    "artwork": "instrument_kong_xiao.png",
-    "voiceId": "TONE_149_KONG_DONGXIAO"
-  },
-  "sf2-beixiao": {"name":"北箫","artwork":"instrument_kong_xiao.png","voiceId":"TONE_149_SF2_BEIXIAO"},
   "kong-xun": {
     "name": "埙",
     "artwork": "instrument_kong_xun.png",
@@ -1295,83 +1331,79 @@ function readToneCardOrder() {
 }
 
 function cancelToneCardDrag() {
-  if (!toneCardDrag) return;
-  const {source, target, frame} = toneCardDrag;
+  const drag = toneCardDrag;
+  if (!drag) return;
   toneCardDrag = null;
-  cancelAnimationFrame(frame);
-  source.classList.remove('dragging');
-  target?.classList.remove('drag-target');
+  cancelAnimationFrame(drag.frame);
+  drag.ghost?.remove();
+  if (toneCardGrid.hasPointerCapture(drag.pointer)) toneCardGrid.releasePointerCapture(drag.pointer);
   renderPresets();
 }
 
 const toneCardGrid = $('#preset-grid');
-
-function markToneCardTarget(card) {
-  const target = card && card !== toneCardDrag.source ? card : null;
-  if (target === toneCardDrag.target) return;
-  toneCardDrag.target?.classList.remove('drag-target');
-  target?.classList.add('drag-target');
-  toneCardDrag.target = target;
-}
-
-function scrollToneCardsDuringDrag() {
+function moveToneCard() {
   const drag = toneCardDrag;
-  if (!drag) return;
+  if (!drag || !drag.ghost) return;
   const bounds = toneCardGrid.getBoundingClientRect();
-  const edge = Math.min(64, bounds.height / 3);
-  if (drag.x >= bounds.left && drag.x < bounds.right && drag.y >= bounds.top && drag.y < bounds.bottom) {
-    const delta = drag.y < bounds.top + edge ? drag.y - bounds.top - edge
-      : Math.max(0, drag.y - bounds.bottom + edge);
-    if (delta) {
-      toneCardGrid.scrollTop += delta / 4;
-      markToneCardTarget(document.elementFromPoint(drag.x, drag.y)?.closest('[data-card-key]'));
+  const {x,y,source} = drag;
+  drag.ghost.style.transform = 'translate('+ (x-drag.dx)+'px,'+(y-drag.dy)+'px)';
+  if (x>=bounds.left && x<bounds.right && y>=bounds.top && y<bounds.bottom) {
+    const edge=Math.min(50,bounds.height/4);
+    toneCardGrid.scrollTop += Math.min(0,y-bounds.top-edge)/4 + Math.max(0,y-bounds.bottom+edge)/4;
+    // offset positions represent destination cells even while neighbours animate.
+    const cards=[...toneCardGrid.children];
+    const slot=cards.find(card=>{
+      const r=card.getBoundingClientRect(), matrix=getComputedStyle(card).transform;
+      const t=matrix==='none'?{m41:0,m42:0}:new DOMMatrixReadOnly(matrix);
+      return x>=r.left-t.m41 && x<r.right-t.m41 && y>=r.top-t.m42 && y<r.bottom-t.m42;
+    });
+    if(slot && slot!==source){
+      const previous=cards.map(card=>card.getBoundingClientRect());
+      const forward=cards.indexOf(source)<cards.indexOf(slot);
+      toneCardGrid.insertBefore(source,forward?slot.nextSibling:slot);
+      for(const [i,card] of cards.entries()){
+        if(card===source)continue;
+        card.getAnimations().forEach(animation=>animation.cancel());
+        const r=card.getBoundingClientRect(), dx=previous[i].left-r.left, dy=previous[i].top-r.top;
+        if((dx||dy)&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+          card.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:165,easing:'ease-out'});
+      }
     }
   }
-  drag.frame = requestAnimationFrame(scrollToneCardsDuringDrag);
+  drag.frame=requestAnimationFrame(moveToneCard);
 }
-
-toneCardGrid.addEventListener('dragstart', event => {
-  if (!event.target.closest('.card-drag-handle') || !event.dataTransfer) return;
-  const source = event.target.closest('[data-card-key]');
-  if (toneCardDrag || !source) return;
-  event.dataTransfer.effectAllowed = 'move';
-  event.dataTransfer.setData('text/plain', source.dataset.cardKey);
-  source.classList.add('dragging');
-  toneCardDrag = {source,target:null,x:event.clientX,y:event.clientY,frame:requestAnimationFrame(scrollToneCardsDuringDrag)};
+toneCardGrid.addEventListener('pointerdown',event=>{
+  const handle=event.target.closest('.card-drag-handle');
+  if(!handle||toneCardDrag||!event.isPrimary||event.button!==0)return;
+  const source=handle.closest('[data-card-key]'), rect=source.getBoundingClientRect();
+  toneCardDrag={source,pointer:event.pointerId,x:event.clientX,y:event.clientY,startX:event.clientX,startY:event.clientY,dx:event.clientX-rect.left,dy:event.clientY-rect.top};
+  toneCardGrid.setPointerCapture(event.pointerId);event.preventDefault();
 });
-toneCardGrid.addEventListener('dragover', event => {
-  if (!toneCardDrag) return;
-  event.preventDefault();
-  event.dataTransfer.dropEffect = 'move';
-  toneCardDrag.x = event.clientX;
-  toneCardDrag.y = event.clientY;
-  markToneCardTarget(event.target.closest('[data-card-key]'));
+toneCardGrid.addEventListener('pointermove',event=>{
+  const drag=toneCardDrag;
+  if(!drag||event.pointerId!==drag.pointer)return;
+  drag.x=event.clientX;drag.y=event.clientY;
+  if(!drag.ghost && Math.hypot(drag.x-drag.startX,drag.y-drag.startY)>=4){
+    const r=drag.source.getBoundingClientRect(), ghost=drag.source.cloneNode(true);
+    ghost.classList.add('tone-drag-ghost');ghost.setAttribute('aria-hidden','true');
+    ghost.style.width=r.width+'px';ghost.style.height=r.height+'px';
+    document.body.append(ghost);drag.ghost=ghost;drag.source.classList.add('tone-drag-slot');
+    moveToneCard();
+  }
 });
-toneCardGrid.addEventListener('dragleave', event => {
-  if (!toneCardDrag || toneCardGrid.contains(event.relatedTarget)) return;
-  toneCardDrag.x = -1;
-  markToneCardTarget(null);
-});
-toneCardGrid.addEventListener('drop', event => {
-  if (!toneCardDrag) return;
-  event.preventDefault();
-  const {source} = toneCardDrag;
-  const target = event.target.closest('[data-card-key]');
-  if (target && target !== source) {
-    const order = [...toneCardGrid.children].map(card => card.dataset.cardKey);
-    const targetIndex = order.indexOf(target.dataset.cardKey);
-    order.splice(order.indexOf(source.dataset.cardKey), 1);
-    order.splice(targetIndex, 0, source.dataset.cardKey);
-    try {
-      localStorage.setItem(toneCardOrderKey, JSON.stringify(order));
-      toast('音色顺序已保存');
-    } catch {
-      toast('顺序保存失败，请重试');
-    }
+toneCardGrid.addEventListener('pointerup',event=>{
+  const drag=toneCardDrag;
+  if(!drag||event.pointerId!==drag.pointer)return;
+  if(drag.ghost && toneCardGrid.contains(document.elementFromPoint(event.clientX,event.clientY))){
+    cancelAnimationFrame(drag.frame);drag.x=event.clientX;drag.y=event.clientY;moveToneCard();
+    try{localStorage.setItem(toneCardOrderKey,JSON.stringify([...toneCardGrid.children].map(card=>card.dataset.cardKey)));}
+    catch{toast('顺序保存失败，请重试');}
   }
   cancelToneCardDrag();
 });
-toneCardGrid.addEventListener('dragend', cancelToneCardDrag);
+for(const name of ['pointercancel','lostpointercapture'])toneCardGrid.addEventListener(name,event=>{
+  if(event.pointerId===toneCardDrag?.pointer)cancelToneCardDrag();
+});
 window.addEventListener('blur', cancelToneCardDrag);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) cancelToneCardDrag();
@@ -1541,7 +1573,7 @@ function renderPresets() {
   }
   if (savedRanks.size) cards.sort((a,b)=>(savedRanks.get(a.id)??cards.length)-(savedRanks.get(b.id)??cards.length));
   $('#preset-grid').innerHTML=cards.map(c=>`<section class="instrument-preset-card compact ${(c.djSource || c.catalogId?.startsWith('dj-source-'))?'dj-source-card':''} ${latestBackendState.activeToneVariantId===c.id?'active':''}" data-card-key="${escapeHtml(c.id)}" tabindex="0" role="button">
-    <h3 title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</h3><span class="card-drag-handle" draggable="true" title="拖动排序" aria-label="拖动排序">⠿</span>
+    <h3 title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</h3><span class="card-drag-handle" title="拖动排序" aria-label="拖动排序">⠿</span>
     <button class="tone-favorite" type="button" aria-pressed="${favoriteIds.includes(c.id)}" aria-label="${favoriteIds.includes(c.id)?'取消收藏':'收藏'}${escapeHtml(c.name)}" title="${favoriteIds.includes(c.id)?'取消收藏':'收藏'}">${favoriteStar}</button>
     ${c.index>=0?'<button class="delete-tone" type="button">删除</button>':''}
     ${c.missing?'<small>缺少音源</small>':toneLoadInFlight&&pendingPresetNavigation?.name===c.name?'<small>正在加载…</small>':''}</section>`).join('');
@@ -3204,7 +3236,7 @@ nativeEvent('requestSuperLowLatencyStatus');
 renderSmartAdapter({});
 renderTechniqueMappings();
 clearInstrumentArtwork();
-$('.prototype-note').textContent = '风吟 1.1.50 · 本地运行，不会上传个人资料。';
+$('.prototype-note').textContent = '风吟 1.2.0 · 本地运行，不会上传个人资料。';
 if (!window.__JUCE__?.backend?.emitEvent) {
   availableInstruments = [
     {name:'SWAM Violin',label:'SWAM Violin',chineseName:'小提琴',instrumentKey:'violin',brand:'swam',isSwam:true},
@@ -3533,13 +3565,15 @@ function acceptStaffNote(state){
 function drawStaff(time,w,h,ink){
   const lifetime=8500;
   while(staffNotes.length && time-staffNotes[0].time>lifetime)staffNotes.shift();
-  const gap=Math.min(9,h/13),bottom=h*.60+gap*2;
+  const gap=Math.min(9,h/13),bottom=h*.5+gap*2;
   ctx.strokeStyle=ctx.fillStyle=ink;ctx.lineWidth=1;
   ctx.globalAlpha=.18;ctx.beginPath();
   for(let i=0;i<5;i++){const y=bottom-gap*i;ctx.moveTo(18,y);ctx.lineTo(w-14,y);}ctx.stroke();
-  ctx.globalAlpha=.72;ctx.font=Math.round(gap*5)+'px serif';ctx.fillText('𝄞',16,bottom+gap*.8);
+  ctx.globalAlpha=.72;ctx.font=Math.round(gap*5)+'px serif';ctx.save();ctx.textBaseline='middle';ctx.fillText('𝄞',16,h*.5);ctx.restore();
   const degrees=[0,0,1,1,2,3,3,4,4,5,5,6];
+  const newestInk=getComputedStyle(document.body).getPropertyValue('--staff-latest').trim()||ink;
   for(const n of staffNotes){
+    ctx.strokeStyle=ctx.fillStyle=n===staffNotes[staffNotes.length-1]?newestInk:ink;
     const x=w-25-(time-n.time)/lifetime*(w-50);
     // Treble staff bottom line is E4 (MIDI 64). Keep ledger lines with the note.
     const step=(Math.floor(n.pitch/12)-5)*7+degrees[n.pitch%12]-2;
@@ -3586,6 +3620,7 @@ function draw(timestamp = performance.now()) {
     document.body.style.setProperty('--breath-energy', compactRimBreath.toFixed(3));
     document.body.style.setProperty('--breath-speed', `${12-compactRimBreath*6}s`);
   }
+  document.body.classList.toggle('staff-breath-active',safeBreath>0);
   updateBreathRing(safeBreath);
   if(!compactMode && bounds.width>0)drawStaff(timestamp,bounds.width,bounds.height,getComputedStyle(document.body).getPropertyValue('--slider').trim());
   setTextIfChanged($('#breath-value'),currentPluginLoaded ? `${Math.round(safeBreath)}%` : '—');

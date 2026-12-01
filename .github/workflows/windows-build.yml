@@ -734,7 +734,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v5
         with:
-          name: 风吟演出测试版2-Windows-x64-安装包
+          name: 风吟-Windows-x64-安装包
           path: dist/installer/*.exe
           if-no-files-found: error
           retention-days: 14

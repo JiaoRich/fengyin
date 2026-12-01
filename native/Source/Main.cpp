@@ -15,7 +15,7 @@
 class FengYinApplication final : public juce::JUCEApplication
 {
 public:
-    const juce::String getApplicationName() override { return juce::String::fromUTF8("风吟演出测试版2"); }
+    const juce::String getApplicationName() override { return juce::String::fromUTF8("风吟"); }
     const juce::String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
     bool moreThanOneInstanceAllowed() override
     {

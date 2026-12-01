@@ -168,6 +168,8 @@ private:
     int lastStageGroup=-1;
     std::map<juce::String,std::bitset<128>> stageRangeCache;
     juce::AudioPluginFormatManager stageFormats;
+    std::vector<std::shared_ptr<fengyin::StageBank>> retiringStageBanks;
+    void releaseNextStageLayer();
     uint64_t stageRequest = 0;
     float ordinaryGain = .9f;
     void loadStagePlan(const juce::var& payload);

@@ -48,6 +48,7 @@ public:
     void install(std::shared_ptr<StageBank>, int firstGroup, juce::AudioDeviceManager&);
     void installOnDevice(std::shared_ptr<StageBank>, int firstGroup, juce::AudioIODevice&, const juce::CriticalSection& callbackLock);
     void clear(juce::AudioDeviceManager&);
+    std::shared_ptr<StageBank> detachBank(juce::AudioDeviceManager&);
     bool active() const noexcept {return enabled.load();}
     int selected() const noexcept {return index.load();}
     int key() const noexcept;

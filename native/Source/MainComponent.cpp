@@ -29,7 +29,7 @@ const auto licensePublicKey = juce::String("5,d47f8d2272ed935eb504695cc78aa24a67
 juce::File favoriteFile()
 {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("FengYinPerformanceTest").getChildFile("tone-favorites.json");
+        .getChildFile("FengYin").getChildFile("tone-favorites.json");
 }
 
 bool validFavorites(const juce::var& saved)
@@ -332,6 +332,7 @@ MainComponent::~MainComponent()
     midi.setPerformanceSink(nullptr);
     pluginHost.detach();
     stage.clear(audio.getDeviceManager());
+    while(!retiringStageBanks.empty()) releaseNextStageLayer();
     audio.getDeviceManager().removeAudioCallback(&testSynth);
 }
 
@@ -356,7 +357,7 @@ void MainComponent::setupWebInterface()
         .withBackend(juce::WebBrowserComponent::Options::Backend::webview2)
         .withWinWebView2Options(juce::WebBrowserComponent::Options::WinWebView2{}
             .withUserDataFolder(juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                .getChildFile("FengYinPerformanceTest").getChildFile("WebView2"))
+                .getChildFile("FengYin").getChildFile("WebView2"))
             .withStatusBarDisabled()
             .withBackgroundColour(juce::Colour(0xff07101d)))
         .withNativeIntegrationEnabled()
@@ -983,7 +984,7 @@ void MainComponent::setupWebInterface()
         })
         .withEventListener("exportAudioPathDiagnostic", [this](juce::var)
         {
-            const auto folder = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("FengYinPerformanceTest");
+            const auto folder = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("FengYin");
             const auto destination = juce::File::getSpecialLocation(juce::File::userDesktopDirectory)
                 .getNonexistentChildFile(utf8("风吟音频链路诊断-") + juce::Time::getCurrentTime().formatted("%Y%m%d-%H%M%S"), ".txt");
             const auto contents = juce::String("FengYin audio-path diagnostic v1\nExported: ")
@@ -1054,7 +1055,7 @@ void MainComponent::setupWebInterface()
 juce::File MainComponent::prepareLocalWebInterface()
 {
     const auto root = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                          .getChildFile("FengYinPerformanceTest").getChildFile("web-runtime");
+                          .getChildFile("FengYin").getChildFile("web-runtime");
     juce::StringArray files {
         "prototype/index.html", "prototype/styles.css", "prototype/mountain.webp", "prototype/dunhuang.webp", "prototype/midnight.webp", "prototype/rain.webp", "prototype/begonia.webp", "prototype/note.webp", "prototype/word.webp", "prototype/performance-themes.css", "prototype/app.js", "prototype/stage.js", "prototype/voice-catalog.js", "prototype/voice-guide.js", "assets/fengyin-app-icon.png"
     };
@@ -1630,7 +1631,7 @@ void MainComponent::logAudioDiagnostic(const fengyin::AudioDeviceStatus& status)
     if(now<nextAudioDiagnosticMs)return;
     nextAudioDiagnosticMs=now+5000;
     const bool detailed=pluginHost.isStageTimingEnabled();
-    const auto folder=juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("FengYinPerformanceTest");
+    const auto folder=juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("FengYin");
     folder.createDirectory();
     const auto log=folder.getChildFile(detailed?"audio-timing-diagnostic.log":"audio-source-diagnostic.log");
     if(log.getSize()>(detailed?16*1024*1024:256*1024))log.replaceWithText("");
@@ -1691,8 +1692,22 @@ void MainComponent::logAudioDiagnostic(const fengyin::AudioDeviceStatus& status)
           +",effectLoading="+juce::String(effectLoading?1:0)+"]" : juce::String())+"\n");
 }
 
+void MainComponent::releaseNextStageLayer()
+{
+    if(retiringStageBanks.empty()) return;
+    auto& bank=retiringStageBanks.back();
+    for(auto& group:bank->groups) for(auto& layer:group->layers) if(layer){
+        layer->host.stopStageDevice();
+        layer.reset();
+        return;
+    }
+    if(bank->reverb) bank->reverb->releaseResources();
+    retiringStageBanks.pop_back();
+}
+
 void MainComponent::timerCallback()
 {
+    releaseNextStageLayer();
     if(webInterface && webInterfaceReady){
         if(stage.active() && lastStageGroup!=stage.selected()){
             lastStageGroup=stage.selected();auto bank=stage.current();
@@ -3639,7 +3654,7 @@ void MainComponent::showRecordingManager()
 juce::File MainComponent::getOnboardingMarkerFile()
 {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("FengYinPerformanceTest").getChildFile("setup-complete.txt");
+        .getChildFile("FengYin").getChildFile("setup-complete.txt");
 }
 
 void MainComponent::showSetupGuide(bool automatic)
@@ -4216,7 +4231,7 @@ namespace
 juce::File bendPreferencesFile()
 {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("FengYinPerformanceTest").getChildFile("bend-ranges.json");
+        .getChildFile("FengYin").getChildFile("bend-ranges.json");
 }
 juce::var readBendPreferences()
 {
@@ -5053,7 +5068,8 @@ void MainComponent::leaveStage()
     ++stageRequest;
     if(!stage.active())return;
     midi.setPerformanceSink(nullptr);stage.resetPerformance();
-    stage.clear(audio.getDeviceManager());masterOutput.setGain(ordinaryGain);
+    if(auto old=stage.detachBank(audio.getDeviceManager())) retiringStageBanks.push_back(std::move(old));
+    masterOutput.setGain(ordinaryGain);
     midi.setTechniqueContext(currentInstrumentKey);
     if(isActivated && !recordingPerformancePaused){
         if(pluginHost.hasPlugin())midi.setPerformanceSink(&pluginHost);

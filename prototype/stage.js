@@ -10,7 +10,7 @@ let mode='normal',compactTab='tones',currentId='',currentGroup=0,editId='',editG
 let desiredFull='',pedals=[],pedalTarget=0,ordinaryVolume=null;
 const editor=document.createElement('dialog');editor.id='stage-editor';editor.setAttribute('aria-label','编辑演出方案');q('#page-plans').append(editor);
 const confirmation=document.createElement('dialog');confirmation.id='stage-delete';document.body.append(confirmation);
-const detail=document.createElement('div');detail.id='stage-aux-bubbles';q('#instrument-art').after(detail);
+const detail=document.createElement('div');detail.id='stage-aux-bubbles';q('#instrument-art').append(detail);
 const live=document.createElement('div');live.id='stage-load-state';live.setAttribute('role','status');q('#page-plans .tone-library-heading').append(live);
 const planBy=id=>store.plans.find(p=>p.id===id);
 const selected=()=>planBy(editId);
@@ -30,7 +30,7 @@ function renderList(){
   card.innerHTML=`<button class="stage-select" data-load aria-pressed="${p.id===currentId}" aria-label="加载${esc(p.name)}"><strong>${esc(p.name)}</strong></button><button data-grip aria-label="拖动排序" title="拖动排序">⠿</button><div class="stage-card-tools"><button data-edit>编辑</button><button data-delete>删除</button></div>`;
   const status=document.createElement('small');
   status.setAttribute('role','status');
-  status.textContent=loadingId===p.id?'正在加载…':currentId===p.id?'已加载':'';
+  status.textContent=loadingId===p.id?'正在加载…':currentId===p.id?'已加载，可以开始演奏':'加载';
   q('[data-load]',card).append(status);
   q('[data-load]',card).onclick=()=>load(p,0);q('[data-edit]',card).onclick=()=>openEditor(p);q('[data-delete]',card).onclick=()=>confirmDelete(p);
   const grip=q('[data-grip]',card);
@@ -68,7 +68,7 @@ function load(p,group,preview=false){
  if(!preview && !p.groups.every(complete)){toast('请先为每个音色组选择主音色');return;}
  // A newly added empty slot is a draft and has no audio voice.
  const groups=p.groups.map(g=>({...g,layers:g.layers.filter(l=>l.tone)}));
- const partial=preview && !p.groups.every(complete);
+ const partial=preview;
  const audible={...p,switchMode:store.controlMode||'channel',groups:partial?[groups[group]]:groups};
  if(partial)audible.id=p.id+'@'+group;
  loadingId=p.id;renderList();live.textContent='正在加载…';if(editor.open)q('[data-status]',editor).textContent='正在加载…';
@@ -118,18 +118,19 @@ function layerCard(layer,i,g){
 }
 function pedalRow(p){
  if(p.switchMode!=='pedal')return '';
- return `<select id="stage-pedal-device" aria-label="MIDI脚踏设备">${chooseOpts([['','选择 MIDI 脚踏'],...pedals.map(d=>[d.id,d.name])],store.pedal||'')}</select><button data-learn="-1">${pedalTarget===-1?'请踩下脚踏':'学习上一个'}</button><button data-learn="1">${pedalTarget===1?'请踩下脚踏':'学习下一个'}</button>`;
+ return `<label>设备 <select id="stage-pedal-device" aria-label="MIDI脚踏设备">${chooseOpts([['','选择 MIDI 脚踏'],...pedals.map(d=>[d.id,d.name])],store.pedal||'')}</select></label>`+(store.pedal?`<label>关联按键 <button data-learn="-1">${pedalTarget===-1?'请踩下脚踏':'上一组'}</button><button data-learn="1">${pedalTarget===1?'请踩下脚踏':'下一组'}</button></label>`:'');
 }
 function drawEditor(){
  const p=selected();if(!p)return;const g=p.groups[editGroup];const scroll=q('.stage-groups',editor)?.scrollLeft||0;
- editor.innerHTML=`<div class="stage-edit-shell"><header class="stage-edit-head"><input id="stage-name" maxlength="32" aria-label="演出方案名称" value="${esc(p.name)}"><button type="button" data-rename aria-label="修改方案名称">✎</button><span data-status role="status"></span><button data-done>完成</button></header>
+ editor.innerHTML=`<div class="stage-edit-shell"><header class="stage-edit-head"><input id="stage-name" readonly tabindex="-1" maxlength="32" aria-label="演出方案名称" value="${esc(p.name)}"><button type="button" data-rename aria-label="修改方案名称">✎</button><span data-status role="status"></span><button data-done>完成</button></header>
  <div class="stage-groups" role="tablist">${p.groups.map((_,i)=>`<div class="stage-group-slot"><button role="tab" aria-selected="${i===editGroup}" data-group="${i}">音色组${i+1}</button><button data-remove-group="${i}" aria-label="删除音色组${i+1}">×</button></div>`).join('')}${p.groups.length<16?'<button data-add-group aria-label="添加音色组">＋</button>':''}</div>
  <div class="stage-layers">${g.layers.map((l,i)=>layerCard(l,i,g)).join('')}${g.layers.length<3?layerCard(null,g.layers.length,g):''}</div>
  </div>`;
  q('.stage-groups',editor).scrollLeft=scroll;q('[role=tab][aria-selected=true]',editor)?.scrollIntoView({block:'nearest',inline:'nearest'});
  q('#stage-name',editor).oninput=e=>{p.name=e.target.value;changed(false);};
- q('[data-done]',editor).onclick=confirmClose;
- q('[data-rename]',editor).onclick=()=>{q('#stage-name',editor).focus();q('#stage-name',editor).select();};
+ q('#stage-name',editor).onblur=e=>{e.target.readOnly=true;};
+ q('[data-done]',editor).onclick=()=>{if(confirmClose()!==false&&planBy(p.id))load(p,Math.min(editGroup,p.groups.length-1));};
+ q('[data-rename]',editor).onclick=()=>{q('#stage-name',editor).readOnly=false;q('#stage-name',editor).focus();q('#stage-name',editor).select();};
  for(const b of qa('[data-remove-group]',editor))b.onclick=()=>removeGroup(+b.dataset.removeGroup);
  for(const btn of qa('[data-group]',editor))btn.onclick=()=>{editGroup=+btn.dataset.group;drawEditor();load(p,editGroup,true);};
  const add=q('[data-add-group]',editor);if(add)add.onclick=()=>{p.groups.push(makeGroup());editGroup=p.groups.length-1;changed(false);drawEditor();};
@@ -146,13 +147,14 @@ const switches=document.createElement('footer');switches.className='stage-switch
 let keyLearn=0;
 function switchSettings(){
  const mode=store.controlMode||'channel';
- switches.innerHTML='<label>秒切方式 <select id="stage-switch">'+chooseOpts([['channel','CH 通道'],['pedal','MIDI 脚踏'],['keyboard','键盘']],mode)+'</select></label>';
+ switches.innerHTML='<label>秒切方式 <select id="stage-switch">'+chooseOpts([['manual','手动切换'],['channel','CH 通道'],['pedal','MIDI 脚踏'],['keyboard','键盘']],mode)+'</select></label>';
  if(mode==='pedal')switches.insertAdjacentHTML('beforeend',pedalRow({switchMode:mode}));
+ if(mode==='keyboard')switches.insertAdjacentHTML('beforeend','<span>关联按键</span>');
  if(mode==='keyboard')for(const [dir,label,key] of [[-1,'上一组','prevKey'],[1,'下一组','nextKey']]){
-  const button=document.createElement('button');button.textContent=keyLearn===dir?'请按键':label+' · '+(store[key]||(dir<0?'ArrowLeft':'ArrowRight'));button.onclick=()=>{keyLearn=dir;switchSettings()};switches.append(button);
+  const button=document.createElement('button');button.textContent=keyLearn===dir?'请按键':label+' · '+({'ArrowLeft':'←','ArrowRight':'→','ArrowUp':'↑','ArrowDown':'↓','Space':'空格'}[store[key]]||store[key]?.replace(/^Key|^Digit/,'')||(dir<0?'←':'→'));button.onclick=()=>{keyLearn=dir;switchSettings()};switches.append(button);
  }
- q('#stage-switch',switches).onchange=e=>{keyLearn=0;store.controlMode=e.target.value;persist();applyControlMode();switchSettings()};
- const device=q('#stage-pedal-device',switches);if(device)device.onchange=e=>{store.pedal=e.target.value;persist();applyControlMode()};
+ q('#stage-switch',switches).onchange=e=>{keyLearn=0;store.controlMode=e.target.value;persist();applyControlMode();switchSettings();refreshPlayer()};
+ const device=q('#stage-pedal-device',switches);if(device)device.onchange=e=>{store.pedal=e.target.value;pedalTarget=0;persist();applyControlMode();switchSettings()};
  for(const b of qa('[data-learn]',switches))b.onclick=()=>{if(!store.pedal)return toast('请先选择 MIDI 脚踏');pedalTarget=+b.dataset.learn;nativeEvent('stagePedalLearn',{direction:pedalTarget});switchSettings()};
 }
 function applyControlMode(){
@@ -201,6 +203,68 @@ function setMode(next){
  showPage(mode==='show'?'plans':'play');
 }
 function windowMode(compact){controls();if(!compact && desiredFull){const next=desiredFull;desiredFull='';queueMicrotask(()=>showPage(next==='show'?'plans':'play'));}compactList();}
+const mainArtFit={
+ "instrument_tenor_trombone.png": [
+  1.0,
+  -2.69
+ ],
+ "instrument_bass_trombone.png": [
+  1.0,
+  -2.69
+ ],
+ "instrument_flute.png": [
+  1.0,
+  -1.8
+ ],
+ "instrument_sf2_whistle.png": [
+  1.0,
+  -10.77
+ ],
+ "instrument_sf2_panflute.png": [
+  1.0,
+  -3.59
+ ],
+ "instrument_violin.png": [
+  0.94,
+  -7.18
+ ],
+ "instrument_cello.png": [
+  1.0,
+  -2.69
+ ],
+ "instrument_sf2_accordion.png": [
+  1.0,
+  -6.29
+ ],
+ "instrument_kong_erhu.png": [
+  0.9,
+  -14.37
+ ],
+ "instrument_kong_banhu.png": [
+  1.0,
+  -7.18
+ ],
+ "instrument_kong_hulusi.png": [
+  0.7,
+  -12.57
+ ],
+ "instrument_kong_dizi.png": [
+  1.0,
+  -5.39
+ ],
+ "instrument_kong_suona.png": [
+  1.0,
+  -5.39
+ ],
+ "instrument_kong_liuqin.png": [
+  0.94,
+  -7.18
+ ],
+ "instrument_kong_pipa.png": [
+  0.97,
+  -13.47
+ ]
+};
 function refreshPlayer(){
  const p=planBy(currentId),g=p?.groups[currentGroup];document.body.classList.toggle('stage-loaded',!!g);
  q('.instrument-heading > div > p').textContent=g?'当前音色组':'当前音色';
@@ -217,15 +281,25 @@ function refreshPlayer(){
  q('#sound-name').textContent=`音色组${currentGroup+1} · ${nameOf(g.layers[0].tone)}`;
  const media=tones().find(([i])=>i===g.layers[0].tone);
  showInstrumentArtwork('',media?.[1]||'',g.layers[0].tone);
- for(const l of g.layers.slice(1))if(l.tone){const badge=document.createElement('span');badge.textContent=nameOf(l.tone);detail.append(badge);}
+ const file=q('#instrument-picture').getAttribute('src')?.split('/').pop();
+ const [scale,offset]=mainArtFit[file]||[1,0];
+ detail.parentElement.style.setProperty('--main-size',scale);
+ detail.parentElement.style.setProperty('--main-offset',offset+'%');
+ for(const [index,layer] of g.layers.slice(1).entries()){
+  if(!layer.tone)continue;
+  const orb=document.createElement('figure');orb.className='aux-orb aux-orb-'+index;
+  const art=window.FENGYIN_TONE_MEDIA[layer.tone.replace(/^builtin:/,'')]?.artwork;
+  if(art){const img=new Image();img.src='../assets/instruments/'+art;img.alt='';orb.append(img);}
+  const label=document.createElement('figcaption');label.textContent=nameOf(layer.tone);orb.append(label);detail.append(orb);
+ }
  for(const [id,d] of [['#favorite-prev',-1],['#favorite-next',1]]){
-  const b=q(id);b.hidden=false;b.disabled=p.groups.length<2;b.setAttribute('aria-label',d<0?'上一个音色组':'下一个音色组');
+  const b=q(id);b.hidden=store.controlMode!=='manual';b.disabled=b.hidden||p.groups.length<2;b.setAttribute('aria-label',d<0?'上一个音色组':'下一个音色组');
  }
  q('#performance-favorite').hidden=true;updateTransposeDisplay(g.key);
  q('#master-volume').value=String(p.volume);q('#master-volume-value').textContent=p.volume+'%';
 }
 for(const [id,d] of [['#favorite-prev',-1],['#favorite-next',1]])q(id).addEventListener('click',e=>{
- const p=planBy(currentId);if(!p)return;e.stopImmediatePropagation();const next=(currentGroup+d+p.groups.length)%p.groups.length;
+ const p=planBy(currentId);if(!p)return;e.stopImmediatePropagation();if(store.controlMode!=='manual')return;const next=(currentGroup+d+p.groups.length)%p.groups.length;
  if(p.groups[next].layers[0]?.tone)load(p,next);
 },true);
 function groupState(id,index){
@@ -244,7 +318,7 @@ backend?.addEventListener('stageProgress',r=>{
  if(label)label.textContent='正在加载 '+r.done+' / '+r.total;
 });
 backend?.addEventListener('stageResult',r=>{
- live.textContent=r.ok?'':r.message;const field=q('[data-status]',editor);if(field)field.textContent=r.ok?'':r.message;
+ live.textContent=r.ok?'':r.message;const field=q('[data-status]',editor);if(field)field.textContent=r.ok?'当前音色组可试听':r.message;
  loadingId='';if(!r.ok){renderList();toast(r.message);return;}
  groupState(r.id,r.group);renderList();compactList();refreshPlayer();
 });

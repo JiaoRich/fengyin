@@ -127,7 +127,7 @@ def decode_artwork(profile):
 
 
 TONES = [("口琴", "builtin:sf2-harmonica"), ("排箫", "builtin:sf2-panflute"), ("肯萨", "builtin:kontakt-kensa")]
-PROFILE = "FengYinPerformanceTest"
+PROFILE = "FengYin"
 
 
 def prepare_stage_sounds():
@@ -184,6 +184,7 @@ def stage_workflow(app, profile, boot):
 
     if boot == 0:
         app.click(auto_id="stage-new")
+        app.click("修改方案名称")
         name = app.control("演出方案名称", role="Edit")
         name.iface_value.SetValue("Stage2")
         until("plan name committed", lambda: plans()[0]["name"] == "Stage2")
@@ -216,6 +217,10 @@ def stage_workflow(app, profile, boot):
         return False
     outcome = until("actual project playback or explicit native no-device result", load_outcome, 180)
     if outcome == "playing":
+        switch = app.control(auto_id="stage-switch", role="ComboBox")
+        switch.set_focus()
+        switch.type_keys("{HOME}{ENTER}")
+        until("manual switch mode saved", lambda: json.loads(store_file.read_text(encoding="utf-8-sig")).get("controlMode") == "manual")
         app.click("◉ 开始演出")
         app.control("音色组1 · 手风琴", role="Text")
         app.control("口琴", role="Text")

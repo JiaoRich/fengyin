@@ -1,5 +1,6 @@
 #pragma once
 #include <fluidsynth.h>
+#include "Sf2VelocityRegions.h"
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -45,6 +46,7 @@ public:
     }
     std::vector<Preset> load(const std::string& utf8Path)
     {
+        layeredPresets = velocityRegionPresets(utf8Path);
         soundfont = fluid_synth_sfload(synth.get(), utf8Path.c_str(), 0);
         if (soundfont < 0) throw std::runtime_error("Cannot load SoundFont");
         auto* sf = fluid_synth_get_sfont_by_id(synth.get(), soundfont);
@@ -63,12 +65,14 @@ public:
     {
         if (bank < 0 || bank > 16383 || program < 0 || program > 127 || bend < 0 || bend > 24) return false;
         if (fluid_synth_program_select(synth.get(), 0, soundfont, bank, program) != FLUID_OK) return false;
+        velocityRegions = layeredPresets.count(bank * 128 + program) != 0;
         bendRange = bend; reset(bend);
         return true;
     }
     void reset(int bend = 2) noexcept
     {
         bendRange = bend;
+        previousVelocity = -1; repeatedVelocity = 0;
         fluid_synth_all_sounds_off(synth.get(), 0);
         fluid_synth_cc(synth.get(), 0, 121, 0);
         fluid_synth_cc(synth.get(), 0, 64, 0);
@@ -86,9 +90,18 @@ public:
         const int a = size > 1 ? bytes[1] & 127 : 0, b = size > 2 ? bytes[2] & 127 : 0;
         if (kind == 0x90 && size == 3) {
             if (b) {
-                // Stable medium-strong sample layer. Tiny first-note velocity
-                // must not lock an otherwise growing breath near silence.
-                fluid_synth_noteon(synth.get(), 0, a, 100);
+                int attack = 100;
+                if (velocityRegions) {
+                    // A constant-velocity wind controller can still articulate
+                    // finger changes using the most recent breath. Do not wait
+                    // for a later CC before starting the first note.
+                    if (b != previousVelocity) repeatedVelocity = 0;
+                    else repeatedVelocity = std::min(8, repeatedVelocity + 1);
+                    previousVelocity = b;
+                    attack = repeatedVelocity >= 7 && targetBreath > 0.f
+                        ? std::clamp(int(std::lround(targetBreath * 127.f)), 1, 127) : b;
+                }
+                fluid_synth_noteon(synth.get(), 0, a, attack);
                 softenNewNote(a);
             }
             else fluid_synth_noteoff(synth.get(), 0, a);
@@ -181,6 +194,9 @@ private:
     struct SynthDeleter { void operator()(fluid_synth_t* p) const { delete_fluid_synth(p); } };
     std::unique_ptr<fluid_settings_t, SettingsDeleter> settings;
     std::unique_ptr<fluid_synth_t, SynthDeleter> synth;
+    std::set<int> layeredPresets;
+    bool velocityRegions = false;
+    int previousVelocity = -1, repeatedVelocity = 0;
     int soundfont = -1;
     int bendRange = 2;
     int rampSamples = 1, breathRemaining = 0;

@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$Version = "1.1.50",
+    [string]$Version = "1.2.0",
     [switch]$SkipInstaller
 )
 
@@ -325,4 +325,4 @@ Invoke-Checked "中文安装包生成" {
         (Join-Path $ProjectRoot "installer\FengYin.iss")
 }
 
-Write-Host "完成：$InstallerDir\风吟演出测试版2-$Version-Windows-x64.exe" -ForegroundColor Green
+Write-Host "完成：$InstallerDir\风吟-$Version-Windows-x64.exe" -ForegroundColor Green

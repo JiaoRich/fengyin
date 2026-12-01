@@ -56,7 +56,7 @@ void StageSession::installOnDevice(std::shared_ptr<StageBank> next, int first, j
     }
     if(next)next->stop();
 }
-void StageSession::clear(juce::AudioDeviceManager& devices)
+std::shared_ptr<StageBank> StageSession::detachBank(juce::AudioDeviceManager& devices)
 {
     std::shared_ptr<StageBank> old;
     {
@@ -67,7 +67,11 @@ void StageSession::clear(juce::AudioDeviceManager& devices)
         index.store(0);
         rangeWarning.store(-1);
     }
-    if (old) old->stop();
+    return old;
+}
+void StageSession::clear(juce::AudioDeviceManager& devices)
+{
+    if (auto old=detachBank(devices)) old->stop();
 }
 void StageSession::deviceStarted(juce::AudioIODevice* device) { if(live) live->prepare(device); }
 void StageSession::deviceStopped() { if(live) live->stop(); }

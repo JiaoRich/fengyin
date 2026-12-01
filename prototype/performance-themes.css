@@ -161,3 +161,31 @@ body .status-dot{background:var(--slider);box-shadow:none!important}
 body .visualizer .spectrum-body{overflow:hidden}
 body .app-shell :is(.green,.amber,.warning,.error,.readout strong,.latency-pill){color:var(--text)!important}
 body .app-shell :is(.preset-grid,.stage-switches) button:focus-visible{outline:2px solid var(--slider);outline-offset:2px}
+
+#preset-grid .card-drag-handle{width:38px!important;height:38px!important;touch-action:none;cursor:grab}
+#preset-grid .tone-drag-slot{opacity:.25;border-style:dashed}
+body .tone-drag-ghost{position:fixed!important;left:0;top:0;margin:0;z-index:99999;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:12px;display:grid;place-items:center;box-shadow:0 8px 24px #0004}
+.tone-drag-ghost :is(button,span,small){display:none}
+body .favorite-load,body .favorite-load *{font-weight:500!important}
+body #stage-name{background:transparent!important;border:0!important;box-shadow:none!important}
+#stage-editor[open] .stage-edit-shell{gap:clamp(12px,3vh,34px)}
+body #stage-list{grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;min-height:0;overflow:auto}
+body #stage-list .stage-plan-card{min-width:0;height:110px}body .stage-select strong{font-size:clamp(17px,1.5vw,23px)}
+body #stage-editor .stage-groups{gap:9px}body #stage-editor .stage-group-slot{border:1px solid var(--line);border-radius:10px}body #stage-editor .stage-group-slot button{border:0;background:transparent}
+body #stage-aux-bubbles{position:absolute;inset:0;pointer-events:none;display:block;background:transparent}
+#stage-aux-bubbles .aux-orb{position:absolute;bottom:12%;width:clamp(42px,24%,90px);aspect-ratio:1;border-radius:50%;margin:0;display:grid;place-items:center;background:radial-gradient(ellipse at 27% 17%,#fff9,transparent 10%),radial-gradient(circle,transparent 59%,#eee1c830 69%,#fff6 74%,transparent 80%);box-shadow:inset 1px 1px 2px #fff8,inset -2px -3px 5px #78677054}
+.aux-orb-0{right:1%}.aux-orb-1{left:1%}#stage-aux-bubbles img{width:70%;height:70%;object-fit:contain}#stage-aux-bubbles figcaption{position:absolute;top:101%;text-align:center;color:var(--text);font-size:12px;width:125%}
+body #page-play :is(.video-card,.visualizer,.action-bar){background:color-mix(in srgb,var(--panel) 85%,transparent)!important}
+body #page-play :is(.video-empty,.video-topline,.video-controls,.spectrum-body,.lower-stage){background:transparent!important}
+body:not(.compact-mode) #master-volume-value{display:inline!important}body .global-controls{gap:18px!important}body .global-control{gap:5px!important}
+[data-theme=mountain]{--staff-latest:#f1cc8f}[data-theme=dunhuang]{--staff-latest:#ffe0a6}[data-theme=midnight]{--staff-latest:#f1d4a9}[data-theme=rain]{--staff-latest:#e1f6dc}[data-theme=begonia]{--staff-latest:#ffe4cf}
+body .visualizer .spectrum-body:before{transition:opacity .4s}
+body:not(.staff-breath-active) .visualizer .spectrum-body:before{opacity:0;animation:none}
+body .stage-switches{column-gap:22px;align-items:center}
+body .stage-switches :is(button,select){border-radius:9px;padding:6px 10px}
+body #page-plans.active{height:calc(100dvh - 112px);overflow:hidden;min-height:0}
+body #page-plans>.panel{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+body #page-wind :is(.status-badge,.status-text,.detected,.connected,.success){color:var(--text)!important}
+
+body.stage-loaded .performance-card:has(#stage-aux-bubbles:not(:empty)) .instrument-picture{max-height:none;transform:translateY(var(--main-offset,0%)) scale(var(--main-size,1))}
+body #stage-aux-bubbles:empty{display:none}
