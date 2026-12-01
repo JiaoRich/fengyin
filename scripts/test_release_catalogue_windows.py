@@ -29,9 +29,7 @@ def until(description, operation, timeout=45):
 
 class AppWindow:
     def __init__(self, exe, cwd):
-        env = os.environ.copy()
-        env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=19281"
-        self.process = subprocess.Popen([str(exe)], cwd=cwd, env=env)
+        self.process = subprocess.Popen([str(exe)], cwd=cwd)
         self.desktop = Desktop(backend="uia")
 
     def document(self):
@@ -154,13 +152,15 @@ def stage_workflow(app, profile, boot):
         return json.loads(store_file.read_text(encoding="utf-8-sig"))["plans"]
 
     def choose(group, layer, stable_id, label):
-        # Drive the native HTML select in the running production WebView2.
-        with sync_playwright() as runner:
-            browser = runner.chromium.connect_over_cdp("http://127.0.0.1:19281")
-            page = next(page for context in browser.contexts for page in context.pages
-                        if page.locator("#stage-name").count())
-            box = page.get_by_role("combobox", name=label, exact=True)
-            box.select_option(value="builtin:" + stable_id)
+        # The shipping select has a placeholder followed by the ordered built-in
+        # media keys. Exercise its actual keyboard navigation, then check storage.
+        from pywinauto.keyboard import send_keys
+        source = (profile / "web-runtime" / "prototype" / "app.js").read_text(encoding="utf-8-sig")
+        media, _ = json.JSONDecoder().raw_decode(source.split("window.FENGYIN_TONE_MEDIA = ", 1)[1])
+        index = list(media).index(stable_id) + 1
+        box = app.control(label, role="ComboBox")
+        box.click_input()
+        send_keys("{HOME}" + "{DOWN}" * index + "{ENTER}", pause=.03)
         until(label + " " + stable_id, lambda:
               plans()[0]["groups"][group]["layers"][layer]["tone"] == "builtin:" + stable_id)
 
