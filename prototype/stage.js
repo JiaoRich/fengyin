@@ -268,8 +268,9 @@ const mainArtFit={
 function refreshPlayer(){
  const p=planBy(currentId),g=p?.groups[currentGroup];document.body.classList.toggle('stage-loaded',!!g);
  q('.instrument-heading > div > p').textContent=g?'当前音色组':'当前音色';
- detail.replaceChildren();
  if(!g){
+  if(detail.childElementCount)detail.replaceChildren();
+  delete detail.dataset.signature;
   if(ordinaryVolume!==null){
    q('#master-volume').value=ordinaryVolume;q('#master-volume-value').textContent=ordinaryVolume+'%';ordinaryVolume=null;
    q('#favorite-prev').setAttribute('aria-label','上一个收藏音色');q('#favorite-next').setAttribute('aria-label','下一个收藏音色');
@@ -285,12 +286,16 @@ function refreshPlayer(){
  const [scale,offset]=mainArtFit[file]||[1,0];
  detail.parentElement.style.setProperty('--main-size',scale);
  detail.parentElement.style.setProperty('--main-offset',offset+'%');
+ const signature=JSON.stringify(g.layers.slice(1).map(layer=>[layer.tone,nameOf(layer.tone)]));
+ if(detail.dataset.signature!==signature){
+ detail.dataset.signature=signature;detail.replaceChildren();
  for(const [index,layer] of g.layers.slice(1).entries()){
   if(!layer.tone)continue;
   const orb=document.createElement('figure');orb.className='aux-orb aux-orb-'+index;
   const art=window.FENGYIN_TONE_MEDIA[layer.tone.replace(/^builtin:/,'')]?.artwork;
   if(art){const img=new Image();img.src='../assets/instruments/'+art;img.alt='';orb.append(img);}
   const label=document.createElement('figcaption');label.textContent=nameOf(layer.tone);orb.append(label);detail.append(orb);
+ }
  }
  for(const [id,d] of [['#favorite-prev',-1],['#favorite-next',1]]){
   const b=q(id);b.hidden=store.controlMode!=='manual';b.disabled=b.hidden||p.groups.length<2;b.setAttribute('aria-label',d<0?'上一个音色组':'下一个音色组');
@@ -300,7 +305,7 @@ function refreshPlayer(){
 }
 for(const [id,d] of [['#favorite-prev',-1],['#favorite-next',1]])q(id).addEventListener('click',e=>{
  const p=planBy(currentId);if(!p)return;e.stopImmediatePropagation();if(store.controlMode!=='manual')return;const next=(currentGroup+d+p.groups.length)%p.groups.length;
- if(p.groups[next].layers[0]?.tone)load(p,next);
+ if(p.groups[next].layers[0]?.tone)nativeEvent('stageGroup',{group:next});
 },true);
 function groupState(id,index){
  const [base,partial]=String(id||'').split('@');currentId=base;currentGroup=partial===undefined?Number(index)||0:Number(partial);
@@ -315,7 +320,11 @@ backend?.addEventListener('bendRangeResult',r=>{
 backend?.addEventListener('stageProgress',r=>{
  const card=qa('#stage-list .stage-plan-card').find(el=>el.dataset.id===loadingId);
  const label=card?.querySelector('[data-load] small');
- if(label)label.textContent='正在加载 '+r.done+' / '+r.total;
+ if(label){
+  label.textContent='正在加载 '+r.done+' / '+r.total;
+  const bar=card.querySelector('progress')||document.createElement('progress');
+  bar.max=Math.max(1,r.total);bar.value=r.done;bar.setAttribute('aria-label','加载进度');label.after(bar);
+ }
 });
 backend?.addEventListener('stageResult',r=>{
  live.textContent=r.ok?'':r.message;const field=q('[data-status]',editor);if(field)field.textContent=r.ok?'当前音色组可试听':r.message;

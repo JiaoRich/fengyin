@@ -10,6 +10,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   window.__JUCE__={backend:{addEventListener(k,f){const last=window.listeners[k];window.listeners[k]=v=>{last?.(v);f(v);};},emitEvent(k,v){
    window.events.push([k,v]);if(k==='stageStoreRead')queueMicrotask(()=>window.listeners.stageStored(JSON.parse(localStorage.getItem('stage-fixture')||'null')));
    if(k==='stageStoreWrite')localStorage.setItem('stage-fixture',JSON.stringify(v));
+   if(k==='stageGroup')queueMicrotask(()=>window.listeners.stageResult({id:JSON.parse(localStorage.getItem('stage-fixture')).plans[0].id,group:v.group,ok:true}));
    if(k==='stageLoad')queueMicrotask(()=>window.listeners.stageResult({id:v.plan.id,group:v.group,ok:true}));
    if(k==='setCompactMode')queueMicrotask(()=>window.listeners.windowModeChanged(v.compact));
   }}};

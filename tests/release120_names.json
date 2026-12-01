@@ -1,0 +1,82 @@
+{
+  "dj-source-02": {
+    "current": "889f0884e92b0bda9ac7ce22ff1acf4b79ef0ecfccef637e3fb6f8937b588b38",
+    "previous": "a495360559da09565478dc20dc06debdbc2e13e980fd45782fdbbbaabd0807fe",
+    "previousXml": "d6ed823ee15adfc81158ba25dbd9b0b0aa93a0417a73b307bd2288309e5d561a"
+  },
+  "dj-source-03": {
+    "current": "9dbe7a47d7239eb9ff3a3ed29950fe501b4a7689bee488bf499fa84864568198",
+    "previous": "afb24401c32af57014d0867656ceb4f192276d2d46459ca722bcc832d2a8b860",
+    "previousXml": "8c2a7bc736ae99dff3316e39aba52675d249feeedba63e2841882814ad7fbf52"
+  },
+  "dj-source-05": {
+    "current": "a34ffe907df3fae0b679f8a88dfeb9c30e6ef9257d92ce0c514eb759955782dd",
+    "previous": "bd3b96d2ceb770da3b52f17fd5d44815076b3173b72eff5149529f5c07c79425",
+    "previousXml": "d26da0a4a2609c3b0771db7d9a35567b0e53c543e82250d711722ecbfa839ec3"
+  },
+  "dj-source-06": {
+    "current": "19bce30e266c7373f1c1b1e3c9dd3a603ea0cefd21e5e11d0aaebb326fd46b85",
+    "previous": "f0798f656c1172568ff1ade196dfb8f2e7f5fa87a4fb983a783bd45fd2d8a8b5",
+    "previousXml": "b86898672fd659125a415730c513ec4d0ce2b6c2a63cb1b4bb23848e754b37c8"
+  },
+  "dj-source-07": {
+    "current": "94c67395f762b16699792c2fb68fd2dcc99bab02ff9a49ed00df086eb7cdcf45",
+    "previous": "64730b254af0fab378eb87aecf70fa71475ffe859fce9417cca1f5a2fd70f9e9",
+    "previousXml": "df3bf51491f30f050b5d9e7ba0d9580e926b5844a4faa6e87e593a3021460b2c"
+  },
+  "dj-source-10": {
+    "current": "e5078e80b676f0368ca0aec9105f2b44410ce44ff75de8c8f4a6b4cec47efd28",
+    "previous": "0d45c00556330e31115fe95dc72f5357b276708c99e7710290ca93c9835f4137",
+    "previousXml": "4dad66a799135f9aa4dc82a83fe119a4c57916e414cb1941c75cc7288762567b"
+  },
+  "dj-source-13": {
+    "current": "e1b6ae502a5f6da913e88e62bd35b78fd546acf6a53437d342c52c330cb80ed6",
+    "previous": "e39d49275a23e5c9ec283027efd57a488771c8620df68dd221c4dd5965e8679d",
+    "previousXml": "ea574a23f164093d39e3dcce97e3cb3a8c7023c2ef837760e143a927c61fb8b0"
+  },
+  "dj-source-14": {
+    "current": "ab9831dc4cbc28f457c7623cae0f6fa8b4e55268a3966b8cd8409dc8fce74787",
+    "previous": "69cd94e5c286700bb5b1631b95dbd13eb8e8d8f19a7c9f76904b8530430f8571",
+    "previousXml": "68828c13a8f72625947a847fa10059ae6862ee84bb695242e199c0f892319ea9"
+  },
+  "dj-source-15": {
+    "current": "5c7dc256079baaffcec40cba935ce1beadf99ae0ea4ff1fe321d416ed61e3ac5",
+    "previous": "a113e3a2778fc8a098aeb8de9ad7102f40fc7a38a6ee30f06d9d1ad7755b5610",
+    "previousXml": "c81e27894efb83e29e1f55f77425cb3f57f2eea415d9ef7d87a5438712c503cb"
+  },
+  "dj-source-16": {
+    "current": "5966353ec56b835c6a0b025250214ed390c20059eddd29c97c315b66a80fd4e2",
+    "previous": "cbdc7b0e94400376582795dc4e05e8eabb75bce469b4a1059c7de30720a5ebd3",
+    "previousXml": "ed7b13447fbb8157dc9c58facb9c3c6ac4243c445592aa5ab34414b2c33c9f94"
+  },
+  "dj-source-18": {
+    "current": "f552a2d55324116a1940fff3456e36ad6a268c8041f68b4d44e290db139f8ee1",
+    "previous": "fc0ce78ecb0535666a2ba07d831ef61718ed723ee35a9cf84e8a2138b902e0e8",
+    "previousXml": "f1e4bf7e223a15530aa72245beb38fcc021ef84f913083c42e5156928ab7b02b"
+  },
+  "dj-source-19": {
+    "current": "0177265ddf86219bfefc56acbc92ad1ce9ddfcb2c3ab3a9ea7cac074eaf48b94",
+    "previous": "951759a227bef6f26b28acf5ed4e4042f20f5a8aa9cb6e4698618023cba11e01",
+    "previousXml": "90a1f28f66d1cc0734a9d61fe97d0b6655d6dd1a282bbe7b6c82fddd8a45f3b9"
+  },
+  "dj-source-20": {
+    "current": "c2923c58498de24a5c412f243fe01a4f38abeaa73f92440f39da95591b40108b",
+    "previous": "f9cabd25af8e4ce67a2d85f3edbf4f3a390299905828bb6525c08cb840bee10f",
+    "previousXml": "2803310e5b6e972084843b716c411e4f061bd00d1437a5c524965e034502e19e"
+  },
+  "dj-source-27": {
+    "current": "aa1ebdd9a4d00c8066a6219f4ba16ac03c99a0a163c74ab120ee14150e86d3ca",
+    "previous": "f2b409c10a0167f1ae700bc9211c399c52371f478a24cf63dffb95d498e74889",
+    "previousXml": "60257e3bcfde835bfeafa7a95fce6d8ad9cecf2f90dc03ed138525847db3d44d"
+  },
+  "dj-source-28": {
+    "current": "668c7b359a59b6f96df894f1d19e2c8bb868a8c5c2285f51596279f134028191",
+    "previous": "11c35cc5f5d15c2aabab88412710ee5f00b0980ba8ae6393f4bd3d096e253e5d",
+    "previousXml": "ddf4df44c0556fb16a9f134e4c996e12cff46ad7cdd21f37433e91d3d6507549"
+  },
+  "dj-source-35": {
+    "current": "eb4268b783fac51d194672f973cc8a9abb45f3f051ce8ceb7c6d0d0236d8e72c",
+    "previous": "422c35b58bbf26dec0ab6cc0ecb293b5c5608a574874b8ef284dca0b72eeb1c7",
+    "previousXml": "0b85efb9d156027134a8d785a2acf95e32b0f8dfbb5b5e578727b5052ad3cf7d"
+  }
+}

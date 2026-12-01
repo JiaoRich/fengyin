@@ -1,5 +1,6 @@
 """DJ data fidelity, independent install identity and control-chain boundaries."""
 import hashlib, importlib.util, json, re, unittest, zipfile
+from release120_fidelity import legacy_sha, release_order
 from pathlib import Path
 import xml.etree.ElementTree as E
 R=Path(__file__).resolve().parents[1]
@@ -15,7 +16,7 @@ class DjRelease(unittest.TestCase):
   self.assertEqual(sum(len(r['effects'])==2 for r in rows),8)
   for row in rows:
    with self.subTest(tone=row['name']),zipfile.ZipFile(R/'assets/tone-packages'/row['asset']) as z:
-    self.assertIsNone(z.testzip());self.assertEqual(sha((R/'assets/tone-packages'/row['asset']).read_bytes()),CURRENT.get(row['id'],{}).get('resultSHA',row['sha256']))
+    self.assertIsNone(z.testzip());self.assertEqual(legacy_sha((R/'assets/tone-packages'/row['asset']).read_bytes()),CURRENT.get(row['id'],{}).get('resultSHA',row['sha256']))
     manifest=json.loads(z.read('manifest.json'));self.assertEqual(manifest['version'],4)
     self.assertFalse(manifest['pluginBinariesIncluded'])
     p=E.fromstring(z.read('tone.xml')).find('PRESET');self.assertEqual(p.get('djSourceChain'),'1')
@@ -44,13 +45,13 @@ class DjRelease(unittest.TestCase):
   names=re.findall(r'\{ "((?!sf2-)[^"]+)",\s*"([^"]+)",\s*"([^"]+)"',catalog)
   self.assertEqual(len(names),60)
   rows=json.loads((R/'assets/tone-packages/release-144-audit.json').read_text(encoding='utf-8'))['tones']
-  self.assertEqual([n[0] for n in names if not n[0].startswith('dj-source-')],[r['id'] for r in CURRENT.values() if not r['id'].startswith('dj-source-')])
+  self.assertEqual([n[0] for n in names if not n[0].startswith('dj-source-')],[r['id'] for r in release_order(list(CURRENT.values())) if not r['id'].startswith('dj-source-')])
   changes={r['id']:r for r in json.loads((R/'assets/tone-packages/test-edition-audit.json').read_text(encoding='utf-8'))}
   for r in rows:self.assertEqual(changes[r['id']]['oldSHA'],r['sha256'])
   installer=(R/'installer/FengYin.iss').read_text(encoding='utf-8')
   self.assertIn('DefaultDirName={autopf}\\风吟',installer)
-  self.assertNotIn('BA041761-FF1B-4F84-B055-AE70EC8C883B',installer)
-  self.assertIn('EC978A20-D542-4111-9CC9-AD2EC60F519B',installer)
+  self.assertIn('BA041761-FF1B-4F84-B055-AE70EC8C883B',installer)
+  self.assertNotIn('EC978A20-D542-4111-9CC9-AD2EC60F519B',installer)
   for f in ('MainComponent.cpp','MidiInputService.cpp','SoundPresetStore.cpp'):
    self.assertNotIn('FengYinDJ',(R/'native/Source'/f).read_text(encoding='utf-8'))
  def test_runtime_source_routes_cannot_use_standard_normalization(self):

@@ -189,3 +189,10 @@ body #page-wind :is(.status-badge,.status-text,.detected,.connected,.success){co
 
 body.stage-loaded .performance-card:has(#stage-aux-bubbles:not(:empty)) .instrument-picture{max-height:none;transform:translateY(var(--main-offset,0%)) scale(var(--main-size,1))}
 body #stage-aux-bubbles:empty{display:none}
+
+body:is([data-theme=begonia],[data-theme=dunhuang]) .visualizer .spectrum-body::before{display:none}
+body #page-play video:not([src]){background:transparent!important}
+body #page-wind :is(.green,.positive,.ready,.latency-value,.learning,.midi-ok){color:var(--slider)!important}
+.stage-plan-card progress{width:65%;height:4px;accent-color:var(--slider)}
+body .stage-switches label{display:inline-flex;align-items:center;gap:8px}
+body #page-wind :is(button,span,b,small,strong,p,i,label,em){color:var(--text)}

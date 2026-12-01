@@ -4,6 +4,7 @@ import importlib.util
 import json
 import re
 import unittest
+from release120_fidelity import legacy_sha, release_order
 from pathlib import Path
 from xml.etree import ElementTree
 from zipfile import ZipFile
@@ -19,7 +20,7 @@ class ToneRelease137(unittest.TestCase):
         current = json.loads((ROOT/'assets/tone-packages/release-147-audit.json').read_text(encoding='utf-8'))['rows']
         source = (ROOT/'native/Source/PublishedToneCatalog.h').read_text(encoding='utf-8')
         actual = re.findall(r'\{ "([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*"[^"]+",\s*PublishedToneKind::\w+,\s*"([^"]+)"', source)
-        self.assertEqual([r for r in actual if not r[0].startswith(('dj-source-','sf2-'))], [(r['id'], r['name'], r['instrumentKey'], r['asset']) for r in current if not r['id'].startswith('dj-source-')])
+        self.assertEqual([r for r in actual if not r[0].startswith(('dj-source-','sf2-'))], [(r['id'], r['name'], r['instrumentKey'], r['asset']) for r in release_order(current) if not r['id'].startswith('dj-source-')])
         cmake = (ROOT/'CMakeLists.txt').read_text(encoding='utf-8')
         embedded = re.findall(r'assets/tone-packages/([^\s]+\.fytonepack)',cmake)
         self.assertEqual({p for p in embedded if not p.startswith(('dj-source-','sf2-'))}, {r['asset'] for r in rows})

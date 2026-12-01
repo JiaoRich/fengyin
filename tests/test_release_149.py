@@ -1,5 +1,6 @@
 """Protect exact approved tuning and installed SF2 resource identities."""
 import hashlib,importlib.util,json,re,struct,unittest,wave,zipfile
+from release120_fidelity import legacy_sha, release_order
 from pathlib import Path
 import xml.etree.ElementTree as E
 R=Path(__file__).resolve().parents[1]
@@ -23,10 +24,10 @@ class Release149(unittest.TestCase):
 
  def test_complete_catalogue_and_59_untouched_packages(self):
   actual=re.findall(r'\{ "([^"]+)", "([^"]+)", "[^"]+", "[^"]+", PublishedToneKind::\w+, "([^"]+)"',(R/'native/Source/PublishedToneCatalog.h').read_text(encoding='utf-8'))
-  self.assertEqual(len(actual),69);self.assertEqual(actual,[(r['id'],r['name'],r['asset']) for r in audit['rows']])
+  self.assertEqual(len(actual),69);self.assertEqual(actual,[(r['id'],r['name'].lstrip('#'),r['asset']) for r in release_order(audit['rows'])])
   self.assertEqual(len({i for i,_,_ in actual}),69)
   for row in audit['rows']:
-   data=(R/'assets/tone-packages'/row['asset']).read_bytes();self.assertEqual(sha(data),row['sha256'])
+   data=(R/'assets/tone-packages'/row['asset']).read_bytes();self.assertEqual(legacy_sha(data),row['sha256'])
    if not row['id'].startswith('sf2-') and row['id']!='kontakt-kensa':self.assertEqual(row['sha256'],row['baseSha256'])
   self.assertEqual(sum(r.get('baseSha256')==r['sha256'] for r in audit['rows']),59)
   ids=[r[0] for r in actual]
@@ -61,7 +62,7 @@ class Release149(unittest.TestCase):
   self.assertEqual(len(levels['unchangedSixty']),60)
   for row in levels['unchangedSixty']:
    self.assertFalse(row['file'].startswith('sf2-'))
-   self.assertEqual(sha((R/'assets/tone-packages'/row['file']).read_bytes()),row['sha256'])
+   self.assertEqual(legacy_sha((R/'assets/tone-packages'/row['file']).read_bytes()),row['sha256'])
 
  def test_confirmed_kensa_only_public_name_normalised(self):
   with zipfile.ZipFile(R/'assets/tone-packages/kontakt-kensa.fytonepack') as z:

@@ -3562,7 +3562,28 @@ function acceptStaffNote(state){
   }
   lastStaffSerial=serial;
 }
+function drawStaffBackdrop(time,w,h,ink){
+  if(!(hardwareBreath>0))return;
+  const theme=document.body.dataset.theme;
+  ctx.save();ctx.strokeStyle=ctx.fillStyle=ink;
+  const t=reducedMotion?0:time*.0003;
+  if(theme==='begonia'){
+    for(const [i,center] of [.13,.5,.85].entries()){
+      const phase=(t*.7+i*.37)%1, cx=w*(center+.025*Math.sin(t+i)), cy=h*(.52+.14*Math.cos(i*2));
+      for(let k=0;k<3;k++){
+        const r=(phase+k/3)%1;
+        ctx.globalAlpha=.28*(1-r);ctx.beginPath();ctx.ellipse(cx,cy,4+42*r,1+7*r,0,.15,5.9);ctx.stroke();
+      }
+      ctx.globalAlpha=.28;ctx.beginPath();ctx.ellipse(cx-3,cy-3,4,1.7,-.4,0,7);ctx.fill();
+    }
+  }else if(theme==='dunhuang'){
+    for(let i=0;i<13;i++){ctx.globalAlpha=.035+.025*(i%3);ctx.beginPath();ctx.moveTo(0,h*.7+i*.9);
+      ctx.bezierCurveTo(w*.3,h*(.86+.04*Math.sin(t))+i,w*.62,h*.3+i,w,h*.59+i);ctx.stroke();}
+  }
+  ctx.restore();
+}
 function drawStaff(time,w,h,ink){
+  drawStaffBackdrop(time,w,h,ink);
   const lifetime=8500;
   while(staffNotes.length && time-staffNotes[0].time>lifetime)staffNotes.shift();
   const gap=Math.min(9,h/13),bottom=h*.5+gap*2;

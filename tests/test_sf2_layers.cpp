@@ -29,4 +29,16 @@ int main(int argc,char** argv)
         if(std::abs(loud-hz)>8 || std::abs(quiet-hz)>8)return 1;
         midi(0xb0,11,0);frequency();if(frequency()!=0)return 1;
     }
+    // A controller repeating the same attack still responds to breath on
+    // later finger changes. Once the controller sends a new attack, respect it.
+    voice.reset();
+    for (int i=0;i<10;++i) {
+        midi(0xb0,11,i<8?92:20);
+        midi(0x90,69,70);
+        const auto hz=frequency();
+        if(i>=8 && std::abs(hz-220)>8)return 1;
+        midi(0xb0,120,0);
+    }
+    midi(0x90,69,120);
+    if(std::abs(frequency()-880)>8)return 1;
 }

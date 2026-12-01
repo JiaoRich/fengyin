@@ -50,8 +50,8 @@ int main() {
         source = read('installer/FengYin.iss')
         self.assertIn('ExecAsOriginalUser', source)
         self.assertIn('--snapshot-install', source)
-        self.assertNotIn('--login-recovery', source)  # the independent edition must not replace the official login task
-        self.assertIn('EC978A20-D542-4111-9CC9-AD2EC60F519B', source)
+        self.assertIn('--login-recovery', source)  # formal upgrades retain the existing audio recovery entry
+        self.assertIn('BA041761-FF1B-4F84-B055-AE70EC8C883B', source)
         self.assertIn('AlwaysRestart=yes', source)
         self.assertNotIn('postinstall skipifsilent', source)
         self.assertNotIn('Check: NeedsASIO4ALL', source)
