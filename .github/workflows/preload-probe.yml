@@ -1,0 +1,36 @@
+name: Windows preload probe
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/preload-bench-20261202']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          ref: 9.0.2
+          path: juce-source
+      - shell: pwsh
+        run: |
+          cmake -DJUCE_SOURCE_DIR="$pwd/juce-source" -P scripts/patch-juce-wasapi-raw.cmake
+          if ($LASTEXITCODE) { exit 1 }
+          cmake -S tools/preload-probe -B build -A x64 -DJUCE_DIR="$pwd/juce-source"
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build build --target PreloadProbe --config Release --parallel 4
+          if ($LASTEXITCODE) { exit 1 }
+          mkdir package
+          cp build/Release/PreloadProbe.exe package/
+          cp tools/preload-probe/Start.cmd package/
+          $p = Start-Process ./package/PreloadProbe.exe -WorkingDirectory package -Wait -PassThru
+          if ($p.ExitCode -ne 2) { throw "unexpected preflight result" }
+          if (!(Select-String 'missing_plugin_catalog|wrong_package_count' package/result.csv)) { throw 'preflight record missing' }
+          Remove-Item package/result.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preload-probe-win64
+          path: package
