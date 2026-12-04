@@ -171,7 +171,10 @@ private:
     std::vector<std::shared_ptr<fengyin::StageBank>> retiringStageBanks;
     void releaseNextStageLayer();
     uint64_t stageRequest = 0;
-    float ordinaryGain = .9f;
+    std::unique_ptr<juce::PropertiesFile> performanceSettings;
+    float globalReverb = .2f;
+    void applyGlobalReverb();
+    void setPerformanceVolume(float);
     void loadStagePlan(const juce::var& payload);
     void buildStageLayer(std::shared_ptr<fengyin::StageBank>,int,int,juce::var,uint64_t);
     void sendStageResult(uint64_t,bool,const juce::String&);
@@ -292,7 +295,7 @@ private:
     double performanceNotesStarted=0,performanceNotesNext=0;
     int performanceNote=-1,performanceNoteStep=0;
     double webVideoPosition = 0.0;
-    float webVideoVolume = 1.0f;
+    float webVideoVolume = .72f;
     bool pluginChoicesLoaded = false;
     std::map<juce::String, fengyin::SoundPreset> publishedPresetCache;
     bool containerPrewarmStarted = false;

@@ -45,7 +45,7 @@ assert(!buildTechniquePlan('kong-pipa')[0].pluginSupported);
         self.assertIn("nativeEvent('removeTechniqueMapping',{technique:item.index})",source)
         backend=(ROOT/'native/Source/MainComponent.cpp').read_text(encoding='utf-8').split('.withEventListener("removeTechniqueMapping"',1)[1].split('.withEventListener',1)[0]
         self.assertIn('TechniqueSourceType::none',backend)
-        self.assertIn('TechniqueControlMode::off',backend)
+        self.assertNotIn('mapping.mode=',backend)
         self.assertIn('midi.cancelTechniqueLearn()',backend)
         host=(ROOT/'native/Source/PluginHostEngine.cpp').read_text(encoding='utf-8')
         profile=host.split('void PluginHostEngine::configureKongTechniqueProfile',1)[1].split('void PluginHostEngine::resetPerformance',1)[0]

@@ -27,7 +27,7 @@ for(const key of ['kong-pipa','kong-liuqin','kong-erhu-2','kong-matouqin','kong-
   assert(buildTechniquePlan(key)[2].pluginSupported);
 }
 let p=mergeBackendTechniquePlan('alto-sax',{},[{id:'vibrato',mode:4,sourceType:1,sourceNumber:74},{id:'growl',mode:1,pluginSupported:false}]);
-assert.equal(p[0].mode,'off');assert.equal(p[0].sourceNumber,74);assert(p[1].routeMissing);
+assert.equal(p[0].mode,'off');assert.equal(p[0].sourceNumber,74);assert.equal(p[1].mode,'breath');assert.equal(p[1].pluginSupported,false);
 """
         run=subprocess.run([node,'-e',harness],capture_output=True,text=True,encoding='utf-8')
         self.assertEqual(run.returncode,0,run.stderr)

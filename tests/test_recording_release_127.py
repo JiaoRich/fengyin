@@ -40,6 +40,6 @@ class RecordingRelease127(unittest.TestCase):
         js=read('prototype/app.js')
         self.assertIn("?'toggleScreenRecording':'toggleRecording'",js)
         self.assertIn('screenRecordingBusy=!!state.screenRecordingBusy',js)
-        self.assertIn("saving?'正在保存，请稍等'",js)
+        self.assertIn("saving:'正在保存'",js)
         self.assertNotIn("state.screenRecordingPending?'生成视频'",js)
         self.assertNotIn('screenRecordingBusy=false; // Video recording is withdrawn',js)

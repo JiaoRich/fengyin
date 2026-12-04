@@ -37,6 +37,7 @@ public:
     void setGain(float value) noexcept { gain.store(juce::jlimit(0.0f, 1.5f, value)); }
     void setEqTone(float value) noexcept { eqTone.store(juce::jlimit(-1.0f, 1.0f, value)); }
     void setWarmth(float value) noexcept { warmth.store(juce::jlimit(0.0f, 1.0f, value)); }
+    void setPlaybackReverbOverride(float value) noexcept { playbackReverbOverride.store(value); }
     void setReverbMix(float value) noexcept { reverbMix.store(juce::jlimit(0.0f, 0.6f, value)); }
     void setReverbPreDelay(float ms) noexcept { reverbPreDelayMs.store(std::isfinite(ms)?juce::jlimit(0.0f,80.0f,ms):0.0f); }
     void setInstrumentProfile(InstrumentMixProfile value) noexcept { instrumentProfile.store(static_cast<int>(value)); }
@@ -91,6 +92,7 @@ private:
     static constexpr int fftSize = 1 << fftOrder;
     std::array<float, fifoSize> fifo {};
     std::atomic<std::size_t> writeIndex { 0 }, readIndex { 0 };
+    std::atomic<float> playbackReverbOverride { -1.0f };
     std::atomic<float> gain { 0.8f }, leftPeak { 0.0f }, rightPeak { 0.0f };
     std::atomic<float> eqTone { 0.0f }, reverbMix { 0.0f };
     std::atomic<float> warmth { 0.2f }, styleCompressionThreshold { 0.58f }, styleCompressionRatio { 1.7f };

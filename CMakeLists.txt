@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(FengYin VERSION 1.2.0 LANGUAGES C CXX)
+project(FengYin VERSION 1.2.1 LANGUAGES C CXX)
 option(FENGYIN_ARCHIVED_VIDEO_RECORDING "Build archived video-recording diagnostics, never for release" OFF)
 add_compile_definitions(FENGYIN_RELEASE_VERSION="${PROJECT_VERSION}")
 
@@ -345,6 +345,9 @@ target_include_directories(FengYinLicenseGenerator PRIVATE native/Source)
 target_link_libraries(FengYinLicenseGenerator PRIVATE juce::juce_cryptography)
 
 if(WIN32)
+    target_link_libraries(FengYin PRIVATE crypt32)
+    target_link_libraries(FengYinActivator PRIVATE crypt32)
+    target_link_libraries(FengYinLicenseGenerator PRIVATE crypt32)
     add_subdirectory(native/Recorder)
     # GPU recording remains a separate process, never in the real-time graph.
     add_executable(FengYinScreenCapture native/ScreenCapture/main.cpp)
@@ -573,6 +576,9 @@ if(BUILD_TESTING)
     add_executable(FengYinLicenseTests tests/test_license_service.cpp native/Source/LicenseService.cpp)
     target_include_directories(FengYinLicenseTests PRIVATE native/Source)
     target_link_libraries(FengYinLicenseTests PRIVATE juce::juce_cryptography juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+    if(WIN32)
+        target_link_libraries(FengYinLicenseTests PRIVATE crypt32)
+    endif()
     add_test(NAME license_validation COMMAND FengYinLicenseTests)
 
     add_executable(FengYinActivationRecordTests

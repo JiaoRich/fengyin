@@ -148,6 +148,120 @@ set(header "${JUCE_SOURCE_DIR}/modules/juce_audio_devices/juce_audio_devices.h")
 set(manager "${JUCE_SOURCE_DIR}/modules/juce_audio_devices/audio_io/juce_AudioDeviceManager.cpp")
 set(wasapi "${JUCE_SOURCE_DIR}/modules/juce_audio_devices/native/juce_WASAPI_windows.cpp")
 
+# JUCE 9.0.2 duplicates IAudioClient's IID here. QueryInterface then returns
+# the legacy interface, whose vtable has no IAudioClient3 methods.
+replace_exact("${wasapi}"
+    [[JUCE_COMCLASS (IAudioClient3, "1CB9AD4C-DBFA-4c32-B178-C2F568A703B2")]]
+    [[JUCE_COMCLASS (IAudioClient3, "7ED4EE07-8E67-4CD4-8C1A-2B7A5987AD42")]])
+replace_exact("${wasapi}"
+    [[__CRT_UUID_DECL (juce::IAudioClient3,         0x1CB9AD4C, 0xDBFA, 0x4c32, 0xB1, 0x78, 0xC2, 0xF5, 0x68, 0xA7, 0x03, 0xB2)]]
+    [[__CRT_UUID_DECL (juce::IAudioClient3,         0x7ED4EE07, 0x8E67, 0x4CD4, 0x8C, 0x1A, 0x2B, 0x7A, 0x59, 0x87, 0xAD, 0x42)]])
+
+replace_exact("${wasapi}"
+[[        if (auto audioClient3 = client.getInterface<IAudioClient3>())
+            return check (audioClient3->InitializeSharedAudioStream (getStreamFlags(),
+                                                                     (UINT32) bufferSizeSamples,
+                                                                     (WAVEFORMATEX*) &format,
+                                                                     nullptr));
+
+        return false;]]
+[[        fengyinRequestedPeriod = bufferSizeSamples;
+        if (auto audioClient3 = client.getInterface<IAudioClient3>())
+            fengyinOpenResult = audioClient3->InitializeSharedAudioStream (getStreamFlags(),
+                (UINT32) bufferSizeSamples, (WAVEFORMATEX*) &format, nullptr);
+        else
+            fengyinOpenResult = E_NOINTERFACE;
+        return check (fengyinOpenResult);]])
+
+replace_exact("${wasapi}"
+[[    bool initialiseLowLatencyClient (int bufferSizeSamples, WAVEFORMATEXTENSIBLE format)]]
+[[protected:
+    int fengyinRequestedPeriod = 0;
+    HRESULT fengyinOpenResult = S_OK;
+private:
+
+    bool initialiseLowLatencyClient (int bufferSizeSamples, WAVEFORMATEXTENSIBLE format)]])
+
+replace_exact("${wasapi}"
+[[        auto format = findSupportedFormat (client, numChannels, sampleRate);
+
+        if (! format.has_value())
+            return false;
+
+        auto isInitialised = isLowLatencyMode (deviceMode)]]
+[[        auto format = isLowLatencyMode (deviceMode) && numChannels == defaultNumChannels && sampleRate == defaultSampleRate
+            ? getClientMixFormat (client) : findSupportedFormat (client, numChannels, sampleRate);
+
+        if (! format.has_value())
+            return false;
+
+        auto isInitialised = isLowLatencyMode (deviceMode)]])
+
+replace_exact("${wasapi}"
+[[        const bool isFloat = format->Format.wFormatTag == WAVE_FORMAT_EXTENSIBLE && format->SubFormat == KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;]]
+[[        const bool isFloat = format->Format.wFormatTag == WAVE_FORMAT_IEEE_FLOAT
+            || (format->Format.wFormatTag == WAVE_FORMAT_EXTENSIBLE && format->SubFormat == KSDATAFORMAT_SUBTYPE_IEEE_FLOAT);]])
+
+replace_exact("${wasapi}"
+[[    ~WASAPIOutputDevice() override
+    {
+        close();
+    }]]
+[[    ~WASAPIOutputDevice() override
+    {
+        close();
+    }
+
+    // Called by open() after Start(), outside the audio callback thread.
+    void logFengYinSharedPeriod (int hostBlock, bool running)
+    {
+        if (isExclusiveMode (deviceMode)) return;
+
+        UINT32 engineFrames = 0, endpointFrames = 0;
+        HRESULT periodResult = E_NOINTERFACE;
+        WAVEFORMATEX* engineFormat = nullptr;
+        if (running && client != nullptr)
+        {
+            if (auto audioClient3 = client.getInterface<IAudioClient3>())
+                periodResult = audioClient3->GetCurrentSharedModeEnginePeriod (&engineFormat, &engineFrames);
+            client->GetBufferSize (&endpointFrames);
+        }
+        const auto engineRate = engineFormat != nullptr ? (int) engineFormat->nSamplesPerSec : 0;
+        CoTaskMemFree (engineFormat);
+        Logger::writeToLog ("WASAPI shared mode=" + String (isLowLatencyMode (deviceMode) ? "low-latency" : "standard")
+            + " running=" + String ((int) running)
+            + " requested=" + String (fengyinRequestedPeriod) + " hostBlock=" + String (hostBlock)
+            + " enginePeriod=" + String ((int) engineFrames) + " engineRate=" + String (engineRate)
+            + " endpointBuffer=" + String ((int) endpointFrames)
+            + " openHr=0x" + String::toHexString ((int) fengyinOpenResult)
+            + " engineHr=0x" + String::toHexString ((int) periodResult));
+    }]])
+
+replace_exact("${wasapi}"
+[[        if (outputDevice != nullptr && ! outputDevice->open (currentSampleRate, outputChannels, bufferSizeSamples))
+        {
+            close();]]
+[[        if (outputDevice != nullptr && ! outputDevice->open (currentSampleRate, outputChannels, bufferSizeSamples))
+        {
+            outputDevice->logFengYinSharedPeriod (currentBufferSizeSamples, false);
+            close();]])
+
+replace_exact("${wasapi}"
+[[            if (! outputDevice->start())
+            {
+                close();
+                lastError = TRANS ("Couldn't start the output device!");
+                return lastError;
+            }]]
+[[            if (! outputDevice->start())
+            {
+                outputDevice->logFengYinSharedPeriod (currentBufferSizeSamples, false);
+                close();
+                lastError = TRANS ("Couldn't start the output device!");
+                return lastError;
+            }
+            outputDevice->logFengYinSharedPeriod (currentBufferSizeSamples, true);]])
+
 replace_exact("${header}"
     "        sharedLowLatency\n    };"
     "        sharedLowLatency,\n        sharedLowLatencyRaw\n    };")

@@ -1,4 +1,14 @@
 #include "LicenseService.h"
+
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+ #include <wincrypt.h>
+#endif
+
+#include <algorithm>
 namespace fengyin
 {
 namespace
@@ -14,6 +24,75 @@ juce::String digestFor(const juce::String& payload)
     return juce::SHA256(payload.toRawUTF8(), static_cast<size_t>(payload.getNumBytesAsUTF8())).toHexString();
 }
 
+#if JUCE_WINDOWS
+juce::String readSystemUuid()
+{
+    constexpr DWORD rsmb = 0x52534d42;
+    const auto size = GetSystemFirmwareTable(rsmb, 0, nullptr, 0);
+    if (size < 8 || size > 16 * 1024 * 1024) return {};
+    juce::MemoryBlock table(size);
+    if (GetSystemFirmwareTable(rsmb, 0, table.getData(), size) != size) return {};
+    auto* record = static_cast<const uint8_t*>(table.getData());
+    const auto length = juce::ByteOrder::littleEndianInt(record + 4);
+    if (length > size - 8) return {};
+    record += 8;
+    const auto* end = record + length;
+    while (end - record >= 4)
+    {
+        const auto formatted = record[1];
+        if (formatted < 4 || end - record < formatted || record[0] == 127) break;
+        if (record[0] == 1 && formatted >= 24)
+        {
+            const auto* uuid = record + 8;
+            const auto all = [uuid](uint8_t value) {
+                return std::all_of(uuid, uuid + 16, [value](uint8_t byte){ return byte == value; });
+            };
+            if (all(0) || all(255)) return {};
+            const auto id = juce::String::toHexString(uuid, 16, 0);
+            // Common firmware placeholders on machines with an unprogrammed UUID.
+            if (id == "00020003000400050006000700080009"
+                || id == "03000200040005000006000700080009"
+                || id == "00112233445566778899aabbccddeeff") return {};
+            return id;
+        }
+        record += formatted;
+        while (end - record >= 2 && (record[0] != 0 || record[1] != 0)) ++record;
+        if (end - record < 2) break;
+        record += 2;
+    }
+    return {};
+}
+
+juce::String readCompatibilityReceipt(const juce::File& file)
+{
+    if (!file.existsAsFile() || file.getSize() > 8192) return {};
+    juce::MemoryOutputStream bytes;
+    if (!juce::Base64::convertFromBase64(bytes, file.loadFileAsString().trim())) return {};
+    DATA_BLOB input {static_cast<DWORD>(bytes.getDataSize()),
+                     reinterpret_cast<BYTE*>(const_cast<void*>(bytes.getData()))};
+    DATA_BLOB clear {};
+    if (!CryptUnprotectData(&input, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &clear))
+        return {};
+    auto value = juce::String::fromUTF8(reinterpret_cast<const char*>(clear.pbData), static_cast<int>(clear.cbData));
+    LocalFree(clear.pbData);
+    return value;
+}
+
+bool writeCompatibilityReceipt(const juce::File& file, const juce::String& value)
+{
+    DATA_BLOB input {static_cast<DWORD>(value.getNumBytesAsUTF8()),
+                     reinterpret_cast<BYTE*>(const_cast<char*>(value.toRawUTF8().getAddress()))};
+    DATA_BLOB protectedData {};
+    if (!CryptProtectData(&input, L"FengYin license compatibility", nullptr, nullptr, nullptr,
+                          CRYPTPROTECT_UI_FORBIDDEN, &protectedData))
+        return false;
+    const auto encoded = juce::Base64::toBase64(protectedData.pbData, protectedData.cbData);
+    LocalFree(protectedData.pbData);
+    juce::TemporaryFile temporary(file);
+    return temporary.getFile().replaceWithText(encoded) && temporary.overwriteTargetFileWithTemporary();
+}
+#endif
+
 juce::String trialPayload(const LicenseService::TrialRecord& record)
 {
     return "FYTRIAL1|" + normaliseMachineCode(record.machineCode) + "|"
@@ -24,7 +103,15 @@ juce::String trialPayload(const LicenseService::TrialRecord& record)
 LicenseService::LicenseService(juce::String publicKeyText, juce::File storageDirectory,
                                std::function<juce::int64()> currentTimeMillis, juce::String releaseVersion)
     : publicKey(publicKeyText), storageDirectoryOverride(std::move(storageDirectory)),
-      timeProvider(std::move(currentTimeMillis)), trialVersion(std::move(releaseVersion)) {}
+      timeProvider(std::move(currentTimeMillis)), trialVersion(std::move(releaseVersion))
+{
+   #if JUCE_WINDOWS
+    const auto uuid = readSystemUuid();
+    if (uuid.isNotEmpty()) stableHardwareCode = createMachineCode({ "FY-SYSTEM-UUID-1", uuid });
+   #endif
+    const auto hardware = juce::SystemStats::getUniqueDeviceID().trim();
+    if (hardware.isNotEmpty()) previousHardwareCode = createMachineCode({ "FY-HARDWARE-2", hardware });
+}
 juce::String LicenseService::createMachineCode(const juce::StringArray& sourceIdentifiers)
 {
     auto identifiers = sourceIdentifiers;
@@ -39,11 +126,7 @@ juce::String LicenseService::createMachineCode(const juce::StringArray& sourceId
 }
 juce::String LicenseService::getMachineCode() const
 {
-    // Hardware firmware identity only: the Windows volume serial changes when
-    // a system partition is reformatted. Never include it in new licences.
-    const auto hardware = juce::SystemStats::getUniqueDeviceID().trim();
-    if (hardware.isEmpty()) return {};
-    return createMachineCode({ "FY-HARDWARE-2", hardware });
+    return stableHardwareCode.isNotEmpty() ? stableHardwareCode : previousHardwareCode;
 }
 juce::String LicenseService::getLegacyMachineCode() const
 {
@@ -52,20 +135,52 @@ juce::String LicenseService::getLegacyMachineCode() const
     if (identifiers.isEmpty()) identifiers.add(juce::SystemStats::getComputerName());
     return createMachineCode(identifiers);
 }
-LicenseStatus LicenseService::validateForThisDevice(const juce::String& code) const
+LicenseStatus LicenseService::validateForThisDevice(const juce::String& code, juce::String* migrationCode) const
 {
     const auto machine = getMachineCode();
     if (machine.isEmpty())
         return { false, false, false, 0, juce::String::fromUTF8("无法读取硬件标识，请联系支持"), {} };
     auto result = validate(code, machine);
-    // Existing signed licences remain valid on their original installation.
-    // This does NOT re-sign or convert old OS-bound licences for a reinstall.
-    if (! result.activated)
+    if (result.activated) return result;
+
+    for (const auto& prior : { previousHardwareCode, getLegacyMachineCode() })
     {
-        auto legacy = validate(code, getLegacyMachineCode());
-        if (legacy.activated) return legacy;
+        if (prior.isEmpty() || prior == machine) continue;
+        auto old = validate(code, prior);
+        if (old.activated)
+        {
+            if (migrationCode != nullptr) *migrationCode = prior;
+            return old;
+        }
     }
+   #if JUCE_WINDOWS
+    if (stableHardwareCode.isNotEmpty())
+    {
+        const auto receipt = juce::StringArray::fromTokens(
+            readCompatibilityReceipt(getStorageDirectory().getChildFile("license-compat.dat")), "|", "");
+        if (receipt.size() == 4 && receipt[0] == "FYCOMPAT1" && receipt[1] == stableHardwareCode
+            && receipt[3] == digestFor(code.removeCharacters("\r\n \t")))
+        {
+            const auto migrated = validate(code, receipt[2]);
+            if (migrated.activated) return migrated;
+        }
+    }
+   #endif
     return result;
+}
+
+void LicenseService::rememberCompatibility(const juce::String& code, const juce::String& prior) const
+{
+   #if JUCE_WINDOWS
+    if (stableHardwareCode.isEmpty() || prior.isEmpty()) return;
+    const auto file = getStorageDirectory().getChildFile("license-compat.dat");
+    const auto value = "FYCOMPAT1|" + stableHardwareCode + "|" + prior + "|"
+        + digestFor(code.removeCharacters("\r\n \t"));
+    if (readCompatibilityReceipt(file) != value && !writeCompatibilityReceipt(file, value))
+        juce::Logger::writeToLog("Could not persist legacy FengYin license binding");
+   #else
+    juce::ignoreUnused(code, prior);
+   #endif
 }
 juce::String LicenseService::createActivationCode(const juce::String& machineCode, const juce::String& licenseId,
                                                    const juce::RSAKey& privateKey)
@@ -113,8 +228,14 @@ LicenseStatus LicenseService::getStatus()
     const auto file = getLicenseFile();
     if (file.existsAsFile())
     {
-        auto permanent = validateForThisDevice(file.loadFileAsString());
-        if (permanent.activated) return permanent;
+        const auto code = file.loadFileAsString();
+        juce::String prior;
+        auto permanent = validateForThisDevice(code, &prior);
+        if (permanent.activated)
+        {
+            rememberCompatibility(code, prior);
+            return permanent;
+        }
     }
     return getTrialStatus();
 }
@@ -134,9 +255,18 @@ LicenseStatus LicenseService::startTrial()
 }
 LicenseStatus LicenseService::activate(const juce::String& activationCode)
 {
-    auto status = validateForThisDevice(activationCode);
-    if (status.activated && ! saveCode(activationCode.removeCharacters("\r\n \t")))
-    { status.activated = false; status.message = juce::String::fromUTF8("激活码正确，但无法保存到本机"); }
+    juce::String prior;
+    auto status = validateForThisDevice(activationCode, &prior);
+    if (status.activated)
+    {
+        if (saveCode(activationCode.removeCharacters("\r\n \t")))
+            rememberCompatibility(activationCode, prior);
+        else
+        {
+            status.activated = false;
+            status.message = juce::String::fromUTF8("激活码正确，但无法保存到本机");
+        }
+    }
     return status;
 }
 juce::File LicenseService::getLicenseFile() const
@@ -188,6 +318,7 @@ std::optional<LicenseService::TrialRecord> LicenseService::readTrialRecord(const
     record.expired = fields[4] == "1";
     const auto payload = fields[0] + "|" + fields[1] + "|" + fields[2] + "|" + fields[3] + "|" + fields[4];
     const auto matchesDevice = record.machineCode == normaliseMachineCode(getMachineCode())
+                           || record.machineCode == normaliseMachineCode(previousHardwareCode)
                            || record.machineCode == normaliseMachineCode(getLegacyMachineCode());
     if (! matchesDevice || record.startedAtMs <= 0
         || record.lastSeenAtMs < record.startedAtMs || fields[5] != digestFor(payload + "|" + trialSecret + "|" + trialVersion))

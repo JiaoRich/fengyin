@@ -32,6 +32,11 @@ juce::File favoriteFile()
         .getChildFile("FengYin").getChildFile("tone-favorites.json");
 }
 
+float unitControl(double value, float fallback)
+{
+    return std::isfinite(value) ? static_cast<float>(juce::jlimit(0.0, 1.0, value)) : fallback;
+}
+
 bool validFavorites(const juce::var& saved)
 {
     const auto values = saved.getProperty("ids", {});
@@ -237,9 +242,17 @@ MainComponent::MainComponent() : license(licensePublicKey), machineCode(license.
     masterVolume.setSliderStyle(juce::Slider::LinearHorizontal);
     masterVolume.setTextBoxStyle(juce::Slider::TextBoxRight, false, 64, 26);
     masterVolume.setRange(0.0, 1.2, 0.01);
-    masterVolume.setValue(0.8, juce::dontSendNotification);
+    juce::PropertiesFile::Options performanceOptions;
+    performanceSettings = std::make_unique<juce::PropertiesFile>(
+        favoriteFile().getSiblingFile("performance-controls.xml"), performanceOptions);
+    globalReverb = unitControl(performanceSettings->getDoubleValue("reverb", .2), .2f);
+    webVideoVolume = unitControl(performanceSettings->getDoubleValue("accompanimentVolume", .72), .72f);
+    masterOutput.setGain(unitControl(performanceSettings->getDoubleValue("performanceVolume", .9), .9f));
+    masterVolume.setValue(masterOutput.getGain(), juce::dontSendNotification);
+    applyGlobalReverb();
+    accompaniment.setVolume(webVideoVolume);
     masterVolume.setTextValueSuffix(utf8(" 倍"));
-    masterVolume.onValueChange = [this] { masterOutput.setGain(static_cast<float>(masterVolume.getValue())); };
+    masterVolume.onValueChange = [this] { setPerformanceVolume(static_cast<float>(masterVolume.getValue())); };
     addAndMakeVisible(masterVolume);
     masterVolumeLabel.setText(utf8("吹奏音量"), juce::dontSendNotification);
     masterVolumeLabel.setColour(juce::Label::textColourId, juce::Colours::white);
@@ -639,7 +652,7 @@ void MainComponent::setupWebInterface()
         })
         .withEventListener("setMasterVolume", [this](juce::var payload)
         {
-            masterOutput.setGain(static_cast<float>(static_cast<double>(payload.getProperty("value", 0.8))));
+            setPerformanceVolume(static_cast<float>(static_cast<double>(payload.getProperty("value", masterOutput.getGain()))));
         })
         .withEventListener("setTranspose", [this](juce::var payload)
         {
@@ -757,18 +770,16 @@ void MainComponent::setupWebInterface()
         })
         .withEventListener("setVideoVolume", [this](juce::var payload)
         {
-            webVideoVolume = juce::jlimit(0.0f, 1.0f,
-                static_cast<float>(static_cast<double>(payload.getProperty("value", 1.0))));
+            webVideoVolume = unitControl(double(payload.getProperty("value", webVideoVolume)), webVideoVolume);
+            performanceSettings->setValue("accompanimentVolume", double(webVideoVolume));
             accompaniment.setVolume(webVideoVolume);
             if (auto* player=vlcVideo.player()) player->setVolume(webVideoVolume);
         })
         .withEventListener("setPerformanceReverb", [this](juce::var payload)
         {
-            if (!isActivated || pluginLoading || effectLoading) return;
-            const auto value=static_cast<float>(static_cast<double>(payload.getProperty("value", 0.2)));
-            if(stage.active())stage.setMix(value);
-            else if(pluginHost.usesPerformanceReverb())pluginHost.setPerformanceReverbMix(value);
-            else masterOutput.setReverbMix(value);
+            globalReverb = unitControl(double(payload.getProperty("value", globalReverb)), globalReverb);
+            performanceSettings->setValue("reverb", double(globalReverb));
+            applyGlobalReverb();
         })
         .withEventListener("setToneStyle", [this](juce::var payload)
         {
@@ -896,42 +907,9 @@ void MainComponent::setupWebInterface()
             else if (modeText == "hardware") mode = fengyin::TechniqueControlMode::hardware;
             else if (modeText == "hybrid") mode = fengyin::TechniqueControlMode::hybrid;
             else if (modeText == "off") mode = fengyin::TechniqueControlMode::off;
-            const auto actualTarget=target==fengyin::PerformanceTechnique::mute
-                ? fengyin::simpleOther(currentInstrumentKey.toStdString()) : target;
-            if(mode!=fengyin::TechniqueControlMode::off && fengyin::simpleRoleSupported(currentInstrumentKey.toStdString(),target)
-                && pluginHost.hasPlugin() && !pluginHost.hasIndependentTechniqueRoute(actualTarget))
-            {
-                if(webInterface){
-                    auto result=std::make_unique<juce::DynamicObject>();
-                    result->setProperty("success",false);
-                    result->setProperty("message",utf8("当前音色技巧路由未通过验证，未开启；请导出音色诊断供排查"));
-                    webInterface->emitEventIfBrowserIsVisible("techniqueConfigurationResult",juce::var(result.release()));
-                }
-                return;
-            }
             if (target == fengyin::PerformanceTechnique::mute && mode != fengyin::TechniqueControlMode::off)
                 mode = fengyin::TechniqueControlMode::hardware;
-            auto mappings = midi.getTechniqueMappings();
-            auto found = false;
-            for (auto& mapping : mappings)
-                if (mapping.technique == target)
-                {
-                    mapping.mode = mode;
-                    mapping.strength = juce::jlimit(0.0f, 1.0f,
-                        static_cast<float>(static_cast<double>(payload.getProperty("strength", mapping.strength))));
-                    found = true;
-                    break;
-                }
-            if (! found)
-            {
-                fengyin::TechniqueMapping mapping;
-                mapping.technique = target;
-                mapping.mode = mode;
-                mapping.strength = juce::jlimit(0.0f, 1.0f,
-                    static_cast<float>(static_cast<double>(payload.getProperty("strength", 0.5))));
-                mappings.add(mapping);
-            }
-            midi.setTechniqueMappings(mappings);
+            midi.setTechniquePreference(target, mode, static_cast<float>(double(payload.getProperty("strength", 0.5))));
         })
         .withEventListener("cancelTechniqueLearn", [this](juce::var)
         {
@@ -950,7 +928,6 @@ void MainComponent::setupWebInterface()
                     mapping.sourceType=fengyin::TechniqueSourceType::none;
                     mapping.sourceNumber=-1;
                     mapping.toggle=false;
-                    mapping.mode=fengyin::TechniqueControlMode::off;
                 }
             midi.cancelTechniqueLearn();
             activeTechniqueLearn=-1;
@@ -1018,6 +995,15 @@ void MainComponent::setupWebInterface()
             recordingAnnouncementsEnabled=!stageVoiceMuted && !stage.active() && static_cast<bool>(payload.getProperty("announce",true));
             recordingPromptVolume=juce::jlimit(0.f,.7f,static_cast<float>(payload.getProperty("volume",.45)));
             toggleScreenRecording();
+        })
+        .withEventListener("cancelRecordingPreparation", [this](juce::var) {
+            if (!windowRecorder.busy() || windowRecorder.recording()
+                || windowRecorder.stopping() || windowRecorder.needsVideoGeneration()) return;
+            voicePrompts.stop();
+            recordingPromptPhase = 0;
+            windowRecorder.stop();
+            updateRecordingPerformanceGate();
+            lastWebStateAtMs = 0;
         })
         .withEventListener("resumeScreenRecording", [this](juce::var) {resumeScreenRecording();})
         .withEventListener("showRecordings", [](juce::var)
@@ -2043,7 +2029,10 @@ void MainComponent::timerCallback()
         const float effectiveReverb=externalReverb?pluginHost.getPerformanceReverbMix():masterOutput.getReverbMix();
         state->setProperty("externalReverb",externalReverb);
         state->setProperty("reverbAvailable",externalReverb?pluginHost.performanceReverbAvailable():true);
-        state->setProperty("reverbMix",stage.active()?stage.getMix():effectiveReverb);
+        state->setProperty("reverbMix",effectiveReverb);
+        state->setProperty("globalReverb",globalReverb);
+        state->setProperty("masterVolume",masterOutput.getGain());
+        state->setProperty("videoVolume",webVideoVolume);
         if(stage.active()){state->setProperty("reverbAvailable",true);state->setProperty("externalReverb",true);}
         const auto tempo=fengyin::MusicTempoPolicy::forMode(midi.getMusicTempoMode());
         state->setProperty("musicTempoMode",midi.getMusicTempoMode());state->setProperty("musicTempoBpm",tempo.bpm);
@@ -3047,6 +3036,7 @@ void MainComponent::commitContainerInstrument(const juce::String& name)
     containerInstrumentPendingState.reset();
     containerInstrumentPendingProject.reset();
     editingReturnValid = false;
+    applyGlobalReverb();
     refreshPresetChoices();
     pluginStatus.setText(utf8("已添加空音音色：") + name, juce::dontSendNotification);
     emit(true, "saved", utf8("已添加：") + name);
@@ -3237,6 +3227,7 @@ void MainComponent::commitCurrentPreset(const juce::String& name)
         const auto savedId = preset.id;
         editingPresetId.clear();
         editingReturnValid = false;
+        applyGlobalReverb();
         refreshPresetChoices();
         for (int i = 0; i < cachedPresets.size(); ++i)
             if (cachedPresets.getReference(i).id == savedId)
@@ -3705,6 +3696,7 @@ void MainComponent::captureToneBeforePresetEdit()
 {
     if (editingReturnValid) return;
     editingReturnValid = true;
+    masterOutput.setPlaybackReverbOverride(-1.0f);
     editingReturnHadPlugin = pluginHost.hasPlugin();
     if (! editingReturnHadPlugin) return;
     editingReturnPluginIdentifier = pluginHost.getPluginIdentifier();
@@ -3750,6 +3742,7 @@ void MainComponent::restoreToneBeforePresetEdit()
     if (! editingReturnValid) return;
     effectLoading = false;
     editingReturnValid = false;
+    applyGlobalReverb();
     if (! editingReturnHadPlugin)
     {
         pluginHost.unload();
@@ -3848,7 +3841,7 @@ void MainComponent::restoreToneBeforePresetEdit()
                                  {
                                      if (! safe) return;
                                      finish();
-                                     if(restored && externalReverb)restored=safe->pluginHost.setPerformanceReverbMix(toneSettings.reverbMix);
+                                     if(restored && externalReverb)restored=safe->pluginHost.setPerformanceReverbMix(safe->globalReverb);
                                      if (! restored) safe->pluginStatus.setText(utf8("原效果链未完整恢复：") + error, juce::dontSendNotification);
                                      if(safe->pluginHost.usesDjSource() || externalReverb)safe->midi.setPerformanceSink(restored && !safe->recordingPerformancePaused ? &safe->pluginHost : nullptr);
                                  });
@@ -4017,7 +4010,7 @@ void MainComponent::loadPreset(fengyin::SoundPreset preset,
                 safe->currentInstrumentChineseName=preset.instrumentChineseName;
                 safe->activatePluginOutput(message,false,false);
                 safe->completeLoadedPreset(preset,completion);
-            },false,false,fengyin::PluginHostEngine::Sf2LoadOptions{preset.effects,preset.performanceReverb,preset.reverbMix});
+            },false,false,fengyin::PluginHostEngine::Sf2LoadOptions{preset.effects,preset.performanceReverb,editingReturnValid ? preset.reverbMix : globalReverb});
         return;
     }
     currentPluginBrand = preset.pluginBrand;
@@ -4107,6 +4100,13 @@ void MainComponent::completeLoadedPreset(const fengyin::SoundPreset& preset,
     if(currentPluginBrand=="swam" && !preset.djSource.enabled) pluginHost.applyStandardSwamExpressionCurve(false, preset.swamBreathGrowl);
     pluginStatus.setText(utf8("已恢复音色：") + preset.name, juce::dontSendNotification);
     if(currentPluginBrand=="sf2") {
+        if (!editingReturnValid && pluginHost.usesPerformanceReverb()
+            && !pluginHost.setPerformanceReverbMix(globalReverb))
+        {
+            pluginLoading = false;
+            if (completion) completion(false, utf8("SF2 混响未能应用"));
+            return;
+        }
         // The SF2 transaction already prepared and committed the exact chain.
         // Do not reload effects after replacing the previously audible graph.
         pluginLoading=false;
@@ -4127,7 +4127,7 @@ void MainComponent::completeLoadedPreset(const fengyin::SoundPreset& preset,
             safe->effectStatus.setText(message, juce::dontSendNotification);
             // VST3 parameter changes may be pending until the next audio block.
             // The separately saved controller value also makes immediate-save/reload reliable.
-            if(success && reverbEnabled)success=safe->pluginHost.setPerformanceReverbMix(reverbMix);
+            if(success && reverbEnabled)success=safe->pluginHost.setPerformanceReverbMix(safe->editingReturnValid ? reverbMix : safe->globalReverb);
             if (! success) {
                 if(safe->pluginHost.usesDjSource() || safe->pluginHost.usesPerformanceReverb())safe->midi.setPerformanceSink(nullptr);
                 safe->pluginStatus.setText(utf8("音色未完整恢复：") + message, juce::dontSendNotification);
@@ -5069,7 +5069,7 @@ void MainComponent::leaveStage()
     if(!stage.active())return;
     midi.setPerformanceSink(nullptr);stage.resetPerformance();
     if(auto old=stage.detachBank(audio.getDeviceManager())) retiringStageBanks.push_back(std::move(old));
-    masterOutput.setGain(ordinaryGain);
+    applyGlobalReverb();
     midi.setTechniqueContext(currentInstrumentKey);
     if(isActivated && !recordingPerformancePaused){
         if(pluginHost.hasPlugin())midi.setPerformanceSink(&pluginHost);
@@ -5077,6 +5077,25 @@ void MainComponent::leaveStage()
     }
     lastWebStateAtMs=0;
 }
+void MainComponent::setPerformanceVolume(float value)
+{
+    const auto volume = unitControl(value, masterOutput.getGain());
+    masterOutput.setGain(volume);
+    masterVolume.setValue(volume, juce::dontSendNotification);
+    performanceSettings->setValue("performanceVolume", double(volume));
+}
+
+void MainComponent::applyGlobalReverb()
+{
+    // The native reverb's full performance range is 0 to 60% wet.
+    // Keep the authored tone value separate from the user's playback control.
+    masterOutput.setPlaybackReverbOverride(editingReturnValid ? -1.0f : .6f * globalReverb);
+    if (stage.active())
+        stage.setMix(globalReverb);
+    else if (!editingReturnValid && !pluginLoading && !effectLoading && pluginHost.usesPerformanceReverb())
+        pluginHost.setPerformanceReverbMix(globalReverb);
+}
+
 void MainComponent::applyStageControls(const juce::var& payload)
 {
     auto live=stage.current();if(!live)return;
@@ -5093,8 +5112,7 @@ void MainComponent::applyStageControls(const juce::var& payload)
     }
     // Global control mode survives plan loads and editor previews.
     stage.select(int(payload["group"]));
-    masterOutput.setGain(juce::jlimit(0,100,int(plan.getProperty("volume",90)))*.01f);
-    stage.setMix(juce::jlimit(0,100,int(plan.getProperty("reverb",20)))*.01f);
+    applyGlobalReverb();
     stage.setTempo(midi.getMusicTempoMode());
 }
 void MainComponent::loadStagePlan(const juce::var& payload)
@@ -5174,7 +5192,6 @@ void MainComponent::buildStageLayer(std::shared_ptr<fengyin::StageBank> bank,int
                 if(!fx || !(bank->mix=fengyin::proR2MixParameter(*fx))){safe->sendStageResult(ticket,false,utf8("共享混响未就绪 ")+error);return;}
                 bank->reverb=std::move(fx);auto& devices=safe->audio.getDeviceManager();
                 if(!devices.getCurrentAudioDevice()){safe->sendStageResult(ticket,false,utf8("请先选择可用的声音输出"));return;}
-                if(!safe->stage.active())safe->ordinaryGain=safe->masterOutput.getGain();
                 safe->midi.setPerformanceSink(nullptr);
                 devices.removeAudioCallback(&safe->testSynth);
                 safe->pluginHost.resetPerformance();safe->pluginHost.attachTo(devices);

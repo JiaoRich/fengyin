@@ -10,7 +10,7 @@ class Release113(unittest.TestCase):
         self.assertNotIn('Name: "asiobridge"',installer)
         service=self.read('native/Source/AudioDeviceService.cpp')
         self.assertIn('getBoolValue("audioEngineEnabled", false)',service)
-        self.assertIn('getAvailableBufferSizes().contains(128)',service)
+        self.assertIn('sizes.contains(128)',service)
         self.assertIn('bridgeDependenciesAvailable()',service)
     def test_plugin_state_and_voice_switch(self):
         source=self.read('native/Source/PluginHostEngine.cpp')

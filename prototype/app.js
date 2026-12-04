@@ -462,7 +462,6 @@ function mergeBackendTechniquePlan(key, state, mappings) {
       sourceNumber:Number(backend.sourceNumber ?? -1),
       toggle:!!backend.toggle,
       pluginSupported:item.pluginSupported && backend.pluginSupported !== false,
-      routeMissing:item.pluginSupported && backend.pluginSupported === false,
       presetBreathControl:backend.presetBreathControl === true
     };
   });
@@ -969,7 +968,7 @@ function toast(message) {
 
 function showPage(page) {
   if(page==='audio')page='settings';
-  if(page!=='plans'&&page!=='sounds'&&window.stageUi?.finishEditor?.()===false)return;
+  if(page!=='plans'&&page!=='sounds'&&window.stageUi?.finishEditor?.(()=>showPage(page))===false)return;
   if(page==='settings' && $('#page-settings').classList.contains('active'))page=window.settingsReturnPage||'play';
   else if(page==='settings')window.settingsReturnPage=document.querySelector('.page.active')?.id.slice(5)||'play';
   if(page==='sounds' && window.stageUi?.inShow())page='plans';
@@ -1050,10 +1049,6 @@ function applyToneStyle(style, announce = true) {
   if ($('#tone-warmth')) {
     $('#tone-warmth').value = String(style.warmth);
     $('#tone-warmth-label').textContent = `${style.warmth}%`;
-  }
-  if ($('#performance-reverb')) {
-    $('#performance-reverb').value = String(style.reverb);
-    $('#performance-reverb-value').textContent = `${style.reverb}%`;
   }
   document.body.classList.remove('tone-style-changing');
   requestAnimationFrame(() => document.body.classList.add('tone-style-changing'));
@@ -1346,12 +1341,12 @@ function moveToneCard() {
   if (!drag || !drag.ghost) return;
   const bounds = toneCardGrid.getBoundingClientRect();
   const {x,y,source} = drag;
-  drag.ghost.style.transform = 'translate('+ (x-drag.dx)+'px,'+(y-drag.dy)+'px)';
+  drag.ghost.style.transform = `translate(${x-1.2*drag.dx}px,${y-1.2*drag.dy}px) scale(1.2)`;
   if (x>=bounds.left && x<bounds.right && y>=bounds.top && y<bounds.bottom) {
     const edge=Math.min(50,bounds.height/4);
     toneCardGrid.scrollTop += Math.min(0,y-bounds.top-edge)/4 + Math.max(0,y-bounds.bottom+edge)/4;
     // offset positions represent destination cells even while neighbours animate.
-    const cards=[...toneCardGrid.children];
+    const cards=[...toneCardGrid.querySelectorAll(':scope > [data-card-key]')];
     const slot=cards.find(card=>{
       const r=card.getBoundingClientRect(), matrix=getComputedStyle(card).transform;
       const t=matrix==='none'?{m41:0,m42:0}:new DOMMatrixReadOnly(matrix);
@@ -1387,7 +1382,8 @@ toneCardGrid.addEventListener('pointermove',event=>{
     const r=drag.source.getBoundingClientRect(), ghost=drag.source.cloneNode(true);
     ghost.classList.add('tone-drag-ghost');ghost.setAttribute('aria-hidden','true');
     ghost.style.width=r.width+'px';ghost.style.height=r.height+'px';
-    document.body.append(ghost);drag.ghost=ghost;drag.source.classList.add('tone-drag-slot');
+    ghost.inert=true;delete ghost.dataset.cardKey;
+    toneCardGrid.append(ghost);drag.ghost=ghost;drag.source.classList.add('tone-drag-slot');
     moveToneCard();
   }
 });
@@ -1396,7 +1392,7 @@ toneCardGrid.addEventListener('pointerup',event=>{
   if(!drag||event.pointerId!==drag.pointer)return;
   if(drag.ghost && toneCardGrid.contains(document.elementFromPoint(event.clientX,event.clientY))){
     cancelAnimationFrame(drag.frame);drag.x=event.clientX;drag.y=event.clientY;moveToneCard();
-    try{localStorage.setItem(toneCardOrderKey,JSON.stringify([...toneCardGrid.children].map(card=>card.dataset.cardKey)));}
+    try{localStorage.setItem(toneCardOrderKey,JSON.stringify([...toneCardGrid.querySelectorAll(':scope > [data-card-key]')].map(card=>card.dataset.cardKey)));}
     catch{toast('顺序保存失败，请重试');}
   }
   cancelToneCardDrag();
@@ -1936,17 +1932,18 @@ window.__JUCE__?.backend?.addEventListener('nativeVideoState',state=>{
   scheduleNativeVideoViewport();
 });
 const videoVolumeControl=$('#video-volume');
+video.volume=Number(videoVolumeControl.value)/100;
 let videoVolumeGesture=null,videoVolumeSendTimer=0;
 function sendVideoVolume() {
   clearTimeout(videoVolumeSendTimer);videoVolumeSendTimer=0;
   nativeEvent('setVideoVolume',{value:Number(videoVolumeControl.value)/100});
 }
-function updateVideoVolume() {
+function updateVideoVolume(send = true) {
   const value=Math.max(0,Math.min(100,Number(videoVolumeControl.value)||0));
   video.volume=value/100;
   $('#video-volume-value').textContent=`${value.toFixed(1).replace(/\.0$/,'')}%`;
   videoVolumeControl.setAttribute('aria-valuetext',`${value.toFixed(1)}%`);
-  if(!videoVolumeSendTimer)videoVolumeSendTimer=setTimeout(sendVideoVolume,33);
+  if(send && !videoVolumeSendTimer)videoVolumeSendTimer=setTimeout(sendVideoVolume,33);
 }
 videoVolumeControl.addEventListener('input',updateVideoVolume);
 videoVolumeControl.addEventListener('change',sendVideoVolume);
@@ -2020,15 +2017,38 @@ function fitPerformanceHeight() {
   requestVisualFrame();
 }
 $('#theme').addEventListener('change', event => { document.body.dataset.theme = event.target.value; updateStaticTheme(); requestVisualFrame(); });
-// Keep the native select as the source of options; use a non-modal upward menu.
-const themeButton=document.createElement('button'); themeButton.id='theme-button'; themeButton.type='button';
-themeButton.textContent='主题 ⌃'; themeButton.setAttribute('aria-haspopup','menu'); themeButton.setAttribute('aria-expanded','false');
-$('.global-controls').append(themeButton);
-const themeMenu=document.createElement('div');themeMenu.className='inline-choice';themeMenu.hidden=true;themeMenu.setAttribute('role','menu');document.body.append(themeMenu);
+const themeSelect=$('#theme'), themeButton=$('#theme-button');
+const themeMenu=document.createElement('div');
+themeMenu.id='theme-choice-menu';themeMenu.className='inline-choice';themeMenu.hidden=true;
+themeMenu.setAttribute('role','menu');themeMenu.setAttribute('aria-label','切换主题');
+document.body.append(themeMenu);
+function updateThemeButton(){themeButton.firstElementChild.textContent=themeSelect.selectedOptions[0]?.textContent||'主题';}
+updateThemeButton();
+themeSelect.addEventListener('change',updateThemeButton);
 $('#bend-range-button').setAttribute('aria-haspopup','menu');
 function positionChoice(menu,button){const r=button.getBoundingClientRect();menu.style.maxHeight=Math.max(80,r.top-16)+'px';const box=menu.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(innerWidth-box.width-8,r.right-box.width))+'px';menu.style.top=Math.max(8,r.top-box.height-7)+'px';}
 function closeThemeMenu(){themeMenu.hidden=true;themeButton.setAttribute('aria-expanded','false');}
-themeButton.onclick=()=>{if(!themeMenu.hidden)return closeThemeMenu();themeMenu.replaceChildren();for(const option of $('#theme').options){const b=document.createElement('button');b.textContent=option.textContent;b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',String(option.value===document.body.dataset.theme));b.onclick=()=>{$('#theme').value=option.value;$('#theme').dispatchEvent(new Event('change'));closeThemeMenu();themeButton.focus();};themeMenu.append(b);}themeMenu.hidden=false;themeButton.setAttribute('aria-expanded','true');positionChoice(themeMenu,themeButton);themeMenu.querySelector('[aria-checked=true]')?.focus();};
+themeButton.onclick=()=>{
+  if(!themeMenu.hidden)return closeThemeMenu();
+  themeMenu.replaceChildren();
+  for(const option of themeSelect.options){
+    const b=document.createElement('button');b.type='button';b.dataset.theme=option.value;
+    b.textContent=option.textContent;b.setAttribute('role','menuitemradio');
+    b.setAttribute('aria-checked',String(option.value===themeSelect.value));
+    b.onclick=()=>{themeSelect.value=option.value;themeSelect.dispatchEvent(new Event('change'));closeThemeMenu();themeButton.focus();};
+    themeMenu.append(b);
+  }
+  themeMenu.hidden=false;themeButton.setAttribute('aria-expanded','true');
+  themeMenu.style.width=themeButton.getBoundingClientRect().width+'px';
+  positionChoice(themeMenu,themeButton);themeMenu.querySelector('[aria-checked=true]')?.focus();
+};
+themeMenu.addEventListener('keydown',event=>{
+  const buttons=[...themeMenu.children], i=buttons.indexOf(document.activeElement);
+  if(event.key==='Escape'){event.preventDefault();closeThemeMenu();themeButton.focus();}
+  if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+    event.preventDefault();buttons[(i+buttons.length+(event.key==='ArrowDown'?1:-1))%buttons.length]?.focus();
+  }
+});
 document.addEventListener('pointerdown',e=>{if(!themeMenu.contains(e.target)&&!themeButton.contains(e.target))closeThemeMenu();if(!$('#bend-range-dialog').contains(e.target)&&!$('#bend-range-button').contains(e.target))$('#bend-range-dialog').hidden=true;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeThemeMenu();$('#bend-range-dialog').hidden=true;}});
 window.addEventListener('resize',()=>{closeThemeMenu();$('#bend-range-dialog').hidden=true;});
@@ -2152,8 +2172,6 @@ performanceReverb.addEventListener('change', () => { reverbDragging = false; });
 performanceReverb.addEventListener('input', event => {
   const value = Number(event.target.value);
   $('#performance-reverb-value').textContent = `${value}%`;
-  $('#reverb-mix').value = String(value);
-  $('#reverb-label').textContent = `强度 ${value}%`;
   nativeEvent('setPerformanceReverb', {value:value/100});
 });
 
@@ -2185,12 +2203,9 @@ function renderTechniqueMappings(force = false) {
     const mapped = sourceDescription(item) !== '未设置';
     const modeLabels = item.id === 'mute' ? {off:'关闭',hardware:'按键控制'} : item.id === 'vibrato' ? {off:'关闭',breath:'自动',hardware:'咬嘴控制'} : {off:'关闭',breath:'自动',hardware:'按键控制'};
     const heading = item.id === 'vibrato' ? '颤音' : item.id === 'growl' ? '嘶吼音' : item.name === '技巧音色' ? item.name : '其他技巧';
-    if (item.presetBreathControl) return `<article class="technique-card" data-technique-id="${item.id}">
-      <div class="technique-card-head"><div class="technique-card-title"><h3>${heading}</h3></div><span class="technique-card-state">随气息控制</span></div>
-    </article>`;
     return `<article class="technique-card ${item.featured ? '' : 'secondary'}" data-technique-id="${item.id}">
       <div class="technique-card-head"><div class="technique-card-title"><h3>${heading}</h3></div><span class="technique-card-state">${item.mode === 'off' ? '已关闭' : hardware ? (mapped ? '已映射' : '待映射') : '自动控制'}</span></div>
-      <div class="technique-control"><div class="technique-mode-buttons" role="group" aria-label="${heading}控制方式">${Object.entries(modeLabels).map(([value,label]) => `<button type="button" data-technique-mode="${value}" aria-pressed="${item.mode === value}" ${!item.routeMissing ? '' : 'disabled'}>${label}</button>`).join('')}</div><div class="technique-map-actions" aria-label="${item.id === 'vibrato' ? '咬嘴控制' : '按键控制'}的映射设置" ${hardware ? '' : 'hidden'}><button type="button" class="learn-source" ${item.routeMissing ? 'disabled' : ''}>${Number(window.fengyinTechniqueLearning) === item.index ? '等待操作…' : mapped ? '重新映射' : '点击映射'}</button><button type="button" class="clear-source" ${mapped?'':'hidden'}>清除映射</button></div></div>
+      <div class="technique-control"><div class="technique-mode-buttons" role="group" aria-label="${heading}控制方式">${Object.entries(modeLabels).map(([value,label]) => `<button type="button" data-technique-mode="${value}" aria-pressed="${item.mode === value}">${label}</button>`).join('')}</div><div class="technique-map-actions" aria-label="${item.id === 'vibrato' ? '咬嘴控制' : '按键控制'}的映射设置" ${hardware ? '' : 'hidden'}><button type="button" class="learn-source">${Number(window.fengyinTechniqueLearning) === item.index ? '等待操作…' : mapped ? '重新映射' : '点击映射'}</button><button type="button" class="clear-source" ${mapped?'':'hidden'}>清除映射</button></div></div>
     </article>`;
   }).join('');
   $$('#technique-list .learn-source').forEach(button => button.addEventListener('click', event => {
@@ -2207,8 +2222,8 @@ $('#technique-list').addEventListener('click',event=>{
   nativeEvent('removeTechniqueMapping',{technique:item.index});
   window.fengyinVoice?.cleared(item.name);
   const saved=techniqueMappings.find(entry=>entry.id===item.id);
-  if(saved){saved.sourceType=0;saved.sourceNumber=-1;saved.toggle=false;saved.mode=4;}
-  item.sourceType=0;item.sourceNumber=-1;item.mode='off';window.fengyinTechniqueLearning=-1;
+  if(saved){saved.sourceType=0;saved.sourceNumber=-1;saved.toggle=false;}
+  item.sourceType=0;item.sourceNumber=-1;window.fengyinTechniqueLearning=-1;
   renderTechniqueMappings(true);
 });
 function startTechniqueLearning(item,inline = false) {
@@ -2481,22 +2496,39 @@ $('#cancel-technique-learning').addEventListener('click', () => {
 });
 
 let recordingRequestPending=false;
-function closeRecordingMenu(){ $('#record-menu').hidden=true;$('#record').setAttribute('aria-expanded','false'); }
+const recordControl=$('#record');
+function renderRecordControl(state=latestBackendState){
+  const saving=!!(state.recordingSaving||state.screenRecordingStopping||state.audioRecordingStopping);
+  const preparing=recordingRequestPending||!!state.recordingPreparing;
+  const active=!!(state.recording||state.screenRecordingBusy);
+  const menuOpen=!$('#record-menu').hidden;
+  const next=saving?'saving':preparing?'preparing':active?'recording':menuOpen?'menu':'idle';
+  const labels={idle:'开始录制',menu:'开始录制',preparing:'准备中 · 取消',recording:'录制中 · 停止',saving:'正在保存'};
+  recordControl.dataset.recordState=next;
+  setTextIfChanged(recordControl,labels[next]);
+  recordControl.disabled=saving;
+  recordControl.setAttribute('aria-busy',String(saving||preparing));
+  recordControl.setAttribute('aria-haspopup',active||preparing?'false':'menu');
+}
+function closeRecordingMenu(){
+  $('#record-menu').hidden=true;recordControl.setAttribute('aria-expanded','false');renderRecordControl();
+}
 function positionRecordingMenu(){
   const menu=$('#record-menu'),anchor=$('#record').getBoundingClientRect();
   menu.style.left=`${Math.max(8,Math.min(innerWidth-menu.offsetWidth-8,anchor.left))}px`;
   menu.style.top=`${Math.max(8,Math.min(innerHeight-menu.offsetHeight-8,anchor.top-menu.offsetHeight-8))}px`;
 }
 $('#record').addEventListener('click',()=>{
-  if(latestBackendState.recordingSaving||recordingRequestPending)return;
+  if(recordControl.disabled)return;
+  if(recordingRequestPending||latestBackendState.recordingPreparing){nativeEvent('cancelRecordingPreparation');return;}
   if(recording||screenRecordingBusy){nativeEvent(screenRecordingBusy?'toggleScreenRecording':'toggleRecording');return;}
-  const open=$('#record-menu').hidden;$('#record-menu').hidden=!open;$('#record').setAttribute('aria-expanded',String(open));if(open){positionRecordingMenu();$('#record-menu button').focus();}
+  const open=$('#record-menu').hidden;$('#record-menu').hidden=!open;$('#record').setAttribute('aria-expanded',String(open));renderRecordControl();if(open){positionRecordingMenu();$('#record-menu button').focus();}
 });
 $$('[data-record-kind]').forEach(button=>button.addEventListener('click',()=>{
   closeRecordingMenu();$('#record-success').hidden=true;
   if(!window.__JUCE__?.backend)return toast('请在Windows风吟中使用录制功能');
   if(recording||screenRecordingBusy||recordingRequestPending)return;
-  recordingRequestPending=true;$('#record').textContent='准备中 · 取消';
+  recordingRequestPending=true;renderRecordControl();
   // Start native preparation immediately. Native prompt playback runs alongside it.
   nativeEvent(button.dataset.recordKind==='video'?'toggleScreenRecording':'toggleRecording',window.fengyinVoice?.recordingPreferences?.()||{announce:false,volume:.45});
 }));
@@ -2643,8 +2675,6 @@ function updateBuiltinEffects() {
   const warmth = Number($('#tone-warmth')?.value || 20);
   $('#eq-label').textContent = eq === 0 ? '自然' : `${eq > 0 ? '明亮度 +' : '温暖度 +'}${Math.abs(eq)}`;
   $('#reverb-label').textContent = `强度 ${reverb}%`;
-  performanceReverb.value = String(reverb);
-  $('#performance-reverb-value').textContent = `${reverb}%`;
   nativeEvent('setBuiltinEffects', {eq:eq/100,warmth:warmth/100,reverb:reverb/100});
 }
 ['#eq-tone','#reverb-mix'].forEach(id => $(id).addEventListener('input', updateBuiltinEffects));
@@ -2881,9 +2911,9 @@ window.__JUCE__?.backend?.addEventListener('backendState', state => {
   const sourceEffects = state.djSourceChain === true;
   const externalReverb = state.externalReverb === true;
   const reverbReady = state.pluginLoaded && !state.pluginLoading && !state.effectLoading && state.reverbAvailable !== false;
-  for (const id of ['#performance-reverb','#reverb-mix','#eq-tone','#tone-warmth','#reverb-room','#reverb-damping','#reverb-width']) {
+  for (const id of ['#reverb-mix','#eq-tone','#tone-warmth','#reverb-room','#reverb-damping','#reverb-width']) {
     const control=$(id); if(!control)continue;
-    const mix=['#performance-reverb','#reverb-mix'].includes(id);
+    const mix=id==='#reverb-mix';
     const oldRoom=['#reverb-room','#reverb-damping','#reverb-width'].includes(id);
     control.disabled=mix ? (externalReverb?!reverbReady:sourceEffects) : sourceEffects || (externalReverb&&oldRoom);
     control.title=externalReverb&&oldRoom?'请在调音师中打开此方案的混响插件调节':control.disabled?'当前效果尚不可调节':'';
@@ -2894,9 +2924,25 @@ window.__JUCE__?.backend?.addEventListener('backendState', state => {
     control.disabled=!expertControlEnabled(kind,state);
   });
   const backendReverb = Math.round(Math.max(0,Math.min(externalReverb?1:.6,Number(state.reverbMix ?? .28)))*100);
-  if (!reverbDragging && document.activeElement !== performanceReverb && document.activeElement !== $('#reverb-mix')) {
-    performanceReverb.value = String(backendReverb);
-    $('#performance-reverb-value').textContent = `${backendReverb}%`;
+  const savedReverb = Math.round(Number(state.globalReverb ?? .2)*100);
+  if (!reverbDragging && document.activeElement !== performanceReverb) {
+    performanceReverb.value = String(savedReverb);
+    $('#performance-reverb-value').textContent = `${savedReverb}%`;
+  }
+  const masterVolume = $('#master-volume');
+  if (Number.isFinite(state.masterVolume) && document.activeElement !== masterVolume) {
+    masterVolume.value = String(Math.round(state.masterVolume*100));
+    $('#master-volume-value').textContent = `${masterVolume.value}%`;
+  }
+  if (Number.isFinite(state.videoVolume) && !videoVolumeGesture && !videoVolumeSendTimer
+      && document.activeElement !== videoVolumeControl) {
+    const savedVolume = String(Math.round(state.videoVolume*1000)/10);
+    if (videoVolumeControl.value !== savedVolume) {
+      videoVolumeControl.value = savedVolume;
+      updateVideoVolume(false);
+    }
+  }
+  if (document.activeElement !== $('#reverb-mix')) {
     $('#reverb-mix').value = String(backendReverb);
     $('#reverb-label').textContent = `强度 ${backendReverb}%`;
   }
@@ -3016,13 +3062,7 @@ window.__JUCE__?.backend?.addEventListener('backendState', state => {
   recordingRequestPending=false;
   screenRecordingBusy=!!state.screenRecordingBusy;
   applyPreparedVideoSource();
-  const saving=!!state.recordingSaving||!!state.screenRecordingStopping||!!state.audioRecordingStopping;
-  $('#record').textContent=saving?'正在保存，请稍等':state.recordingPreparing?'准备中 · 取消':recording||screenRecordingBusy?'正在录制 · 停止':'● 开始录制';
-  $('#record').classList.toggle('saving',saving);$('#record').classList.toggle('recording',recording||screenRecordingBusy);
-  $('#record').setAttribute('aria-busy',String(saving||!!state.recordingPreparing));
-  $('#record').setAttribute('aria-haspopup',recording||screenRecordingBusy?'false':'menu');
-  $('#record').style.color = recording||screenRecordingBusy ? 'var(--danger)' : '';
-  $('#record').disabled=saving;
+  renderRecordControl(state);
 });
 
 $('#copy-machine-code').addEventListener('click', () => {
@@ -3236,7 +3276,7 @@ nativeEvent('requestSuperLowLatencyStatus');
 renderSmartAdapter({});
 renderTechniqueMappings();
 clearInstrumentArtwork();
-$('.prototype-note').textContent = '风吟 1.2.0 · 本地运行，不会上传个人资料。';
+$('.prototype-note').textContent = '风吟 1.2.1 · 本地运行，不会上传个人资料。';
 if (!window.__JUCE__?.backend?.emitEvent) {
   availableInstruments = [
     {name:'SWAM Violin',label:'SWAM Violin',chineseName:'小提琴',instrumentKey:'violin',brand:'swam',isSwam:true},

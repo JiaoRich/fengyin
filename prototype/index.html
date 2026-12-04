@@ -240,7 +240,7 @@ body:not(.compact-mode) #page-sounds.active{flex:1;min-height:0;overflow:hidden}
 .action-bar .compact-action-row>button,.action-bar .bend-control>button,.action-bar #transpose-key,.action-bar #theme-button,.action-bar #music-tempo button{height:38px!important;min-height:38px!important;padding:0 12px!important;border:1px solid var(--line)!important;border-radius:10px!important;background:var(--surface-raised)!important;color:var(--text)!important;font-size:12px!important;font-weight:600;box-shadow:none!important;white-space:nowrap}
 .action-bar #music-tempo{display:flex;gap:5px;align-items:center;border:0;background:none;padding:0}
 .action-bar #music-tempo>span{display:inline;white-space:nowrap}
-.action-bar #music-tempo button.active,.action-bar #record.recording{border-color:var(--accent)!important;background:var(--accent-soft)!important;color:var(--accent)!important}
+.action-bar #music-tempo button.active{border-color:var(--accent)!important;background:var(--accent-soft)!important;color:var(--accent)!important}
 .action-bar #transpose-key select{padding:0 3px;border:0;background:transparent!important;font:inherit;color:inherit}
 .action-bar button:hover:not(:disabled){border-color:var(--accent)!important}
 #theme{display:none}
@@ -262,7 +262,7 @@ body.presentation-hidden *,body.presentation-hidden *:before,body.presentation-h
 body.compact-mode .compact-action-row{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:100%}
 body.compact-mode .compact-action-row>button{width:100%!important}
 body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap:wrap}
-.global-controls #theme-button{margin-left:auto}
+
 </style>
 <style>
 .sidebar-status{cursor:pointer}.sidebar-status:focus-visible{outline:2px solid var(--accent)}
@@ -333,11 +333,13 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
         <div class="favorites-heading"><span>我的收藏</span><small id="favorite-count">0 / 20</small></div>
         <div id="favorite-slots" aria-label="收藏音色列表"></div>
       </section>
+      <div class="sidebar-end">
+      <button id="theme-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-choice-menu"><span>主题</span><span aria-hidden="true">⌃</span></button>
       <div class="sidebar-status" role="button" tabindex="0" aria-label="连接电吹管">
         <span class="status-dot"></span>
         <div><b>尚未连接电吹管</b><small>点击连接</small></div>
       </div>
-
+      </div>
       </div>
     </aside>
 
@@ -410,15 +412,15 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
 
         <div class="action-bar glass">
           <div class="compact-action-row">
-          <div class="record-control"><button id="record" type="button" aria-haspopup="menu" aria-expanded="false">● 开始录制</button></div>
+          <div class="record-control"><button id="record" data-record-state="idle" type="button" aria-haspopup="menu" aria-expanded="false">开始录制</button></div>
           <button id="recording-manager">我的录制</button>
           <div id="music-tempo" class="music-tempo" role="group" aria-label="颤音速度"><span>颤音速度</span><button type="button" data-tempo="0" title="低于80 BPM">慢速</button><button type="button" data-tempo="1" title="80至120 BPM" class="active" aria-pressed="true">中速</button><button type="button" data-tempo="2" title="高于120 BPM">快速</button></div>
           <label id="transpose-key" class="transpose-button" title="请将电吹管设为C调"><span>演奏调：</span><select id="performance-key" aria-label="演奏调，电吹管需设C调"><option value="0">C</option><option value="1">降D</option><option value="2">D</option><option value="3">降E</option><option value="4">E</option><option value="5">F</option><option value="6">升F</option><option value="7">G</option><option value="8">降A</option><option value="9">A</option><option value="10">降B</option><option value="11">B</option></select></label>
           <div class="bend-control"><small id="bend-hint" hidden></small><button id="bend-range-button" class="transpose-button" type="button" aria-haspopup="dialog" disabled>弯音：<b id="bend-range-value">—</b></button></div>
           </div>
           <div class="global-controls">
-            <label class="global-control" title="只调节乐器混响，伴奏保持清晰">混响 <input id="performance-reverb" type="range" min="0" max="60" value="28"><b id="performance-reverb-value">28%</b></label>
-            <label class="global-control">吹奏音量 <input id="master-volume" type="range" min="0" max="100" value="78"><b id="master-volume-value">78%</b></label>
+            <label class="global-control" title="只调节乐器混响，伴奏保持清晰">混响 <input id="performance-reverb" type="range" min="0" max="100" value="20"><b id="performance-reverb-value">20%</b></label>
+            <label class="global-control">吹奏音量 <input id="master-volume" type="range" min="0" max="100" value="90"><b id="master-volume-value">90%</b></label>
             <select id="theme" aria-label="视觉主题"><option value="mountain">空山静</option><option value="dunhuang">丝路弦歌</option><option value="midnight">漠河舞厅</option><option value="rain">雨过天青</option><option value="begonia">海棠等雨</option></select>
           </div>
         </div>
@@ -449,7 +451,7 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
       <div class="super-latency-card" hidden><div><span>板载声卡进阶优化</span><strong>超级低延迟优化</strong><p id="super-latency-status">正在检查系统声卡…</p></div><div class="super-latency-actions"><button id="restore-audio-driver" type="button" hidden>恢复原驱动</button><button id="super-latency-optimize" class="primary-button" type="button">开始优化</button></div></div></section>
       <section class="advanced-card glass"><h3>授权与激活</h3><div class="activation"><div><h3 id="license-title">可开始1小时完整试用</h3><div class="machine-code-row"><span id="machine-code">本机识别码：正在读取…</span><button id="copy-machine-code" type="button">复制</button></div></div><div class="license-actions"><button id="start-trial" type="button">开始1小时完整试用</button><label class="license-code-label" for="license-code">激活码</label><input id="license-code" placeholder="请输入此设备的激活码"><button id="activate" class="primary-button">激活</button></div></div></section></div>
       <section class="advanced-card glass breath-sensitivity-card" aria-labelledby="breath-sensitivity-title"><div class="breath-sensitivity-heading"><h3 id="breath-sensitivity-title">气息灵敏度调节</h3><span id="breath-sensitivity-device">连接电吹管后可调节</span></div><div class="breath-sensitivity-control"><output id="breath-sensitivity-value" for="breath-sensitivity">0</output><input id="breath-sensitivity" type="range" min="0" max="200" step="1" value="100" disabled aria-label="气息灵敏度" aria-valuetext="适中，0"><div class="breath-sensitivity-labels"><span>最轻松</span><span>适中</span><span>最困难</span></div></div></section></div>
-      <footer class="advanced-footer"><div class="advanced-extras"><div id="advanced-voice"></div><div id="advanced-studio"></div></div><p class="prototype-note">风吟 1.2.0</p></footer></div></section>
+      <footer class="advanced-footer"><div class="advanced-extras"><div id="advanced-voice"></div><div id="advanced-studio"></div></div><p class="prototype-note">风吟 1.2.1</p></footer></div></section>
     </main>
   </div>
   <div id="record-menu" class="inline-choice" role="menu" aria-label="选择录制类型" hidden><button type="button" role="menuitem" data-record-kind="audio">录音</button><button type="button" role="menuitem" data-record-kind="video">录屏</button></div>

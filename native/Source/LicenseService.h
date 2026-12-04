@@ -39,7 +39,8 @@ public: // Exposed for deterministic persistence tests; not part of the customer
 
 private:
     juce::String getLegacyMachineCode() const;
-    LicenseStatus validateForThisDevice(const juce::String&) const;
+    LicenseStatus validateForThisDevice(const juce::String&, juce::String* migrationCode) const;
+    void rememberCompatibility(const juce::String&, const juce::String& prior) const;
     juce::File getStorageDirectory() const;
     juce::File getLicenseFile() const;
     juce::Array<juce::File> getTrialFiles() const;
@@ -52,5 +53,6 @@ private:
     juce::File storageDirectoryOverride;
     std::function<juce::int64()> timeProvider;
     juce::String trialVersion;
+    juce::String stableHardwareCode, previousHardwareCode;
 };
 }

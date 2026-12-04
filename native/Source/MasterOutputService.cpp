@@ -189,7 +189,9 @@ void MasterOutputService::processInstrumentEffects(float* const* outputs, int ch
         }
     }
     airProcessor.process(outputs, channels, samples, airAmount.load(std::memory_order_relaxed));
-    const auto wetMix = includeReverb ? reverbMix.load(std::memory_order_relaxed) : 0.0f;
+    const auto playbackMix = playbackReverbOverride.load(std::memory_order_relaxed);
+    const auto wetMix = includeReverb ? (playbackMix >= 0.0f ? playbackMix
+                                                           : reverbMix.load(std::memory_order_relaxed)) : 0.0f;
     updateInstrumentReverb(wetMix, settings);
     if (wetMix > 0.0f)
     {

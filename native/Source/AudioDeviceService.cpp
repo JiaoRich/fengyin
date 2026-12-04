@@ -11,7 +11,7 @@
 
 namespace
 {
-constexpr int currentAudioSetupRevision = 10;
+constexpr int currentAudioSetupRevision = 11;
 const auto engineModeName = juce::String::fromUTF8("风吟低延迟（ASIO4ALL）");
 
 bool isWindowsSharedType(const juce::String& typeName)
@@ -180,16 +180,10 @@ juce::String AudioDeviceService::restorePhysicalSharedOutput()
             failure = manager.initialise(0, 2, &state, false);
             if (failure.isEmpty() && manager.getCurrentAudioDevice() != nullptr)
             {
-                auto setup = manager.getAudioDeviceSetup();
-                if (manager.getCurrentAudioDevice()->getAvailableBufferSizes().contains(128))
-                {
-                    setup.bufferSize = 128;
-                    const auto bufferError = manager.setAudioDeviceSetup(setup, false);
-                    if (bufferError.isNotEmpty())
-                        juce::Logger::writeToLog("Shared 128-frame request rejected: " + bufferError);
-                }
-                if (manager.getCurrentAudioDevice() != nullptr) return {};
+                failure = selectAutomaticBuffer(false);
+                if (failure.isEmpty() && manager.getCurrentAudioDevice() != nullptr) return {};
             }
+            juce::Logger::writeToLog("WASAPI output open failed: " + typeName + " " + name + " " + failure);
             manager.closeAudioDevice();
         }
     }
@@ -647,7 +641,17 @@ juce::String AudioDeviceService::applyBestInitialSetup()
     const auto fallbackType = manager.getCurrentAudioDeviceType();
     auto result = configureAutomaticType(preferredType);
     if (result.isNotEmpty() && fallbackType.isNotEmpty() && preferredType != fallbackType)
+    {
+        juce::Logger::writeToLog("Automatic audio route retry: " + preferredType + " " + result);
         result = configureAutomaticType(fallbackType);
+    }
+   #if JUCE_WINDOWS
+    if (result.isNotEmpty())
+    {
+        juce::Logger::writeToLog("Automatic audio route physical shared fallback: " + result);
+        result = restorePhysicalSharedOutput();
+    }
+   #endif
     if (result.isNotEmpty())
         return result;
 
@@ -708,18 +712,40 @@ juce::String AudioDeviceService::configureAutomaticType(const juce::String& type
     lastError = manager.setAudioDeviceSetup(setup, true);
     if (lastError.isNotEmpty())
         return lastError;
-    if (auto* device = manager.getCurrentAudioDevice())
-    {
-        setup = manager.getAudioDeviceSetup();
-        setup.inputDeviceName.clear();
-        setup.useDefaultInputChannels = false;
-        setup.useDefaultOutputChannels = true;
-        setup.sampleRate = sharedMixRate(*device);
-        setup.bufferSize = device->getAvailableBufferSizes().contains(128) ? 128
-            : minimumLegalBuffer(device->getAvailableBufferSizes(), device->getCurrentBufferSizeSamples());
-        lastError = manager.setAudioDeviceSetup(setup, true);
-    }
+    lastError = selectAutomaticBuffer(true);
     return lastError;
+}
+
+juce::String AudioDeviceService::selectAutomaticBuffer(bool rememberChoice)
+{
+    auto* device = manager.getCurrentAudioDevice();
+    if (device == nullptr) return juce::String::fromUTF8("未能打开声音输出");
+
+    auto setup = manager.getAudioDeviceSetup();
+    setup.sampleRate = sharedMixRate(*device);
+    const auto type = device->getTypeName();
+    const auto opened = device->getCurrentBufferSizeSamples();
+    const auto sizes = device->getAvailableBufferSizes();
+    const auto minimum = minimumLegalBuffer(sizes, opened);
+    const auto preferred = sizes.contains(128) ? 128 : minimum;
+    juce::Array<int> attempts;
+    attempts.addIfNotAlreadyThere(preferred);
+    attempts.addIfNotAlreadyThere(minimum);
+    attempts.addIfNotAlreadyThere(opened);
+    juce::String error;
+    for (const auto frames : attempts)
+    {
+        if (frames <= 0) continue;
+        setup.bufferSize = frames;
+        error = manager.setAudioDeviceSetup(setup, rememberChoice);
+        auto* active = manager.getCurrentAudioDevice();
+        juce::Logger::writeToLog("WASAPI setup type=" + type + " requested=" + juce::String(frames)
+            + " hostBlock=" + juce::String(active != nullptr ? active->getCurrentBufferSizeSamples() : 0)
+            + (error.isEmpty() ? juce::String{} : " error=" + error));
+        if (error.isEmpty() && active != nullptr) return {};
+        if (error.isEmpty()) error = juce::String::fromUTF8("声音输出未启动");
+    }
+    return error.isEmpty() ? juce::String::fromUTF8("没有可用的声音缓冲周期") : error;
 }
 
 juce::String AudioDeviceService::currentDeviceSignature() const

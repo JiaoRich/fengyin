@@ -6,14 +6,15 @@ const keyNames=['C','降D','D','降E','E','F','升F','G','降A','A','降B','B'];
 const makeLayer=()=>({tone:'',octave:0,gain:100,delay:0});
 const makeGroup=()=>({id:crypto.randomUUID(),key:0,layers:[makeLayer()]});
 let store={version:1,nextName:1,theme:document.body.dataset.theme,plans:[]}, ready=!backend;
-let mode='normal',compactTab='tones',currentId='',currentGroup=0,editId='',editGroup=0,loadingId='',timer=0;
-let desiredFull='',pedals=[],pedalTarget=0,ordinaryVolume=null;
+let mode='normal',compactTab='tones',currentId='',currentGroup=0,editGroup=0,loadingId='',timer=0;
+let desiredFull='',pedals=[],pedalTarget=0;
 const editor=document.createElement('dialog');editor.id='stage-editor';editor.setAttribute('aria-label','编辑演出方案');q('#page-plans').append(editor);
 const confirmation=document.createElement('dialog');confirmation.id='stage-delete';document.body.append(confirmation);
 const detail=document.createElement('div');detail.id='stage-aux-bubbles';q('#instrument-art').append(detail);
 const live=document.createElement('div');live.id='stage-load-state';live.setAttribute('role','status');q('#page-plans .tone-library-heading').append(live);
 const planBy=id=>store.plans.find(p=>p.id===id);
-const selected=()=>planBy(editId);
+let draft=null, originalDraft='', previousPlayback=null, previewActive=false;
+const selected=()=>draft;
 const chooseOpts=(names,val)=>names.map(([v,t])=>`<option value="${esc(String(v))}" ${String(val)===String(v)?'selected':''}>${esc(t)}</option>`).join('');
 function tones(){
  const built=Object.entries(window.FENGYIN_TONE_MEDIA||{}).map(([k,v])=>['builtin:'+k,v.name]);
@@ -56,14 +57,19 @@ function confirmDelete(plan){
  };confirmation.showModal();
 }
 function addPlan(){
- if(!ready)return;let name;
- do{name='演出方案'+store.nextName++;}while(store.plans.some(p=>p.name===name));
- const p={id:crypto.randomUUID(),name,defaultName:name,groups:[makeGroup()],volume:90,reverb:20,switchMode:'channel'};
- store.plans.push(p);persist();renderList();openEditor(p);
+ if(!ready)return;
+ let number=store.nextName, name;
+ do{name='演出方案'+number++;}while(store.plans.some(p=>p.name===name));
+ openEditor({id:crypto.randomUUID(),name,defaultName:name,groups:[makeGroup()],volume:90,reverb:20,switchMode:'channel'});
 }
 function load(p,group,preview=false){
  clearTimeout(timer);
- if(!p || !p.groups[group]?.layers[0]?.tone)return;
+ if(!p || !p.groups[group]?.layers[0]?.tone){
+  if(preview && previewActive){
+   nativeEvent('stageLeave');currentId=loadingId='';refreshPlayer();
+  }
+  return;
+ }
  const complete=g=>g.layers[0]?.tone;
  if(!preview && !p.groups.every(complete)){toast('请先为每个音色组选择主音色');return;}
  // A newly added empty slot is a draft and has no audio voice.
@@ -71,35 +77,66 @@ function load(p,group,preview=false){
  const partial=preview;
  const audible={...p,switchMode:store.controlMode||'channel',groups:partial?[groups[group]]:groups};
  if(partial)audible.id=p.id+'@'+group;
- loadingId=p.id;renderList();live.textContent='正在加载…';if(editor.open)q('[data-status]',editor).textContent='正在加载…';
+ if(preview)previewActive=true;
+ else{loadingId=p.id;renderList();live.textContent='正在加载…';}
+ if(editor.open)q('[data-status]',editor).textContent='正在加载…';
  nativeEvent('stageLoad',{plan:audible,group:partial?0:group});
 }
 function changed(rebuild=true){
- persist();if(!rebuild)return;clearTimeout(timer);
- const p=selected();const g=editGroup;if(p?.groups[g]?.layers[0].tone)timer=setTimeout(()=>load(p,g,true),160);
-}
-function confirmClose(){
+ const p=selected();if(!p)return;
+ q('[data-done]',editor).disabled=!p.groups.some(g=>g.layers[0]?.tone);
+ if(!rebuild)return;
  clearTimeout(timer);
+ const g=editGroup;
+ timer=setTimeout(()=>load(p,g,true),160);
+}
+function closeEditor(){
+ clearTimeout(timer);
+ draft=null;
+ editor.close();
+ q('#page-plans').classList.remove('editing');
+ q('#page-title').textContent='演出方案';
+ renderList();compactList();updateVideoPresentation();
+}
+function finishEditor(){
  const p=selected();
- if(p){
-  if(p.groups.some(g=>!g.layers[0]?.tone&&g.layers.slice(1).some(l=>l.tone))){toast('请补选主音色，或删除该组');return false;}
-  const groups=p.groups.filter(g=>g.layers[0]?.tone);
-  if(!groups.length && originalPlan){toast('请保留一个主音色，或从方案列表删除整套方案');return false;}
-  if(!groups.length)store.plans=store.plans.filter(item=>item.id!==p.id);
-  else {p.groups=groups;p.name=p.name.trim()||p.defaultName||'演出方案';}
-  persist();
- }
- q('#page-plans').classList.remove('editing');q('#page-title').textContent='演出方案';
- if(editor.open)editor.close();editId='';renderList();compactList();updateVideoPresentation();
+ const groups=p.groups.filter(g=>g.layers[0]?.tone).map(g=>({...g,layers:g.layers.filter(l=>l.tone)}));
+ if(!groups.length)return;
+ const full={...p,groups,name:p.name.trim()||p.defaultName||'演出方案'};
+ const index=store.plans.findIndex(item=>item.id===p.id);
+ if(index<0){
+  store.plans.push(full);
+  store.nextName=Math.max(store.nextName,Number(p.defaultName.slice('演出方案'.length))+1);
+ }else store.plans[index]=full;
+ const selectedGroup=Math.max(0,groups.findIndex(g=>g.id===p.groups[editGroup].id));
+ previousPlayback=null;previewActive=false;
+ persist();closeEditor();load(full,selectedGroup);
 }
-let originalPlan=false;
+function cancelEditor(){
+ const restore=previousPlayback;
+ const needsRestore=previewActive||restore?.interrupted;
+ if(needsRestore){nativeEvent('stageLeave');currentId=loadingId='';refreshPlayer();}
+ previousPlayback=null;previewActive=false;closeEditor();
+ if(needsRestore && restore?.plan)load(restore.plan,restore.group);
+}
+function requestCancelEditor(afterDiscard){
+ if(!editor.open)return true;
+ if(JSON.stringify(draft)===originalDraft){cancelEditor();return true;}
+ confirmation.innerHTML='<h2>放弃这次修改？</h2><div><button data-cancel>继续编辑</button><button data-confirm>放弃</button></div>';
+ q('[data-cancel]',confirmation).onclick=()=>confirmation.close();
+ q('[data-confirm]',confirmation).onclick=()=>{confirmation.close();cancelEditor();if(typeof afterDiscard==='function')afterDiscard();};
+ if(!confirmation.open)confirmation.showModal();
+ return false;
+}
 function openEditor(p){
- originalPlan=p.groups.some(g=>g.layers[0]?.tone);
- editId=p.id;editGroup=p.id===currentId?Math.min(currentGroup,p.groups.length-1):0;
- if(!editor.open){hideNativeVideoViewport();editor.show();q('#page-plans').classList.add('editing');q('#page-title').textContent='编辑演出方案';}
- drawEditor();nativeEvent('stagePedalDevices');if(p.groups[editGroup].layers[0].tone)load(p,editGroup,true);
+ previousPlayback={plan:planBy(currentId)||planBy(loadingId),group:currentId?currentGroup:0,interrupted:!!loadingId};
+ if(loadingId){nativeEvent('stageLeave');currentId=loadingId='';}
+ draft=structuredClone(p);originalDraft=JSON.stringify(draft);
+ editGroup=p.id===currentId?Math.min(currentGroup,p.groups.length-1):0;
+ hideNativeVideoViewport();editor.show();q('#page-plans').classList.add('editing');q('#page-title').textContent='编辑演出方案';
+ drawEditor();if(p.groups[editGroup].layers[0].tone)load(draft,editGroup,true);
 }
-editor.addEventListener('cancel',event=>{event.preventDefault();confirmClose();});
+editor.addEventListener('cancel',event=>{event.preventDefault();requestCancelEditor();});
 function removeGroup(index){
  const p=selected();if(!p)return;
  p.groups.splice(index,1);if(!p.groups.length)p.groups.push(makeGroup());
@@ -122,18 +159,19 @@ function pedalRow(p){
 }
 function drawEditor(){
  const p=selected();if(!p)return;const g=p.groups[editGroup];const scroll=q('.stage-groups',editor)?.scrollLeft||0;
- editor.innerHTML=`<div class="stage-edit-shell"><header class="stage-edit-head"><input id="stage-name" readonly tabindex="-1" maxlength="32" aria-label="演出方案名称" value="${esc(p.name)}"><button type="button" data-rename aria-label="修改方案名称">✎</button><span data-status role="status"></span><button data-done>完成</button></header>
+ editor.innerHTML=`<div class="stage-edit-shell"><header class="stage-edit-head"><input id="stage-name" readonly tabindex="-1" maxlength="32" aria-label="演出方案名称" value="${esc(p.name)}"><button type="button" data-rename aria-label="修改方案名称">✎</button><span data-status role="status"></span><button data-exit>取消</button><button data-done ${p.groups.some(group=>group.layers[0]?.tone)?'':'disabled'}>完成</button></header>
  <div class="stage-groups" role="tablist">${p.groups.map((_,i)=>`<div class="stage-group-slot"><button role="tab" aria-selected="${i===editGroup}" data-group="${i}">音色组${i+1}</button><button data-remove-group="${i}" aria-label="删除音色组${i+1}">×</button></div>`).join('')}${p.groups.length<16?'<button data-add-group aria-label="添加音色组">＋</button>':''}</div>
  <div class="stage-layers">${g.layers.map((l,i)=>layerCard(l,i,g)).join('')}${g.layers.length<3?layerCard(null,g.layers.length,g):''}</div>
  </div>`;
  q('.stage-groups',editor).scrollLeft=scroll;q('[role=tab][aria-selected=true]',editor)?.scrollIntoView({block:'nearest',inline:'nearest'});
  q('#stage-name',editor).oninput=e=>{p.name=e.target.value;changed(false);};
  q('#stage-name',editor).onblur=e=>{e.target.readOnly=true;};
- q('[data-done]',editor).onclick=()=>{if(confirmClose()!==false&&planBy(p.id))load(p,Math.min(editGroup,p.groups.length-1));};
+ q('[data-done]',editor).onclick=finishEditor;
+ q('[data-exit]',editor).onclick=()=>requestCancelEditor();
  q('[data-rename]',editor).onclick=()=>{q('#stage-name',editor).readOnly=false;q('#stage-name',editor).focus();q('#stage-name',editor).select();};
  for(const b of qa('[data-remove-group]',editor))b.onclick=()=>removeGroup(+b.dataset.removeGroup);
  for(const btn of qa('[data-group]',editor))btn.onclick=()=>{editGroup=+btn.dataset.group;drawEditor();load(p,editGroup,true);};
- const add=q('[data-add-group]',editor);if(add)add.onclick=()=>{p.groups.push(makeGroup());editGroup=p.groups.length-1;changed(false);drawEditor();};
+ const add=q('[data-add-group]',editor);if(add)add.onclick=()=>{p.groups.push(makeGroup());editGroup=p.groups.length-1;changed(false);drawEditor();load(p,editGroup,true);};
  const aux=q('[data-add-layer]',editor);if(aux)aux.onclick=()=>{g.layers.push(makeLayer());changed(false);drawEditor();q(`[data-layer="${g.layers.length-1}"] select`,editor)?.focus();};
  for(const b of qa('[data-remove]',editor))b.onclick=()=>{g.layers.splice(+b.dataset.remove,1);changed();drawEditor();};
  for(const input of qa('[data-field]',editor))input.oninput=e=>{
@@ -190,7 +228,7 @@ function controls(){
  play.lastChild.textContent=mode==='show'?'开始演出':'开始演奏';library.lastChild.textContent=mode==='show'?'演出方案':'音色方案';
 }
 function setMode(next){
- if(editor.open&&confirmClose()===false)return;
+ if(editor.open&&requestCancelEditor(()=>setMode(next))===false)return;
  if(next==='compact'){nativeEvent('setCompactMode',{compact:true});return;}
  if(next==='normal' && (currentId||loadingId)){
   clearTimeout(timer);nativeEvent('stageLeave');currentId=loadingId='';refreshPlayer();
@@ -266,19 +304,19 @@ const mainArtFit={
  ]
 };
 function refreshPlayer(){
- const p=planBy(currentId),g=p?.groups[currentGroup];document.body.classList.toggle('stage-loaded',!!g);
+ const p=planBy(currentId),g=p?.groups[currentGroup];
+ const wasStageLoaded=document.body.classList.contains('stage-loaded');
+ document.body.classList.toggle('stage-loaded',!!g);
  q('.instrument-heading > div > p').textContent=g?'当前音色组':'当前音色';
  if(!g){
   if(detail.childElementCount)detail.replaceChildren();
   delete detail.dataset.signature;
-  if(ordinaryVolume!==null){
-   q('#master-volume').value=ordinaryVolume;q('#master-volume-value').textContent=ordinaryVolume+'%';ordinaryVolume=null;
+  if(wasStageLoaded){
    q('#favorite-prev').setAttribute('aria-label','上一个收藏音色');q('#favorite-next').setAttribute('aria-label','下一个收藏音色');
    renderPresets();
   }
   return;
  }
- if(ordinaryVolume===null)ordinaryVolume=q('#master-volume').value;
  q('#sound-name').textContent=`音色组${currentGroup+1} · ${nameOf(g.layers[0].tone)}`;
  const media=tones().find(([i])=>i===g.layers[0].tone);
  showInstrumentArtwork('',media?.[1]||'',g.layers[0].tone);
@@ -301,7 +339,6 @@ function refreshPlayer(){
   const b=q(id);b.hidden=store.controlMode!=='manual';b.disabled=b.hidden||p.groups.length<2;b.setAttribute('aria-label',d<0?'上一个音色组':'下一个音色组');
  }
  q('#performance-favorite').hidden=true;updateTransposeDisplay(g.key);
- q('#master-volume').value=String(p.volume);q('#master-volume-value').textContent=p.volume+'%';
 }
 for(const [id,d] of [['#favorite-prev',-1],['#favorite-next',1]])q(id).addEventListener('click',e=>{
  const p=planBy(currentId);if(!p)return;e.stopImmediatePropagation();if(store.controlMode!=='manual')return;const next=(currentGroup+d+p.groups.length)%p.groups.length;
@@ -314,8 +351,9 @@ backend?.addEventListener('bendRangeResult',r=>{
  if(!r.ok&&!r.success)return;
  if(!r.stageId)return;
  const [id,previewGroup]=r.stageId.split('@');
- const group=planBy(id)?.groups[Number(previewGroup??r.stageGroup)];
- if(group){group.bendSemitones=r.value;persist();}
+ const p=previewGroup===undefined?planBy(id):draft?.id===id?draft:null;
+ const group=p?.groups[Number(previewGroup??r.stageGroup)];
+ if(group){group.bendSemitones=r.value;if(p!==draft)persist();}
 });
 backend?.addEventListener('stageProgress',r=>{
  const card=qa('#stage-list .stage-plan-card').find(el=>el.dataset.id===loadingId);
@@ -333,10 +371,10 @@ backend?.addEventListener('stageResult',r=>{
 });
 backend?.addEventListener('backendState',s=>{
  const prev=currentId,old=currentGroup;
- groupState(s.stageId,s.stageGroup);const p=planBy(currentId);
+ groupState(s.stageId,s.stageGroup);const p=s.stageId?.includes('@')?(draft?.id===currentId?draft:null):planBy(currentId);
  if(p&&Number.isInteger(s.stageRangeWarning)&&s.stageRangeWarning>=0){
   const idx=s.stageRangeWarning%3,g=p.groups[s.stageId.includes('@')?currentGroup:Math.floor(s.stageRangeWarning/3)];
-  if(g?.layers[idx]){g.layers[idx].octave=0;persist();if(editor.open)drawEditor();toast('辅助音色的八度超出已确认音域，已恢复原调');}
+  if(g?.layers[idx]){g.layers[idx].octave=0;if(p!==draft)persist();if(editor.open)drawEditor();toast('辅助音色的八度超出已确认音域，已恢复原调');}
  }
  if(prev!==currentId||old!==currentGroup){renderList();compactList();}
  refreshPlayer();
@@ -344,9 +382,6 @@ backend?.addEventListener('backendState',s=>{
 q('#stage-new').onclick=addPlan;
 for(const b of qa('#stage-modes button'))b.onclick=()=>setMode(b.dataset.mode);
 q('#theme').addEventListener('change',()=>{store.theme=q('#theme').value;persist();});
-for(const [id,key] of [['#performance-reverb','reverb'],['#master-volume','volume']])q(id).addEventListener('input',e=>{
- const p=planBy(currentId);if(p){p[key]=Number(e.target.value);persist();}
-});
 q('#transpose-grid').addEventListener('click',e=>{
  const b=e.target.closest('[data-key]'),p=planBy(currentId);if(b&&p){p.groups[currentGroup].key=+b.dataset.key;persist();}
 });
@@ -354,12 +389,12 @@ q('#performance-key').addEventListener('change',e=>{const p=planBy(currentId);if
 backend?.addEventListener('stageStored',v=>{
  if(v?.version===1 && Array.isArray(v.plans))store=v;
  ready=true;
- const theme=q('#theme');if([...theme.options].some(o=>o.value===store.theme)){theme.value=store.theme;document.body.dataset.theme=store.theme;updateStaticTheme();requestVisualFrame();}
+ const theme=q('#theme');if([...theme.options].some(o=>o.value===store.theme)){theme.value=store.theme;document.body.dataset.theme=store.theme;updateStaticTheme();updateThemeButton();requestVisualFrame();}
  applyControlMode();switchSettings();
  renderList();compactList();
 });
 backend?.addEventListener('stagePedals',devices=>{pedals=devices||[];switchSettings();});
 backend?.addEventListener('stagePedalResult',r=>{if(!r.ok)toast(r.message);if(r.code>=0 && r.direction){store[r.direction<0?'prev':'next']=r.code;persist();}pedalTarget=0;switchSettings();});
-window.stageUi={finishEditor:()=>editor.open?confirmClose():true,inShow:()=>mode==='show',title:page=>page==='plans'?'演出方案':page==='play'&&mode==='show'?'开始演出':'',compactList,windowMode};
+window.stageUi={finishEditor:requestCancelEditor,inShow:()=>mode==='show',title:page=>page==='plans'?'演出方案':page==='play'&&mode==='show'?'开始演出':'',compactList,windowMode};
 controls();renderList();compactList();nativeEvent('stageStoreRead');
 })();

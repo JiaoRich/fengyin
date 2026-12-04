@@ -203,6 +203,13 @@ int main() {
         assert(input.getConnectionGeneration()!=generation);
         input.setPerformanceSink(nullptr);
     }
+    const auto vibratoMapping = [](const fengyin::MidiInputService& service) {
+        const auto mappings = service.getTechniqueMappings();
+        const auto found = std::find_if(mappings.begin(), mappings.end(),
+            [](const auto& mapping) { return mapping.technique == fengyin::PerformanceTechnique::vibrato; });
+        assert(found != mappings.end());
+        return *found;
+    };
     // Real persisted preferences, isolated from the user's settings. Reconnection
     // restores breath/mouthpiece independently; motion must never replace breath.
     {
@@ -225,9 +232,8 @@ int main() {
             assert(input.getBreathController()==11 && input.getSnapshot().breath==0);
             fengyin::MidiInputServiceTestAccess::send(input,juce::MidiMessage::controllerEvent(1,11,100),1);
             assert(std::abs(input.getSnapshot().breath-100.f/127)<.001f);
-            const auto mappings=input.getTechniqueMappings();
-            assert(mappings.size()==1 && mappings[0].sourceNumber==74
-                && mappings[0].mode==fengyin::TechniqueControlMode::hardware);
+            const auto saved = vibratoMapping(input);
+            assert(saved.sourceNumber == 74 && saved.mode == fengyin::TechniqueControlMode::hardware);
         }
         // A partial manual match interrupted by disconnect is discarded even
         // when the same device returns before the UI's next timer tick.
@@ -247,16 +253,24 @@ int main() {
         input.setBreathController(11);
         input.disconnect();fengyin::MidiInputServiceTestAccess::restoreDevice(input,"device-b");
         assert(!input.hasCompletedBreathMatch() && input.getBreathController()==2);
+        const auto secondDevice = vibratoMapping(input);
+        assert(secondDevice.mode == fengyin::TechniqueControlMode::hardware);
+        assert(secondDevice.sourceType == fengyin::TechniqueSourceType::none);
+        input.setTechniquePreference(fengyin::PerformanceTechnique::vibrato, fengyin::TechniqueControlMode::off, 0.42f);
         input.setBreathController(7);
         input.disconnect();fengyin::MidiInputServiceTestAccess::restoreDevice(input,"device-a");
         assert(input.hasCompletedBreathMatch() && input.getBreathController()==11);
+        const auto returned = vibratoMapping(input);
+        assert(returned.mode == fengyin::TechniqueControlMode::off && returned.sourceNumber == 74);
     }
     {
         auto restartedOwner = std::make_unique<fengyin::MidiInputService>(false); auto& restarted = *restartedOwner;
         fengyin::MidiInputServiceTestAccess::useTestSettings(restarted,reconnectSettings);
         fengyin::MidiInputServiceTestAccess::restoreDevice(restarted,"device-a");
         assert(restarted.getBreathController()==11 && restarted.hasCompletedBreathMatch());
-        assert(restarted.getTechniqueMappings()[0].sourceNumber==74);
+        const auto restored = vibratoMapping(restarted);
+        assert(restored.mode == fengyin::TechniqueControlMode::off && restored.sourceNumber == 74);
+        assert(std::abs(restored.strength - 0.42f) < 0.0001f);
     }
     // Brand names and obsolete revision markers must never overwrite an
     // existing per-device choice. Use the production preparation/restore path,

@@ -1,10 +1,29 @@
 #include "MidiInputService.h"
 #include "TechniqueSignal.h"
 #include "SimpleTechniquePolicy.h"
+#include <cmath>
 #include <optional>
 
 namespace fengyin
 {
+namespace
+{
+constexpr std::array globalTechniqueRoles { PerformanceTechnique::vibrato, PerformanceTechnique::growl,
+                                            PerformanceTechnique::mute };
+
+juce::String techniquePreferenceKey(PerformanceTechnique role)
+{
+    return "globalTechniqueV1." + juce::String(static_cast<int>(role));
+}
+
+void saveTechniquePreference(juce::PropertiesFile& settings, const TechniqueMapping& mapping)
+{
+    const auto key = techniquePreferenceKey(mapping.technique);
+    settings.setValue(key + ".mode", static_cast<int>(mapping.mode));
+    settings.setValue(key + ".strength", double(mapping.strength));
+}
+}
+
 MidiInputService::MidiInputService(bool persistSettings)
 {
     activeOutputNotes.fill(-1);
@@ -26,6 +45,7 @@ MidiInputService::MidiInputService(bool persistSettings)
         targetKey.store(PitchKey::normalise(settingsFile->getIntValue("performanceKeyV3", 0)));
         musicTempoMode.store(MusicTempoPolicy::valid(settingsFile->getIntValue("musicTempoV1",1)));
     }
+    loadTechniqueMappings();
     updateEffectiveTranspose();
 }
 
@@ -460,6 +480,27 @@ void MidiInputService::setGrowlSensitivity(int level)
     savePreferences();
 }
 
+void MidiInputService::setTechniquePreference(PerformanceTechnique role, TechniqueControlMode mode, float strength)
+{
+    auto mappings = getTechniqueMappings();
+    auto* mapping = std::find_if(mappings.begin(), mappings.end(), [role](const auto& item){ return item.technique == role; });
+    if (mapping == mappings.end())
+    {
+        TechniqueMapping newMapping;
+        newMapping.technique = role;
+        mappings.add(newMapping);
+        mapping = &mappings.getReference(mappings.size() - 1);
+    }
+    mapping->mode = mode;
+    mapping->strength = std::isfinite(strength) ? juce::jlimit(0.0f, 1.0f, strength) : 0.5f;
+    if (auto* settings = properties.getUserSettings())
+    {
+        saveTechniquePreference(*settings, *mapping);
+        settings->saveIfNeeded();
+    }
+    setTechniqueMappings(mappings);
+}
+
 void MidiInputService::setTechniqueMappings(const juce::Array<TechniqueMapping>& mappings)
 {
     const auto previous = getTechniqueMappings();
@@ -650,6 +691,32 @@ void MidiInputService::loadTechniqueMappings()
                 juce::Logger::writeToLog("Pitch Bend technique mapping disabled: remap to CC, pressure or button");
             }
             loaded.add(mapping);
+        }
+    }
+    if (auto* settings = properties.getUserSettings())
+    {
+        for (const auto role : globalTechniqueRoles)
+        {
+            const auto key = techniquePreferenceKey(role);
+            const auto savedMode = settings->getIntValue(key + ".mode", -1);
+            auto* mapping = std::find_if(loaded.begin(), loaded.end(),
+                [role](const auto& item){ return item.technique == role; });
+            if (savedMode < 0 || savedMode > static_cast<int>(TechniqueControlMode::off))
+            {
+                // Adopt the first existing device configuration during upgrade.
+                if (mapping != loaded.end()) saveTechniquePreference(*settings, *mapping);
+                continue;
+            }
+            if (mapping == loaded.end())
+            {
+                TechniqueMapping newMapping;
+                newMapping.technique = role;
+                loaded.add(newMapping);
+                mapping = &loaded.getReference(loaded.size() - 1);
+            }
+            mapping->mode = static_cast<TechniqueControlMode>(savedMode);
+            mapping->strength = static_cast<float>(juce::jlimit(0.0, 1.0,
+                settings->getDoubleValue(key + ".strength", 0.5)));
         }
     }
     if(std::none_of(loaded.begin(),loaded.end(),[](const auto& mapping){return mapping.technique==PerformanceTechnique::vibrato;})) {

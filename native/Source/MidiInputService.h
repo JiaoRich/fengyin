@@ -90,6 +90,7 @@ public:
     [[nodiscard]] int getTransposeSemitones() const noexcept { return transposeSemitones.load(std::memory_order_relaxed); }
     void setGrowlSensitivity(int level);
     [[nodiscard]] int getGrowlSensitivity() const noexcept { return growlSensitivity.load(std::memory_order_relaxed); }
+    void setTechniquePreference(PerformanceTechnique, TechniqueControlMode, float strength);
     void setTechniqueMappings(const juce::Array<TechniqueMapping>& mappings);
     [[nodiscard]] juce::Array<TechniqueMapping> getTechniqueMappings() const;
     void setTechniqueContext(const juce::String& instrumentFamily);

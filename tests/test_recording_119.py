@@ -8,7 +8,7 @@ class Recording119(unittest.TestCase):
         html=(ROOT/'prototype/index.html').read_text(encoding='utf-8')
         self.assertIn('我的录制',html)
         self.assertIn('id="record-menu"',html)
-        self.assertIn('● 开始录制',html)
+        self.assertIn('开始录制</button>',html)
         js=(ROOT/'prototype/app.js').read_text(encoding='utf-8')
         self.assertNotIn('showScreenRecordings',js)
         self.assertIn("$('#record').addEventListener('click',()=>",js)

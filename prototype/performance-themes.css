@@ -164,8 +164,8 @@ body .app-shell :is(.preset-grid,.stage-switches) button:focus-visible{outline:2
 
 #preset-grid .card-drag-handle{width:38px!important;height:38px!important;touch-action:none;cursor:grab}
 #preset-grid .tone-drag-slot{opacity:.25;border-style:dashed}
-body .tone-drag-ghost{position:fixed!important;left:0;top:0;margin:0;z-index:99999;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:12px;display:grid;place-items:center;box-shadow:0 8px 24px #0004}
-.tone-drag-ghost :is(button,span,small){display:none}
+body #preset-grid .tone-drag-ghost{position:fixed!important;left:0;top:0;margin:0;z-index:99999;pointer-events:none;opacity:1!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;background:var(--panel)!important;transform-origin:top left;transition:none!important}
+body #preset-grid .instrument-preset-card.tone-drag-ghost{box-shadow:0 4px 8px #0004,0 18px 38px #0007!important}
 body .favorite-load,body .favorite-load *{font-weight:500!important}
 body #stage-name{background:transparent!important;border:0!important;box-shadow:none!important}
 #stage-editor[open] .stage-edit-shell{gap:clamp(12px,3vh,34px)}
@@ -196,3 +196,24 @@ body #page-wind :is(.green,.positive,.ready,.latency-value,.learning,.midi-ok){c
 .stage-plan-card progress{width:65%;height:4px;accent-color:var(--slider)}
 body .stage-switches label{display:inline-flex;align-items:center;gap:8px}
 body #page-wind :is(button,span,b,small,strong,p,i,label,em){color:var(--text)}
+
+
+body .sidebar .sidebar-end{display:grid;gap:8px;flex-shrink:0}
+body.show-mode .sidebar .sidebar-end{margin-top:auto}
+body .sidebar .sidebar-end .sidebar-status{margin-top:0}
+#theme-button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:37px;padding:0 12px;border:1px solid var(--line);border-radius:9px;color:var(--text);background:var(--panel);font:inherit;font-size:13px;cursor:pointer}
+#theme-button[aria-expanded=true]{background:var(--surface-raised)}
+#theme-choice-menu button{display:flex;align-items:center;gap:8px;text-align:left}
+#theme-choice-menu button::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--theme-dot,var(--accent))}
+#theme-choice-menu button[aria-checked=true]::after{content:"✓";margin-left:auto}
+#theme-choice-menu [data-theme=mountain]{--theme-dot:#a4b8a9}
+#theme-choice-menu [data-theme=dunhuang]{--theme-dot:#c0aa8e}
+#theme-choice-menu [data-theme=midnight]{--theme-dot:#b6a0ae}
+#theme-choice-menu [data-theme=rain]{--theme-dot:#b2cbbc}
+#theme-choice-menu [data-theme=begonia]{--theme-dot:#c3a5ad}
+body .record-control #record{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:115px;background:var(--panel)!important;color:var(--text)!important;border-color:var(--line)!important}
+body .record-control #record:is([data-record-state=menu],[data-record-state=recording]){background:var(--accent)!important;color:var(--on)!important}
+#record::before{content:"";width:7px;height:7px;flex:none;border-radius:50%;background:currentColor}
+#record[data-record-state=recording]::before{border-radius:2px}
+#record[data-record-state=saving]::before{background:transparent;border:1px solid currentColor;border-right-color:transparent;animation:record-save 1s linear infinite}
+@media(prefers-reduced-motion:reduce){#record[data-record-state=saving]::before{animation:none}}

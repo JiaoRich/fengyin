@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$Version = "1.2.0",
+    [string]$Version = "1.2.1",
     [switch]$SkipInstaller
 )
 
@@ -216,7 +216,7 @@ $Sf2Dependency = Join-Path (Split-Path $BuiltExe) 'libfluidsynth-3.dll'
 if (-not (Test-Path -LiteralPath $Sf2Dependency)) { throw 'Private SF2 host dependency missing' }
 Copy-Item -LiteralPath $Sf2Dependency -Destination (Join-Path $PackageDir 'libfluidsynth-3.dll') -Force
 & (Join-Path $PSScriptRoot 'prepare-sf2-resources.ps1') -ProjectRoot $ProjectRoot -PackageDir $PackageDir
-& (Join-Path $PSScriptRoot 'test-sf2-release-layout.ps1') -PackageDir $PackageDir -EvidenceDir (Join-Path $BuildDir 'evidence\sf2-release-layout')
+& (Join-Path $PSScriptRoot 'test-sf2-release-layout.ps1') -PackageDir $PackageDir -EvidenceDir (Join-Path $BuildDir 'evidence\sf2-release-layout') -Version $Version
 
 $AudioEngineExe = Join-Path $BuildDir "Release\FengYinAudioEngine.exe"
 $AudioWatchdogExe = Join-Path $BuildDir "Release\FengYinAudioWatchdog.exe"
