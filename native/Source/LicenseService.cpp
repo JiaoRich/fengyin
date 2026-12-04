@@ -81,7 +81,7 @@ juce::String readCompatibilityReceipt(const juce::File& file)
 bool writeCompatibilityReceipt(const juce::File& file, const juce::String& value)
 {
     DATA_BLOB input {static_cast<DWORD>(value.getNumBytesAsUTF8()),
-                     reinterpret_cast<BYTE*>(const_cast<char*>(value.toRawUTF8().getAddress()))};
+                     reinterpret_cast<BYTE*>(const_cast<char*>(value.toRawUTF8()))};
     DATA_BLOB protectedData {};
     if (!CryptProtectData(&input, L"FengYin license compatibility", nullptr, nullptr, nullptr,
                           CRYPTPROTECT_UI_FORBIDDEN, &protectedData))
