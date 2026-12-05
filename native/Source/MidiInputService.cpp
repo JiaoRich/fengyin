@@ -271,24 +271,35 @@ juce::String MidiInputService::getConnectedDeviceIdentifier() const
 
 bool MidiInputService::hasCompletedBreathMatch()
 {
-    if (connectedIdentifier.isEmpty() || properties.getUserSettings() == nullptr)
-        return false;
-    return properties.getUserSettings()->getBoolValue(controllerSettingKey() + ".matched", false);
+    return storedMatchedBreathController() >= 0;
+}
+
+int MidiInputService::storedMatchedBreathController()
+{
+    auto* settings = properties.getUserSettings();
+    if (connectedIdentifier.isEmpty() || settings == nullptr) return -1;
+    if (!settings->getBoolValue(controllerSettingKey() + ".matched", false)) return -1;
+    const auto saved = settings->getValue(controllerSettingKey()).trim();
+    const auto value = saved.getIntValue();
+    return saved == juce::String(value) && value >= 0 && value <= 127 ? value : -1;
 }
 
 void MidiInputService::restoreBreathController()
 {
-    auto savedController = activeProfile.breathController;
-    if (auto* settingsFile = properties.getUserSettings())
+    const auto saved = storedMatchedBreathController();
+    if (saved < 0 && connectedIdentifier.isNotEmpty())
     {
-        // A brand default is only a fallback, not evidence of the device's
-        // current output. Preserve explicit/observed per-device input, including
-        // YDS controllers configured for CC2. The plug-in's expression CC11 is
-        // a separate output route and must not overwrite this input selection.
-        savedController = settingsFile->getIntValue(controllerSettingKey(), savedController);
+        if (auto* settings = properties.getUserSettings())
+        {
+            // Older versions could save a provisional CC at connection even
+            // when the match never completed. Keep the device's other settings.
+            const auto key = controllerSettingKey();
+            settings->removeValue(key);
+            settings->removeValue(key + ".matched");
+            settings->saveIfNeeded();
+        }
     }
-    updateBreathController(juce::jlimit(0, 127, savedController));
-    activeProfile.breathController = breathController.load();
+    updateBreathController(saved >= 0 ? saved : activeProfile.breathController);
 }
 
 DeviceProfile MidiInputService::getActiveProfile() const
@@ -300,12 +311,16 @@ void MidiInputService::setBreathController(int controllerNumber)
 {
     const auto value = juce::jlimit(0, 127, controllerNumber);
     updateBreathController(value);
-    savePreferences();
-    if (connectedIdentifier.isNotEmpty() && properties.getUserSettings() != nullptr)
+    if (connectedIdentifier.isNotEmpty())
     {
-        properties.getUserSettings()->setValue(controllerSettingKey() + ".matched", true);
-        properties.getUserSettings()->saveIfNeeded();
+        if (auto* settings = properties.getUserSettings())
+        {
+            const auto key = controllerSettingKey();
+            settings->setValue(key, value);
+            settings->setValue(key + ".matched", true);
+        }
     }
+    savePreferences();
 }
 
 void MidiInputService::updateBreathController(int controllerNumber) noexcept
@@ -364,7 +379,6 @@ void MidiInputService::savePreferences()
     if (auto* settingsFile = properties.getUserSettings())
     {
         settingsFile->setValue("preferredDevice", connectedIdentifier);
-        settingsFile->setValue(controllerSettingKey(), breathController.load());
         settingsFile->setValue(controllerSettingKey() + ".sensitivityV1", getBreathSensitivity());
         settingsFile->setValue(controllerSettingKey() + ".pitch", pitchSensitivity.load(std::memory_order_relaxed));
         settingsFile->setValue(controllerSettingKey() + ".growlSensitivity", growlSensitivity.load(std::memory_order_relaxed));
@@ -430,16 +444,7 @@ int MidiInputService::finishBreathDetection(bool markCompleted) noexcept
     auto detected = controllerDetector.bestContinuousController();
     if (detected < 0 && !externalConnected)
         detected = mappedUsbBreathDetector.bestContinuousController(4);
-    if (detected >= 0)
-    {
-        updateBreathController(juce::jlimit(0, 127, detected));
-        savePreferences();
-        if (markCompleted && connectedIdentifier.isNotEmpty() && properties.getUserSettings() != nullptr)
-        {
-            properties.getUserSettings()->setValue(controllerSettingKey() + ".matched", true);
-            properties.getUserSettings()->saveIfNeeded();
-        }
-    }
+    if (detected >= 0) setBreathController(detected);
     return detected;
 }
 

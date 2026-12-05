@@ -38,6 +38,9 @@ struct MidiInputServiceTestAccess {
     static int breathRevision(MidiInputService& service) {
         return service.properties.getUserSettings()->getIntValue(service.controllerSettingKey()+".profileRevision",-1);
     }
+    static bool hasStoredBreath(MidiInputService& service) {
+        return service.properties.getUserSettings()->containsKey(service.controllerSettingKey());
+    }
     static juce::String deviceBindings(MidiInputService& service) {
         return service.properties.getUserSettings()->getValue(service.techniqueSettingKey());
     }
@@ -342,11 +345,11 @@ int main() {
         assert(restored.mode == fengyin::TechniqueControlMode::hardware && restored.sourceNumber == 74);
         assert(std::abs(restored.strength - 0.5f) < 0.0001f);
     }
-    // Brand names and obsolete revision markers must never overwrite an
-    // existing per-device choice. Use the production preparation/restore path,
-    // real isolated preference files, and both verified and unverified choices.
+    // Successful legacy choices survive. Provisional rows from failed or
+    // abandoned matches are cleared without removing other device preferences.
     for(int revision : {-1,0,1}) for(int cc : {2,11,7}) for(bool matched : {false,true}) {
         const auto identifier="yamaha-saved-"+juce::String(revision)+"-"+juce::String(cc)+"-"+juce::String(int(matched));
+        const int activeCC = matched ? cc : 11;
         {
             auto inputOwner = std::make_unique<fengyin::MidiInputService>(false); auto& input = *inputOwner;Sink sink;
             fengyin::MidiInputServiceTestAccess::useTestSettings(input,reconnectSettings);
@@ -355,12 +358,14 @@ int main() {
             for(int cycle=0;cycle<3;++cycle) {
                 input.disconnect();
                 fengyin::MidiInputServiceTestAccess::restoreDevice(input,identifier,"Yamaha YDS-150");
-                assert(input.getBreathController()==cc);
+                assert(input.getBreathController()==activeCC);
                 assert(input.hasCompletedBreathMatch()==matched);
                 assert(fengyin::MidiInputServiceTestAccess::breathRevision(input)==revision);
+                input.setBreathSensitivity(23);
+                assert(fengyin::MidiInputServiceTestAccess::hasStoredBreath(input)==matched);
                 for(int value=0;value<=127;++value) {
-                    fengyin::MidiInputServiceTestAccess::send(input,juce::MidiMessage::controllerEvent(1,cc,value),2.0);
-                    assert(std::abs(input.getSnapshot().breath-value/127.f)<1e-6f);
+                    fengyin::MidiInputServiceTestAccess::send(input,juce::MidiMessage::controllerEvent(1,activeCC,value),2.0);
+                    assert(std::abs(input.getSnapshot().rawBreath-value/127.f)<1e-6f);
                 }
             }
             input.setPerformanceSink(nullptr);
@@ -369,8 +374,9 @@ int main() {
             auto restartedOwner = std::make_unique<fengyin::MidiInputService>(false); auto& restarted = *restartedOwner;
             fengyin::MidiInputServiceTestAccess::useTestSettings(restarted,reconnectSettings);
             fengyin::MidiInputServiceTestAccess::restoreDevice(restarted,identifier,"Yamaha YDS-150");
-            assert(restarted.getBreathController()==cc);
+            assert(restarted.getBreathController()==activeCC);
             assert(restarted.hasCompletedBreathMatch()==matched);
+            assert(restarted.getBreathSensitivity()==23);
         }
     }
     {

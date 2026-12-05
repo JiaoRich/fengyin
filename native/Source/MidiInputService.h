@@ -112,6 +112,7 @@ private:
     MidiOnsetTrace onsetTrace;
     void handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage&) override;
     juce::String controllerSettingKey() const;
+    [[nodiscard]] int storedMatchedBreathController();
     juce::String techniqueSettingKey() const;
     void savePreferences();
     void restoreBreathController();
