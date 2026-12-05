@@ -2432,8 +2432,9 @@ $('#adapter-match')?.addEventListener('click', () => beginGuidedMatch('adapter')
 $('#adapter-match-report')?.addEventListener('click', () => nativeEvent('exportBreathMatchReport'));
 $('#guided-match-action').addEventListener('click',finishGuidedMatch);
 $('#guided-match').addEventListener('keydown',event=>{
+  event.stopPropagation();
   if (event.key==='Tab') {event.preventDefault();$('#guided-match-action').focus();}
-  if (event.key==='Escape') {event.preventDefault();event.stopPropagation();finishGuidedMatch();}
+  if (event.key==='Escape') {event.preventDefault();finishGuidedMatch();}
 });
 $$('[data-adapter-mode]').forEach(button => button.addEventListener('click', () => {
   adapterMode = button.dataset.adapterMode;

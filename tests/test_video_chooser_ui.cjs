@@ -18,6 +18,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await page.evaluate(()=>listeners.videoSelected({engine:'vlc',generation:1,url:'file:///C:/中文路径/伴奏一.mp4',name:'伴奏一.mp4'}));
   await page.evaluate(()=>listeners.nativeVideoState({engine:'vlc',generation:1,ready:true,duration:30,position:0,playing:false,viewportEpoch:0}));
   assert.equal(await page.locator('#video-name').innerText(),'伴奏一.mp4');
+  const lastViewport = visible => page.waitForFunction(visible =>
+    sent.filter(e=>e.n==='nativeVideoViewport').at(-1)?.p.visible===visible,visible);
+  await lastViewport(true);
+  await page.evaluate(()=>listeners.backendState({activated:true,featuresUnlocked:true,pluginLoaded:true,
+    deviceConnected:true,deviceMatched:false,deviceIdentifier:'test-wind',connectionGeneration:1}));
+  await page.locator('#guided-match').waitFor();
+  await lastViewport(false);
+  await page.locator('#guided-match-action').click();
+  await page.locator('#midi-connection-done').click();
+  await lastViewport(true);
+  assert.equal(await page.evaluate(()=>videoGeneration),1);
   await page.locator('#play-button').click();
   assert(await page.evaluate(()=>sent.some(e=>e.n==='setVideoPlaybackState'&&e.p.playing)));
   await page.evaluate(()=>sent=[]);
