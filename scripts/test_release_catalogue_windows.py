@@ -151,9 +151,10 @@ def stage_workflow(app, profile, boot):
     def plans():
         return json.loads(store_file.read_text(encoding="utf-8-sig"))["plans"]
 
-    def choose(group, layer, stable_id, label):
+    def choose(stable_id, label):
         # The shipping select has a placeholder followed by the ordered built-in
-        # media keys. Exercise its actual keyboard navigation, then check storage.
+        # media keys. Exercise its actual keyboard navigation; the draft is
+        # persisted only when the user clicks 完成.
         from pywinauto.keyboard import send_keys
         source = (profile / "web-runtime" / "prototype" / "app.js").read_text(encoding="utf-8-sig")
         media, _ = json.JSONDecoder().raw_decode(source.split("window.FENGYIN_TONE_MEDIA = ", 1)[1])
@@ -161,8 +162,6 @@ def stage_workflow(app, profile, boot):
         box = app.control(label, role="ComboBox")
         box.click_input()
         send_keys("{HOME}" + "{DOWN}" * index + "{ENTER}", pause=.03)
-        until(label + " " + stable_id, lambda:
-              plans()[0]["groups"][group]["layers"][layer]["tone"] == "builtin:" + stable_id)
 
     if boot == 0:
         app.click(auto_id="stage-new")
@@ -171,14 +170,22 @@ def stage_workflow(app, profile, boot):
         pencil.click_input()
         until("name editor focused", lambda: app.control("演出方案名称", role="Edit").element_info.element.CurrentHasKeyboardFocus)
         send_keys("^aStage2{TAB}", pause=.08)
-        until("plan name committed", lambda: plans()[0]["name"] == "Stage2")
-        choose(0, 0, "sf2-accordion", "主音色")
+        until("draft name shown", lambda: app.control("演出方案名称", role="Edit").get_value() == "Stage2")
+        choose("sf2-accordion", "主音色")
         app.click("添加辅助音色1")
-        choose(0, 1, "sf2-harmonica", "辅助音色1")
-        assert plans()[0]["groups"][0]["layers"][1]["gain"] == 100
+        choose("sf2-harmonica", "辅助音色1")
         app.click("添加音色组")
-        choose(1, 0, "sf2-ocarina", "主音色")
+        choose("sf2-ocarina", "主音色")
+        assert not store_file.exists(), "An unconfirmed draft must not be persisted"
         app.click("完成")
+        saved = until("confirmed plan persisted", lambda: plans() or None)
+        assert len(saved) == 1 and saved[0]["name"] == "Stage2"
+        groups = saved[0]["groups"]
+        assert [[layer["tone"] for layer in group["layers"]] for group in groups] == [
+            ["builtin:sf2-accordion", "builtin:sf2-harmonica"],
+            ["builtin:sf2-ocarina"],
+        ]
+        assert groups[0]["layers"][1]["gain"] == 100
     if boot == 2:
         assert plans() == []
         assert not app.matching("加载Stage2")
