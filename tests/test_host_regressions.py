@@ -122,7 +122,9 @@ class HostRegressionTests(unittest.TestCase):
         self.assertIn('updateBreathDrivenTechniques(rawBreath, sink', MIDI)
         self.assertIn('breath.store(rawBreath', MIDI)
         restore = MIDI.split('void MidiInputService::restoreBreathController()', 1)[1].split('DeviceProfile MidiInputService::getActiveProfile()', 1)[0]
-        self.assertIn('getIntValue(controllerSettingKey(), savedController)', restore)
+        self.assertIn('storedMatchedBreathController()', restore)
+        self.assertIn('settings->removeValue(key)', restore)
+        self.assertIn('updateBreathController(saved >= 0 ? saved : activeProfile.breathController)', restore)
         self.assertNotIn('savedController = 11', restore)
         self.assertNotIn('profileRevision', restore)
         reset = (ROOT / "native" / "Source" / "PerformanceReset.h").read_text(encoding="utf-8")

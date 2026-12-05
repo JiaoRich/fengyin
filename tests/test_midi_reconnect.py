@@ -14,10 +14,10 @@ class MidiReconnectTests(unittest.TestCase):
         self.assertNotIn('finishBreathDetection', disconnect)
 
     def test_only_an_active_explicit_match_can_commit(self):
-        finish = MIDI.split('int MidiInputService::finishBreathDetection', 1)[1].split('void MidiInputService::setMusicTempoMode', 1)[0]
+        finish = MIDI.split('int MidiInputService::finishBreathDetection', 1)[1].split('void MidiInputService::beginGuidedBreathMatch', 1)[0]
         self.assertIn('detectingBreath.exchange(false', finish)
         self.assertIn('if (!wasDetecting || !markCompleted)', finish)
-        self.assertLess(finish.index('return -1;'), finish.index('savePreferences();'))
+        self.assertLess(finish.index('return -1;'), finish.index('setBreathController(detected);'))
 
     def test_restore_and_ui_connection_generation_are_wired(self):
         connect = MIDI.split('bool MidiInputService::connect(', 1)[1].split('void MidiInputService::disconnect()', 1)[0]
