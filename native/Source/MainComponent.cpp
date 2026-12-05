@@ -366,6 +366,14 @@ void MainComponent::setupWebInterface()
 {
     juce::addDefaultFormatsToManager(stageFormats);
     pluginHost.setStageSource(&stage);
+    const auto matchesTechniqueInput = [this](const juce::var& payload)
+    {
+        const auto identifier = midi.getConnectedDeviceIdentifier();
+        return identifier.isNotEmpty() && midi.getSnapshot().deviceConnected
+            && payload.getProperty("deviceIdentifier", "").toString() == identifier
+            && static_cast<juce::int64>(payload.getProperty("connectionGeneration", -1))
+                == static_cast<juce::int64>(midi.getConnectionGeneration());
+    };
     auto options = juce::WebBrowserComponent::Options{}
         .withBackend(juce::WebBrowserComponent::Options::Backend::webview2)
         .withWinWebView2Options(juce::WebBrowserComponent::Options::WinWebView2{}
@@ -676,8 +684,9 @@ void MainComponent::setupWebInterface()
             // clock. Do not resend the complete library/settings on each drag.
             if (commit) lastWebStateAtMs = 0;
         })
-        .withEventListener("setGrowlSensitivity", [this](juce::var payload)
+        .withEventListener("setGrowlSensitivity", [this, matchesTechniqueInput](juce::var payload)
         {
+            if (!matchesTechniqueInput(payload)) return;
             const auto value = payload.getProperty("sensitivity", "standard").toString();
             midi.setGrowlSensitivity(value == "easy" ? 0 : value == "hard" ? 2 : 1);
         })
@@ -855,22 +864,40 @@ void MainComponent::setupWebInterface()
         {
             startSuperLowLatencyOptimisation(true);
         })
-        .withEventListener("beginBreathMatch", [this](juce::var)
+        .withEventListener("beginBreathMatch", [this, matchesTechniqueInput](juce::var payload)
         {
-            if (! midi.getSnapshot().deviceConnected)
+            guidedMatchRequest = static_cast<int>(payload.getProperty("request", 0));
+            if (!matchesTechniqueInput(payload))
             {
-                if (webInterface != nullptr)
-                {
-                    auto result = std::make_unique<juce::DynamicObject>();
-                    result->setProperty("success", false);
-                    result->setProperty("message", utf8("请先连接电吹管"));
-                    webInterface->emitEventIfBrowserIsVisible("breathMatchResult", juce::var(result.release()));
-                }
+                emitGuidedMatch("disconnected");
                 return;
             }
             startBreathDetection(midi.getConnectedDeviceIdentifier(), true);
         })
-        .withEventListener("beginTechniqueLearn", [this](juce::var payload)
+        .withEventListener("cancelBreathMatch", [this](juce::var payload)
+        {
+            if (!webBreathDetectionActive || guidedMatchRequest != static_cast<int>(payload.getProperty("request", -1))) return;
+            midi.stopGuidedBreathMatch();
+            breathDetectionActive = webBreathDetectionActive = false;
+            guidedMatchWebPhase.clear();
+            lastWebStateAtMs = 0;
+        })
+        .withEventListener("exportBreathMatchReport", [this](juce::var)
+        {
+            const auto directory = juce::File::getSpecialLocation(juce::File::userDesktopDirectory);
+            auto file = directory.getNonexistentChildFile(utf8("风吟-匹配诊断-")
+                + juce::Time::getCurrentTime().formatted("%Y%m%d-%H%M%S"), ".txt");
+            auto report = midi.breathMatchReport();
+            const auto output = audio.getStatus();
+            report << "Audio output ready: " << (output.ready ? "yes" : "no")
+                   << ", mode: " << output.deviceType << ", frames: " << output.bufferSize << "\n";
+            const bool saved = directory.isDirectory() && file.replaceWithText(report, false, false, "\r\n");
+            if (!saved) juce::SystemClipboard::copyTextToClipboard(report);
+            if (webInterface != nullptr)
+                webInterface->emitEventIfBrowserIsVisible("breathMatchReportResult", juce::var(saved
+                    ? utf8("诊断已保存到桌面") : utf8("诊断已复制，可直接粘贴发送")));
+        })
+        .withEventListener("beginTechniqueLearn", [this, matchesTechniqueInput](juce::var payload)
         {
             const auto requestedId = payload.getProperty("techniqueId", {}).toString().toStdString();
             const auto requestedTechnique = requestedId.empty()
@@ -891,13 +918,16 @@ void MainComponent::setupWebInterface()
                 }
                 return;
             }
+            if (!matchesTechniqueInput(payload)) return;
             activeTechniqueLearn = technique;
+            techniqueLearnConnectionGeneration = midi.getConnectionGeneration();
             pendingTechniqueToggle = static_cast<bool>(payload.getProperty("toggle", false));
             techniqueLearnEndsAtMs = juce::Time::getMillisecondCounterHiRes() + 10000.0;
             midi.beginTechniqueLearn(static_cast<fengyin::PerformanceTechnique>(technique));
         })
-        .withEventListener("setTechniqueConfiguration", [this](juce::var payload)
+        .withEventListener("setTechniqueConfiguration", [this, matchesTechniqueInput](juce::var payload)
         {
+            if (!matchesTechniqueInput(payload)) return;
             const auto target = fengyin::techniqueFromId(payload.getProperty("techniqueId", {}).toString().toStdString());
             if (target == fengyin::PerformanceTechnique::count) return;
             if (target!=fengyin::PerformanceTechnique::vibrato && target!=fengyin::PerformanceTechnique::growl && target!=fengyin::PerformanceTechnique::mute) return;
@@ -917,22 +947,22 @@ void MainComponent::setupWebInterface()
             activeTechniqueLearn = -1;
             techniqueLearnEndsAtMs = 0.0;
         })
-        .withEventListener("removeTechniqueMapping", [this](juce::var payload)
+        .withEventListener("removeTechniqueMapping", [this, matchesTechniqueInput](juce::var payload)
         {
+            if (!matchesTechniqueInput(payload)) return;
             const auto technique = static_cast<int>(payload.getProperty("technique", 0));
-            auto mappings = midi.getTechniqueMappings();
-            for (int index = mappings.size(); --index >= 0;)
-                if (static_cast<int>(mappings.getReference(index).technique) == technique)
-                {
-                    auto& mapping=mappings.getReference(index);
-                    mapping.sourceType=fengyin::TechniqueSourceType::none;
-                    mapping.sourceNumber=-1;
-                    mapping.toggle=false;
-                }
             midi.cancelTechniqueLearn();
             activeTechniqueLearn=-1;
             techniqueLearnEndsAtMs=0;
-            midi.setTechniqueMappings(mappings);
+            for (auto mapping : midi.getTechniqueMappings())
+                if (static_cast<int>(mapping.technique) == technique)
+                {
+                    mapping.sourceType=fengyin::TechniqueSourceType::none;
+                    mapping.sourceNumber=-1;
+                    mapping.toggle=false;
+                    midi.setTechniqueBinding(mapping);
+                    break;
+                }
         })
         .withEventListener("setBuiltinEffects", [this](juce::var payload)
         {
@@ -1820,16 +1850,14 @@ void MainComponent::timerCallback()
     if (breathDetectionActive && (!snapshot.deviceConnected
         || midiConnectionGeneration != breathDetectionConnectionGeneration))
     {
-        midi.cancelBreathDetection();
+        if (webBreathDetectionActive)
+        {
+            midi.stopGuidedBreathMatch();
+            emitGuidedMatch("disconnected");
+        }
+        else midi.cancelBreathDetection();
         breathDetectionActive = false;
         webBreathDetectionActive = false;
-        if (webInterface != nullptr)
-        {
-            auto result = std::make_unique<juce::DynamicObject>();
-            result->setProperty("success", false);
-            result->setProperty("message", utf8("电吹管连接已变化，请重新匹配"));
-            webInterface->emitEventIfBrowserIsVisible("breathMatchResult", juce::var(result.release()));
-        }
     }
     if (midiConnectionGeneration != lastMidiConnectionGeneration)
     {
@@ -1841,7 +1869,8 @@ void MainComponent::timerCallback()
     // Automatic technique timing is independent of browser visual frame rate.
     if (activeTechniqueLearn >= 0)
     {
-        const auto learned = midi.consumeTechniqueLearnResult();
+        const auto sameInput = snapshot.deviceConnected && techniqueLearnConnectionGeneration == midiConnectionGeneration;
+        const auto learned = sameInput ? midi.consumeTechniqueLearnResult() : fengyin::TechniqueLearnResult{};
         if (learned.ready)
         {
             auto mappings = midi.getTechniqueMappings();
@@ -1859,8 +1888,7 @@ void MainComponent::timerCallback()
             mapping.mode = previousMode == fengyin::TechniqueControlMode::hybrid
                 ? previousMode : fengyin::TechniqueControlMode::hardware;
             mapping.strength = previousStrength;
-            mappings.add(mapping);
-            midi.setTechniqueMappings(mappings);
+            midi.setTechniqueBinding(mapping);
             activeTechniqueLearn = -1;
             techniqueLearnEndsAtMs = 0.0;
             if (webInterface != nullptr)
@@ -1873,7 +1901,7 @@ void MainComponent::timerCallback()
                 webInterface->emitEventIfBrowserIsVisible("techniqueLearnResult", juce::var(result.release()));
             }
         }
-        else if (juce::Time::getMillisecondCounterHiRes() >= techniqueLearnEndsAtMs)
+        else if (!sameInput || juce::Time::getMillisecondCounterHiRes() >= techniqueLearnEndsAtMs)
         {
             midi.cancelTechniqueLearn();
             activeTechniqueLearn = -1;
@@ -1882,7 +1910,8 @@ void MainComponent::timerCallback()
             {
                 auto result = std::make_unique<juce::DynamicObject>();
                 result->setProperty("success", false);
-                result->setProperty("message", utf8("10 秒内没有识别到控制信号，请重试"));
+                result->setProperty("message", sameInput ? utf8("10 秒内没有识别到控制信号，请重试")
+                                                        : utf8("电吹管连接已变化，请重新映射"));
                 webInterface->emitEventIfBrowserIsVisible("techniqueLearnResult", juce::var(result.release()));
             }
         }
@@ -1897,9 +1926,16 @@ void MainComponent::timerCallback()
         {
             // Keep performance diagnostics without interrupting the player with a toast.
             juce::Logger::writeToLog("Sustained audio load and xrun increments; inspect audio diagnostics");
+            rawAudioFallbackPending = audio.getStatus().deviceType.containsIgnoreCase("RAW Test Mode");
         }
     }
     const auto currentAudio = audio.getStatus();
+    if (rawAudioFallbackPending && !videoPlaybackActive && !recorder.isRecording() && !windowRecorder.busy()
+        && !breathDetectionActive && juce::Time::getMillisecondCounterHiRes() - lastPerformanceActivityMs > 2500)
+    {
+        rawAudioFallbackPending = false;
+        if (audio.recoverUnstableRawOutput()) emitAudioSettingsState();
+    }
     // Diagnostic capture must continue while the web presentation is hidden.
     // Disk IO remains on the message timer, never on the audio callback.
     logAudioDiagnostic(currentAudio);
@@ -1962,6 +1998,8 @@ void MainComponent::timerCallback()
         state->setProperty("breathSensitivity", midi.getBreathSensitivity());
         state->setProperty("deviceMatched", snapshot.deviceConnected && midi.hasCompletedBreathMatch());
         state->setProperty("breathMatching", breathDetectionActive && webBreathDetectionActive);
+        state->setProperty("guidedMatchRequest", guidedMatchRequest);
+        state->setProperty("guidedMatchPhase", guidedMatchWebPhase);
         const auto deviceProfile = midi.getActiveProfile();
         state->setProperty("deviceProfileName", utf8(deviceProfile.displayName.c_str()));
         state->setProperty("deviceProfileId", utf8(deviceProfile.id.c_str()));
@@ -1980,7 +2018,9 @@ void MainComponent::timerCallback()
         state->setProperty("audioDevice", currentAudio.deviceName);
         state->setProperty("audioDeviceType", currentAudio.deviceType);
         state->setProperty("audioSampleRate", currentAudio.sampleRate);
-        state->setProperty("audioBufferSize", currentAudio.bufferSize);
+        state->setProperty("audioBufferSize", currentAudio.actualEnginePeriod > 0
+            ? currentAudio.actualEnginePeriod : currentAudio.bufferSize);
+        state->setProperty("audioHostBlock", currentAudio.bufferSize);
         const auto pluginLatencyMs = currentAudio.sampleRate > 0.0
             ? pluginHost.getProcessingLatencySamples() * 1000.0 / currentAudio.sampleRate : 0.0;
         state->setProperty("latency", currentAudio.estimatedBufferLatencyMs + pluginLatencyMs);
@@ -2301,7 +2341,23 @@ void MainComponent::timerCallback()
         recordingStatus.setText(utf8("正在录音  ") + juce::String::formatted("%02d:%02d", seconds / 60, seconds % 60),
                                 juce::dontSendNotification);
     }
-    if (breathDetectionActive)
+    if (breathDetectionActive && webBreathDetectionActive)
+    {
+        using Phase = fengyin::GuidedBreathMatch::Phase;
+        const auto result = midi.pollGuidedBreathMatch(juce::Time::getMillisecondCounterHiRes());
+        if (result.phase != Phase::waiting && result.phase != guidedMatchPhase)
+        {
+            guidedMatchPhase = result.phase;
+            if (result.phase == Phase::matched)
+            {
+                breathDetectionActive = webBreathDetectionActive = false;
+                lastWebStateAtMs = 0;
+                emitGuidedMatch("matched");
+            }
+            else emitGuidedMatch(result.phase == Phase::ambiguous ? "ambiguous" : "listening");
+        }
+    }
+    else if (breathDetectionActive)
     {
         const auto remaining = juce::jmax(0, juce::roundToInt((breathDetectionEndsAtMs - juce::Time::getMillisecondCounterHiRes()) / 1000.0));
         deviceStatus.setText(utf8("请持续吹奏一个长音…还剩 ") + juce::String(remaining) + utf8(" 秒"), juce::dontSendNotification);
@@ -2309,18 +2365,7 @@ void MainComponent::timerCallback()
         {
             breathDetectionActive = false;
             const auto controller = midi.finishBreathDetection(true);
-            if (webBreathDetectionActive && webInterface != nullptr)
-            {
-                auto result = std::make_unique<juce::DynamicObject>();
-                result->setProperty("success", controller >= 0);
-                result->setProperty("controller", controller);
-                result->setProperty("message", controller >= 0
-                    ? utf8("匹配完成，可以开始吹奏")
-                    : utf8("没有识别到气息，请确认电吹管已连接后重试"));
-                webInterface->emitEventIfBrowserIsVisible("breathMatchResult", juce::var(result.release()));
-            }
-            else
-                juce::AlertWindow::showMessageBoxAsync(controller >= 0 ? juce::MessageBoxIconType::InfoIcon
+            juce::AlertWindow::showMessageBoxAsync(controller >= 0 ? juce::MessageBoxIconType::InfoIcon
                                                                         : juce::MessageBoxIconType::WarningIcon,
                     controller >= 0 ? utf8("识别成功") : utf8("没有识别到气息"),
                     controller >= 0 ? utf8("已自动设置气息控制器 CC") + juce::String(controller)
@@ -4633,6 +4678,7 @@ void MainComponent::emitAudioSettingsState(bool success, const juce::String& mes
     result->setProperty("output", status.deviceName);
     result->setProperty("sampleRate", status.sampleRate);
     result->setProperty("bufferSize", status.bufferSize);
+    result->setProperty("actualEnginePeriod", status.actualEnginePeriod);
     result->setProperty("latency", status.estimatedBufferLatencyMs);
     result->setProperty("xruns", status.xRunCount);
     result->setProperty("cpuUsage", status.cpuUsage);
@@ -4894,10 +4940,29 @@ void MainComponent::startBreathDetection(const juce::String&, bool webOnly)
 {
     if (!midi.getSnapshot().deviceConnected) return;
     breathDetectionConnectionGeneration = midi.getConnectionGeneration();
-    midi.beginBreathDetection();
     breathDetectionActive = true;
     webBreathDetectionActive = webOnly;
-    breathDetectionEndsAtMs = juce::Time::getMillisecondCounterHiRes() + 6000.0;
+    if (webOnly)
+    {
+        midi.beginGuidedBreathMatch();
+        guidedMatchPhase = fengyin::GuidedBreathMatch::Phase::waiting;
+        emitGuidedMatch("waiting");
+    }
+    else
+    {
+        midi.beginBreathDetection();
+        breathDetectionEndsAtMs = juce::Time::getMillisecondCounterHiRes() + 6000.0;
+    }
+}
+
+void MainComponent::emitGuidedMatch(const char* phase)
+{
+    guidedMatchWebPhase = phase;
+    if (webInterface == nullptr) return;
+    auto result = std::make_unique<juce::DynamicObject>();
+    result->setProperty("request", guidedMatchRequest);
+    result->setProperty("phase", juce::String(phase));
+    webInterface->emitEventIfBrowserIsVisible("guidedBreathMatch", juce::var(result.release()));
 }
 
 void MainComponent::showExpressionSettings()

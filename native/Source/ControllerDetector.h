@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cstddef>
 
 namespace fengyin
@@ -15,6 +16,7 @@ public:
         maximum.fill(0);
         changes.fill(0);
         last.fill(-1);
+        values.fill({});
         pairEvidence.fill(0); previousController = -1; previousChannel = -1;
     }
 
@@ -34,19 +36,21 @@ public:
         const auto index = static_cast<std::size_t>(controller);
         minimum[index] = std::min(minimum[index], value);
         maximum[index] = std::max(maximum[index], value);
+        values[index].set(static_cast<std::size_t>(value));
         if (last[index] != value)
             ++changes[index];
         last[index] = value;
     }
 
-    [[nodiscard]] int bestContinuousController() const noexcept
+    [[nodiscard]] int bestContinuousController(std::size_t minimumDistinctValues = 0) const noexcept
     {
         int best = -1;
         int bestScore = 0;
         for (int controller = 0; controller < 128; ++controller)
         {
             if ((controller >= 32 && controller < 64 && pairEvidence[static_cast<std::size_t>(controller-32)] >= 3)
-                || controller == 64 || changes[static_cast<std::size_t>(controller)] < 4)
+                || controller == 64 || changes[static_cast<std::size_t>(controller)] < 4
+                || (minimumDistinctValues > 0 && values[static_cast<std::size_t>(controller)].count() < minimumDistinctValues))
                 continue;
             const auto range = maximum[static_cast<std::size_t>(controller)]
                              - minimum[static_cast<std::size_t>(controller)];
@@ -67,6 +71,7 @@ private:
     std::array<int, 128> maximum {};
     std::array<int, 128> changes {};
     std::array<int, 128> last {};
+    std::array<std::bitset<128>, 128> values {};
 };
 }
 

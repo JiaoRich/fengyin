@@ -8,19 +8,12 @@ namespace fengyin
 {
 namespace
 {
-constexpr std::array globalTechniqueRoles { PerformanceTechnique::vibrato, PerformanceTechnique::growl,
-                                            PerformanceTechnique::mute };
-
-juce::String techniquePreferenceKey(PerformanceTechnique role)
+void replaceTechnique(juce::Array<TechniqueMapping>& mappings, const TechniqueMapping& replacement)
 {
-    return "globalTechniqueV1." + juce::String(static_cast<int>(role));
-}
-
-void saveTechniquePreference(juce::PropertiesFile& settings, const TechniqueMapping& mapping)
-{
-    const auto key = techniquePreferenceKey(mapping.technique);
-    settings.setValue(key + ".mode", static_cast<int>(mapping.mode));
-    settings.setValue(key + ".strength", double(mapping.strength));
+    for (int index = mappings.size(); --index >= 0;)
+        if (mappings.getReference(index).technique == replacement.technique)
+            mappings.remove(index);
+    mappings.add(replacement);
 }
 }
 
@@ -136,13 +129,17 @@ void MidiInputService::disconnect()
     const juce::SpinLock::ScopedLockType incomingLock(incomingMessageLock);
     activeSensingSeen = false;
     lastMessageAtMs.store(-1);
+    cancelTechniqueLearn();
     if (ewiSolo.exchange(false))
     {
-        cancelTechniqueLearn();
         const juce::SpinLock::ScopedLockType lock(techniqueLock);
         ewiSoloGlideGate.reset();
     }
     cancelBreathDetection();
+    if (guidedBreathActive.exchange(false))
+        guidedOutcome = "disconnected";
+    trialNotesToRelease.reset();
+    trialChannel = 0;
     ++connectionGeneration;
     {
         const juce::SpinLock::ScopedLockType lock(noteMapLock);
@@ -406,6 +403,9 @@ void MidiInputService::beginBreathDetection() noexcept
 {
     const juce::SpinLock::ScopedLockType lock(detectorLock);
     controllerDetector.reset();
+    mappedUsbBreathDetector.reset();
+    breathMatchNotes.reset();
+    breathMatchNoteChannel = 0;
     detectingBreath.store(true, std::memory_order_release);
 }
 
@@ -427,7 +427,9 @@ int MidiInputService::finishBreathDetection(bool markCompleted) noexcept
         controllerDetector.reset();
         return -1;
     }
-    const auto detected = controllerDetector.bestContinuousController();
+    auto detected = controllerDetector.bestContinuousController();
+    if (detected < 0 && !externalConnected)
+        detected = mappedUsbBreathDetector.bestContinuousController(4);
     if (detected >= 0)
     {
         updateBreathController(juce::jlimit(0, 127, detected));
@@ -439,6 +441,106 @@ int MidiInputService::finishBreathDetection(bool markCompleted) noexcept
         }
     }
     return detected;
+}
+
+void MidiInputService::beginGuidedBreathMatch()
+{
+    const juce::SpinLock::ScopedLockType incoming(incomingMessageLock);
+    const juce::SpinLock::ScopedLockType detector(detectorLock);
+    guidedBreathMatch = {};
+    guidedDeviceName = connectedName;
+    guidedTransport = externalConnected ? "BLE" : "USB";
+    guidedOutcome = "waiting";
+    guidedResultController = -1;
+    guidedBreathActive.store(true, std::memory_order_release);
+}
+
+void MidiInputService::releaseGuidedTrial() noexcept
+{
+    trialNotesToRelease = guidedBreathMatch.notes;
+    trialChannel = guidedBreathMatch.phraseChannel;
+    clearStalledPerformance();
+}
+
+void MidiInputService::stopGuidedBreathMatch()
+{
+    const juce::SpinLock::ScopedLockType incoming(incomingMessageLock);
+    if (!guidedBreathActive.exchange(false)) return;
+    releaseGuidedTrial();
+    guidedOutcome = "cancelled";
+}
+
+GuidedBreathMatch::Result MidiInputService::pollGuidedBreathMatch(double now)
+{
+    GuidedBreathMatch::Result result;
+    {
+        const juce::SpinLock::ScopedTryLockType incoming(incomingMessageLock);
+        if (!incoming.isLocked() || !guidedBreathActive.load()) return {};
+        result = guidedBreathMatch.result(now, getBreathController(), !externalConnected);
+        if (result.phase == GuidedBreathMatch::Phase::matched)
+        {
+            guidedBreathActive.store(false, std::memory_order_release);
+            releaseGuidedTrial();
+        }
+    }
+    if (result.phase == GuidedBreathMatch::Phase::matched)
+    {
+        setBreathController(result.controller);
+        guidedResultController = result.controller;
+        guidedOutcome = "matched";
+    }
+    else if (result.phase == GuidedBreathMatch::Phase::ambiguous) guidedOutcome = "ambiguous";
+    else if (result.phase == GuidedBreathMatch::Phase::listening) guidedOutcome = "listening";
+    return result;
+}
+
+void MidiInputService::observeGuidedBreathMatch(const juce::MidiMessage& message, bool mapped, double now)
+{
+    using Event = GuidedBreathMatch::Event;
+    const auto channel = message.getChannel();
+    if (message.isController() && !message.isAllSoundOff() && !message.isAllNotesOff())
+        guidedBreathMatch.observe(Event::controller, channel, message.getControllerNumber(), message.getControllerValue(), mapped, now);
+    else if (message.isNoteOn() || message.isNoteOff())
+        guidedBreathMatch.observe(message.isNoteOn() ? Event::noteOn : Event::noteOff, channel,
+                                 message.getNoteNumber(), message.getVelocity(), false, now);
+    else if (message.isChannelPressure() || message.isAftertouch())
+        guidedBreathMatch.observe(Event::pressure, channel, 0, message.isChannelPressure()
+                                  ? message.getChannelPressureValue() : message.getAfterTouchValue(), false, now);
+    else if (message.isPitchWheel())
+        guidedBreathMatch.observe(Event::bend, channel, 0, message.getPitchWheelValue(), false, now);
+    else if (message.isAllSoundOff() || message.isAllNotesOff())
+        guidedBreathMatch.observe(Event::reset, channel, 0, 0, false, now);
+}
+
+juce::String MidiInputService::breathMatchReport()
+{
+    GuidedBreathMatch::History history;
+    {
+        const juce::SpinLock::ScopedLockType incoming(incomingMessageLock);
+        history = guidedBreathMatch.history;
+    }
+    const auto snapshot = getSnapshot();
+    juce::String report;
+    report << "FengYin " << FENGYIN_RELEASE_VERSION << " MIDI breath diagnostic v1\n"
+           << "Connected: " << (snapshot.deviceConnected ? "yes" : "no") << "\n"
+           << "Active device: " << connectedName.replaceCharacters("\r\n", "  ") << "\n"
+           << "Trial device: " << guidedDeviceName.replaceCharacters("\r\n", "  ") << " " << guidedTransport << "\n"
+           << "Result: " << guidedOutcome << ", matched CC: " << guidedResultController
+           << ", current CC: " << getBreathController() << "\n"
+           << "Received totals: note-on=" << juce::String(static_cast<juce::int64>(noteOnCount.load()))
+           << ", note-off=" << juce::String(static_cast<juce::int64>(noteOffCount.load()))
+           << ", CC=" << juce::String(static_cast<juce::int64>(controllerCount.load())) << "\n"
+           << "Trial packets: " << juce::String(history.total) << "\n"
+           << "ms,channel,type,controller,value,assigned_technique\n";
+    const auto first = history.total > history.packets.size() ? history.total - history.packets.size() : 0;
+    constexpr const char* types[] { "note-on", "note-off", "cc", "pressure", "bend", "reset" };
+    for (auto i = first; i < history.total; ++i)
+    {
+        const auto& packet = history.packets[i % history.packets.size()];
+        report << packet.ms << "," << packet.channel << "," << types[static_cast<int>(packet.type)]
+               << "," << packet.controller << "," << packet.value << "," << int(packet.mapped) << "\n";
+    }
+    return report;
 }
 
 void MidiInputService::setMusicTempoMode(int mode)
@@ -482,6 +584,7 @@ void MidiInputService::setGrowlSensitivity(int level)
 
 void MidiInputService::setTechniquePreference(PerformanceTechnique role, TechniqueControlMode mode, float strength)
 {
+    if (connectedIdentifier.isEmpty()) return;
     auto mappings = getTechniqueMappings();
     auto* mapping = std::find_if(mappings.begin(), mappings.end(), [role](const auto& item){ return item.technique == role; });
     if (mapping == mappings.end())
@@ -493,11 +596,14 @@ void MidiInputService::setTechniquePreference(PerformanceTechnique role, Techniq
     }
     mapping->mode = mode;
     mapping->strength = std::isfinite(strength) ? juce::jlimit(0.0f, 1.0f, strength) : 0.5f;
-    if (auto* settings = properties.getUserSettings())
-    {
-        saveTechniquePreference(*settings, *mapping);
-        settings->saveIfNeeded();
-    }
+    setTechniqueMappings(mappings);
+}
+
+void MidiInputService::setTechniqueBinding(const TechniqueMapping& mapping)
+{
+    if (connectedIdentifier.isEmpty()) return;
+    auto mappings = getTechniqueMappings();
+    replaceTechnique(mappings, mapping);
     setTechniqueMappings(mappings);
 }
 
@@ -639,8 +745,6 @@ void MidiInputService::saveTechniqueMappings()
             serialised += "," + juce::String(mapping.ewiSoloGlidePressed) + "," + juce::String(mapping.ewiSoloGlideReleased);
     }
     properties.getUserSettings()->setValue(techniqueSettingKey(), serialised);
-    if (activeProfile.id != "generic-wind-controller" && connectedName.isNotEmpty())
-        properties.getUserSettings()->setValue("technique.model.v3."+juce::String::toHexString(connectedName.hashCode64()),serialised);
     properties.getUserSettings()->saveIfNeeded();
 }
 
@@ -651,10 +755,8 @@ void MidiInputService::loadTechniqueMappings()
     if (connectedIdentifier.isNotEmpty() && properties.getUserSettings() != nullptr)
     {
         juce::StringArray entries;
-        auto saved=properties.getUserSettings()->getValue(techniqueSettingKey());
-        if (saved.isEmpty() && activeProfile.id != "generic-wind-controller" && connectedName.isNotEmpty())
-            saved=properties.getUserSettings()->getValue("technique.model.v3."+juce::String::toHexString(connectedName.hashCode64()));
-        entries.addTokens(saved, ";", "");
+        // A product name is shared by multiple instruments. Restore the exact input's settings.
+        entries.addTokens(properties.getUserSettings()->getValue(techniqueSettingKey()), ";", "");
         for (const auto& entry : entries)
         {
             juce::StringArray fields;
@@ -691,32 +793,6 @@ void MidiInputService::loadTechniqueMappings()
                 juce::Logger::writeToLog("Pitch Bend technique mapping disabled: remap to CC, pressure or button");
             }
             loaded.add(mapping);
-        }
-    }
-    if (auto* settings = properties.getUserSettings())
-    {
-        for (const auto role : globalTechniqueRoles)
-        {
-            const auto key = techniquePreferenceKey(role);
-            const auto savedMode = settings->getIntValue(key + ".mode", -1);
-            auto* mapping = std::find_if(loaded.begin(), loaded.end(),
-                [role](const auto& item){ return item.technique == role; });
-            if (savedMode < 0 || savedMode > static_cast<int>(TechniqueControlMode::off))
-            {
-                // Adopt the first existing device configuration during upgrade.
-                if (mapping != loaded.end()) saveTechniquePreference(*settings, *mapping);
-                continue;
-            }
-            if (mapping == loaded.end())
-            {
-                TechniqueMapping newMapping;
-                newMapping.technique = role;
-                loaded.add(newMapping);
-                mapping = &loaded.getReference(loaded.size() - 1);
-            }
-            mapping->mode = static_cast<TechniqueControlMode>(savedMode);
-            mapping->strength = static_cast<float>(juce::jlimit(0.0, 1.0,
-                settings->getDoubleValue(key + ".strength", 0.5)));
         }
     }
     if(std::none_of(loaded.begin(),loaded.end(),[](const auto& mapping){return mapping.technique==PerformanceTechnique::vibrato;})) {
@@ -832,7 +908,8 @@ bool MidiInputService::isBreathFamily(int channel, int cc, double now) noexcept
     return breathFamily.probableBreath(channel, cc, now);
 }
 
-bool MidiInputService::handleTechniqueMessage(const juce::MidiMessage& message, MidiPerformanceSink* sink)
+bool MidiInputService::handleTechniqueMessage(const juce::MidiMessage& message, MidiPerformanceSink* sink,
+                                             bool& mappedContinuousController)
 {
     if (message.isPitchWheel()) return false; // Reserved for pitch, even during learning or lock contention.
     TechniqueSourceType sourceType = TechniqueSourceType::none;
@@ -941,8 +1018,36 @@ bool MidiInputService::handleTechniqueMessage(const juce::MidiMessage& message, 
                 mapping.mode == TechniqueControlMode::hybrid ? scaled * techniqueBreathInput[index] : scaled);
         }
         consumedMessage = true;
+        mappedContinuousController |= sourceType == TechniqueSourceType::controller && !mapping.toggle;
     }
     return consumedMessage || capturedByLearn || reservedNote;
+}
+
+void MidiInputService::observeBreathMatch(const juce::MidiMessage& message, bool consumed,
+                                        bool knownBreath, bool mappedContinuousController)
+{
+    const juce::SpinLock::ScopedTryLockType lock(detectorLock);
+    if (!lock.isLocked() || !detectingBreath.load(std::memory_order_acquire)) return;
+    if (message.isController() && (!consumed || knownBreath))
+        controllerDetector.observe(message.getControllerNumber(), message.getControllerValue(), message.getChannel());
+
+    // Only recover an intercepted USB CC during an explicit breath match.
+    // A held note on the same channel and four distinct values reject switches
+    // and idle gestures. The ordinary detector always gets first choice.
+    if (externalConnected || (consumed && !mappedContinuousController)) return;
+    if (!consumed && message.isNoteOn() && breathMatchNoteChannel == 0)
+        breathMatchNoteChannel = message.getChannel();
+    if (message.getChannel() != breathMatchNoteChannel) return;
+    if (message.isAllNotesOff() || message.isAllSoundOff())
+        breathMatchNotes.reset();
+    else if (!consumed && (message.isNoteOn() || message.isNoteOff()))
+        breathMatchNotes.set(static_cast<std::size_t>(message.getNoteNumber()), message.isNoteOn());
+    else if (mappedContinuousController && !knownBreath && breathMatchNotes.any())
+    {
+        const auto cc = message.getControllerNumber();
+        if (cc != 0 && cc != 32 && cc < 120)
+            mappedUsbBreathDetector.observe(cc, message.getControllerValue(), message.getChannel());
+    }
 }
 
 void MidiInputService::updateBreathDrivenTechniques(float mappedBreath, MidiPerformanceSink* sink, double)
@@ -1031,6 +1136,16 @@ void MidiInputService::handleIncomingMidiMessage(juce::MidiInput*, const juce::M
     if (message.isNoteOn()) noteOnCount.fetch_add(1);
     if (message.isNoteOff()) noteOffCount.fetch_add(1);
     if (message.isController()) controllerCount.fetch_add(1);
+    if (trialNotesToRelease.any() && message.getChannel() == trialChannel)
+    {
+        if (message.isAllNotesOff() || message.isAllSoundOff()
+            || (message.isController() && message.getControllerNumber() == getBreathController()
+                && message.getControllerValue() == 0))
+            trialNotesToRelease.reset();
+        else if (message.isNoteOn() || message.isNoteOff())
+            trialNotesToRelease.set(static_cast<std::size_t>(message.getNoteNumber()), message.isNoteOn());
+        return;
+    }
     auto* sink = performanceSink.load(std::memory_order_acquire);
     // JUCE MIDI backends provide a monotonic arrival timestamp. Preserve it all the
     // way to the audio callback so the collector can place the event at the correct
@@ -1039,6 +1154,10 @@ void MidiInputService::handleIncomingMidiMessage(juce::MidiInput*, const juce::M
         ? message.getTimeStamp() : juce::Time::getMillisecondCounterHiRes() * 0.001;
     if (message.isAllNotesOff() || message.isAllSoundOff())
     {
+        if (guidedBreathActive.load(std::memory_order_acquire))
+            observeGuidedBreathMatch(message, false, juce::Time::getMillisecondCounterHiRes());
+        if (detectingBreath.load(std::memory_order_acquire) && !externalConnected)
+            observeBreathMatch(message, false, false, false);
         releaseChannelNotes(message.getChannel(), message.isAllSoundOff(), timestampSeconds);
         return; // Channel mode messages must not be learned as a technique.
     }
@@ -1061,13 +1180,20 @@ void MidiInputService::handleIncomingMidiMessage(juce::MidiInput*, const juce::M
     }
     if (sink != nullptr && message.isChannelPressure())
         sink->channelPressureChanged(message.getChannelPressureValue(), timestampSeconds);
-    const bool techniqueConsumed = handleTechniqueMessage(message, sink);
+    bool mappedContinuousController = false;
+    const bool techniqueConsumed = handleTechniqueMessage(message, sink, mappedContinuousController);
+    if (guidedBreathActive.load(std::memory_order_acquire)
+        && (!techniqueConsumed || message.isController()))
+        observeGuidedBreathMatch(message, techniqueConsumed, juce::Time::getMillisecondCounterHiRes());
     bool releaseExistingMusicalNote = false;
     if (techniqueConsumed && message.isNoteOff())
     {
         const juce::SpinLock::ScopedLockType lock(noteMapLock);
         releaseExistingMusicalNote = activeOutputNotes[static_cast<size_t>(message.getNoteNumber())] >= 0;
     }
+    if (detectingBreath.load(std::memory_order_acquire))
+        observeBreathMatch(message, techniqueConsumed && !releaseExistingMusicalNote,
+                           familyBreath.breath, mappedContinuousController);
     if (techniqueConsumed && ! releaseExistingMusicalNote
         && !familyBreath.breath)
         return;
@@ -1139,12 +1265,6 @@ void MidiInputService::handleIncomingMidiMessage(juce::MidiInput*, const juce::M
         const auto centred = static_cast<float>(raw - 8192) / (raw < 8192 ? 8192.0f : 8191.0f);
         pitchBend.store(juce::jlimit(-1.0f, 1.0f, centred), std::memory_order_relaxed);
         if (sink != nullptr) sink->pitchBendChanged(juce::jlimit(-1.0f, 1.0f, centred), timestampSeconds);
-    }
-    if (message.isController() && detectingBreath.load(std::memory_order_acquire))
-    {
-        const juce::SpinLock::ScopedTryLockType lock(detectorLock);
-        if (lock.isLocked() && detectingBreath.load(std::memory_order_acquire))
-            controllerDetector.observe(message.getControllerNumber(), message.getControllerValue(), message.getChannel());
     }
 }
 void MidiInputService::tickTechniqueAutomation()

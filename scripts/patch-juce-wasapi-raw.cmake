@@ -148,6 +148,40 @@ set(header "${JUCE_SOURCE_DIR}/modules/juce_audio_devices/juce_audio_devices.h")
 set(manager "${JUCE_SOURCE_DIR}/modules/juce_audio_devices/audio_io/juce_AudioDeviceManager.cpp")
 set(wasapi "${JUCE_SOURCE_DIR}/modules/juce_audio_devices/native/juce_WASAPI_windows.cpp")
 
+# The unstarted JUCE device reports a current rate of 0. Selecting the
+# nearest rate to zero can pick a convertible rate below the native mix rate,
+# although the legal IAudioClient3 periods were queried for the mix format.
+replace_exact("${JUCE_SOURCE_DIR}/modules/juce_audio_devices/audio_io/juce_AudioIODevice.h"
+    [[    virtual double getCurrentSampleRate() = 0;]]
+    [[    virtual double getCurrentSampleRate() = 0;
+    virtual double getFengYinWasapiMixSampleRate() const { return 0.0; }
+    virtual int getFengYinWasapiEnginePeriod() const { return 0; }]])
+replace_exact("${wasapi}"
+    [[    double getCurrentSampleRate() override                  { return currentSampleRate; }]]
+    [[    double getCurrentSampleRate() override                  { return currentSampleRate; }
+    double getFengYinWasapiMixSampleRate() const override      { return defaultSampleRate; }
+    int getFengYinWasapiEnginePeriod() const override
+    {
+        return outputDevice != nullptr ? outputDevice->fengyinEnginePeriod : 0;
+    }]])
+
+replace_exact("${wasapi}"
+[[                if (check (audioClient3->GetSharedModeEnginePeriod ((WAVEFORMATEX*) &format,
+                                                                    &defaultPeriod,
+                                                                    &fundamentalPeriod,
+                                                                    &minPeriod,
+                                                                    &maxPeriod)))]]
+[[                const auto periodQuery = audioClient3->GetSharedModeEnginePeriod ((WAVEFORMATEX*) &format,
+                    &defaultPeriod, &fundamentalPeriod, &minPeriod, &maxPeriod);
+                Logger::writeToLog ("WASAPI shared period limits: rate=" + String ((int) format.Format.nSamplesPerSec)
+                    + " channels=" + String ((int) format.Format.nChannels)
+                    + " bits=" + String ((int) format.Format.wBitsPerSample)
+                    + " default=" + String ((int) defaultPeriod)
+                    + " step=" + String ((int) fundamentalPeriod)
+                    + " min=" + String ((int) minPeriod) + " max=" + String ((int) maxPeriod)
+                    + " hr=0x" + String::toHexString ((int) periodQuery));
+                if (check (periodQuery))]])
+
 # JUCE 9.0.2 duplicates IAudioClient's IID here. QueryInterface then returns
 # the legacy interface, whose vtable has no IAudioClient3 methods.
 replace_exact("${wasapi}"
@@ -212,6 +246,8 @@ replace_exact("${wasapi}"
         close();
     }
 
+    int fengyinEnginePeriod = 0;
+
     // Called by open() after Start(), outside the audio callback thread.
     void logFengYinSharedPeriod (int hostBlock, bool running)
     {
@@ -227,6 +263,7 @@ replace_exact("${wasapi}"
             client->GetBufferSize (&endpointFrames);
         }
         const auto engineRate = engineFormat != nullptr ? (int) engineFormat->nSamplesPerSec : 0;
+        fengyinEnginePeriod = SUCCEEDED (periodResult) && engineRate > 0 ? (int) engineFrames : 0;
         CoTaskMemFree (engineFormat);
         Logger::writeToLog ("WASAPI shared mode=" + String (isLowLatencyMode (deviceMode) ? "low-latency" : "standard")
             + " running=" + String ((int) running)
@@ -305,6 +342,25 @@ replace_exact("${wasapi}"
 replace_exact("${wasapi}"
     "        if (mode == WASAPIDeviceMode::sharedLowLatency)  return \"Windows Audio (Low Latency Mode)\";"
     "        if (mode == WASAPIDeviceMode::sharedLowLatency)  return \"Windows Audio (Low Latency Mode)\";\n        if (mode == WASAPIDeviceMode::sharedLowLatencyRaw) return \"Windows Audio (RAW Test Mode)\";")
+
+replace_exact("${wasapi}"
+[[                auto size = minBufferSize;
+
+                while (size < lowLatencyMaxBufferSize)
+                {
+                    size += lowLatencyBufferSizeMultiple;
+
+                    if (! bufferSizes.contains (size))
+                        bufferSizes.addUsingDefaultSort (size);
+                }]]
+[[                if (lowLatencyBufferSizeMultiple > 0 && lowLatencyMaxBufferSize >= minBufferSize)
+                {
+                    bufferSizes.clear();
+                    const auto step = lowLatencyBufferSizeMultiple;
+                    const auto first = ((minBufferSize + step - 1) / step) * step;
+                    for (auto size = first; size <= lowLatencyMaxBufferSize; size += step)
+                        bufferSizes.add (size);
+                }]])
 
 include("${CMAKE_CURRENT_LIST_DIR}/patch-juce-audio-trace.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/patch-juce-stream-recovery.cmake")

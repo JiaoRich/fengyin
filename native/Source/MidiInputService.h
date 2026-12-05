@@ -10,6 +10,7 @@
 
 #include "DeviceProfile.h"
 #include "ControllerDetector.h"
+#include "GuidedBreathMatch.h"
 #include "BreathControllerFamily.h"
 #include "IntelligentTechniqueProcessor.h"
 #include "MidiPerformanceSink.h"
@@ -82,6 +83,10 @@ public:
     void beginBreathDetection() noexcept;
     void cancelBreathDetection() noexcept;
     [[nodiscard]] int finishBreathDetection(bool markCompleted = false) noexcept;
+    void beginGuidedBreathMatch();
+    void stopGuidedBreathMatch();
+    [[nodiscard]] GuidedBreathMatch::Result pollGuidedBreathMatch(double nowMs);
+    [[nodiscard]] juce::String breathMatchReport();
     void setTargetKey(int pitchClass);
     void setMusicTempoMode(int mode);
     int getMusicTempoMode() const noexcept { return musicTempoMode.load(); }
@@ -92,6 +97,7 @@ public:
     [[nodiscard]] int getGrowlSensitivity() const noexcept { return growlSensitivity.load(std::memory_order_relaxed); }
     void setTechniquePreference(PerformanceTechnique, TechniqueControlMode, float strength);
     void setTechniqueMappings(const juce::Array<TechniqueMapping>& mappings);
+    void setTechniqueBinding(const TechniqueMapping& mapping);
     [[nodiscard]] juce::Array<TechniqueMapping> getTechniqueMappings() const;
     void setTechniqueContext(const juce::String& instrumentFamily);
     void tickTechniqueAutomation();
@@ -115,7 +121,10 @@ private:
     void refreshEwiSoloGlideGate() noexcept;
     void dispatchEwiSoloGlideState() noexcept;
     void updateBreathController(int controllerNumber) noexcept;
-    bool handleTechniqueMessage(const juce::MidiMessage& message, MidiPerformanceSink* sink);
+    bool handleTechniqueMessage(const juce::MidiMessage& message, MidiPerformanceSink* sink,
+                                bool& mappedContinuousController);
+    void observeBreathMatch(const juce::MidiMessage& message, bool consumed,
+                            bool knownBreath, bool mappedContinuousController);
     void updateBreathDrivenTechniques(float mappedBreath, MidiPerformanceSink* sink, double nowMs);
     [[nodiscard]] PerformanceTechnique targetForRole(PerformanceTechnique role) const noexcept;
     static float techniqueMessageValue(const juce::MidiMessage& message) noexcept;
@@ -143,6 +152,17 @@ private:
     juce::ApplicationProperties properties;
     DeviceProfile activeProfile = DeviceProfileMatcher::match("");
     ControllerDetector controllerDetector;
+    ControllerDetector mappedUsbBreathDetector;
+    GuidedBreathMatch guidedBreathMatch;
+    std::atomic<bool> guidedBreathActive { false };
+    juce::String guidedDeviceName, guidedTransport, guidedOutcome;
+    int guidedResultController = -1;
+    std::bitset<128> trialNotesToRelease;
+    int trialChannel = 0;
+    void observeGuidedBreathMatch(const juce::MidiMessage&, bool mapped, double now);
+    void releaseGuidedTrial() noexcept;
+    std::bitset<128> breathMatchNotes;
+    int breathMatchNoteChannel = 0;
     BreathControllerFamily breathFamily;
     juce::SpinLock breathFamilyLock;
     bool isBreathFamily(int channel, int cc, double now) noexcept;

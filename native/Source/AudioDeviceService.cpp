@@ -11,7 +11,9 @@
 
 namespace
 {
-constexpr int currentAudioSetupRevision = 11;
+constexpr int currentAudioSetupRevision = 13;
+const juce::String lowLatencySharedType("Windows Audio (Low Latency Mode)");
+const juce::String rawSharedType("Windows Audio (RAW Test Mode)");
 const auto engineModeName = juce::String::fromUTF8("风吟低延迟（ASIO4ALL）");
 
 bool isWindowsSharedType(const juce::String& typeName)
@@ -142,6 +144,8 @@ juce::String AudioDeviceService::initialise()
     // while the crashed engine's route-restoration watchdog is running.
     lastError = saved != nullptr ? manager.initialise(0, 2, saved.get(), false)
                                 : restorePhysicalSharedOutput();
+    if (lastError.isNotEmpty() && saved != nullptr && saved->getStringAttribute("deviceType") == rawSharedType)
+        lastError = openLowLatencySharedOutput(saved->getStringAttribute("audioOutputDeviceName"), 0, false);
     if (lastError.isNotEmpty() || manager.getCurrentAudioDevice() == nullptr)
         lastError = restorePhysicalSharedOutput();
     if (startupError.isNotEmpty())
@@ -172,6 +176,12 @@ juce::String AudioDeviceService::restorePhysicalSharedOutput()
         for (const auto& name : names)
         {
             if (isVirtualAudioOutput(name)) continue;
+            if (typeName == "Windows Audio (Low Latency Mode)")
+            {
+                failure = openLowLatencySharedOutput(name);
+                if (failure.isEmpty()) return {};
+                continue;
+            }
             juce::XmlElement state("DEVICESETUP");
             state.setAttribute("deviceType", typeName);
             state.setAttribute("audioOutputDeviceName", name);
@@ -291,6 +301,7 @@ AudioDeviceStatus AudioDeviceService::getStatus()
         }
         status.sampleRate = device->getCurrentSampleRate();
         status.bufferSize = device->getCurrentBufferSizeSamples();
+        status.actualEnginePeriod = device->getFengYinWasapiEnginePeriod();
         if (status.sampleRate > 0.0)
         {
             // JUCE/WASAPI 报告的 output latency 通常已包含当前输出周期，
@@ -312,7 +323,8 @@ juce::StringArray AudioDeviceService::getAvailableDeviceTypes()
    #endif
     for (auto* type : manager.getAvailableDeviceTypes())
     {
-        if (isWindowsSharedType(type->getTypeName()) && !type->getTypeName().containsIgnoreCase("RAW Test Mode"))
+        if (isWindowsSharedType(type->getTypeName()) && (type->getTypeName() != rawSharedType
+            || manager.getCurrentAudioDeviceType() == rawSharedType))
             names.add(type->getTypeName());
     }
     return names;
@@ -573,7 +585,7 @@ juce::String AudioDeviceService::applyOutputSetup(const juce::String& outputName
     setup.inputChannels.clear();
     setup.useDefaultOutputChannels = true;
     lastError = manager.setAudioDeviceSetup(setup, true);
-    if (lastError.isNotEmpty() && sharedAsioRequest)
+    if (lastError.isNotEmpty())
     {
         const auto requestedError = lastError;
         manager.closeAudioDevice();
@@ -582,16 +594,21 @@ juce::String AudioDeviceService::applyOutputSetup(const juce::String& outputName
         {
             lastError.clear();
             return juce::String::fromUTF8("新缓冲区 ") + juce::String(bufferSize)
-                + juce::String::fromUTF8(" 无法启动，已保留 KoordASIO 并恢复原缓冲区。驱动返回：")
+                + juce::String::fromUTF8(sharedAsioRequest
+                  ? " 无法启动，已保留 KoordASIO 并恢复原缓冲区。驱动返回："
+                  : " 无法启动，已恢复原缓冲区。驱动返回：")
                 + requestedError;
         }
-        lastError = requestedError + juce::String::fromUTF8("；恢复原 KoordASIO 设置也失败：") + restoreError;
+        lastError = requestedError + juce::String::fromUTF8("；恢复原声音设置失败：") + restoreError;
         return lastError;
     }
     if (lastError.isEmpty())
     {
         if (auto* settings = properties.getUserSettings())
+        {
             settings->setValue("audioSetupMode", "manual");
+            settings->setValue("audioSetupRevision", currentAudioSetupRevision);
+        }
         saveSettings();
     }
     return lastError;
@@ -604,6 +621,37 @@ juce::String AudioDeviceService::applyBestInitialSetup()
     auto* settings = properties.getUserSettings();
     const auto current = getStatus();
     const auto revision = settings != nullptr ? settings->getIntValue("audioSetupRevision", 0) : 0;
+   #if JUCE_WINDOWS
+    // Older ordinary and low-latency shared routes can both save a default
+    // 10 ms period. Recheck the same speaker/headphones once on upgrade.
+    if (revision < currentAudioSetupRevision && settings != nullptr
+        && settings->getValue("audioSetupMode") == "manual" && current.ready
+        && (current.deviceType == "Windows Audio" || current.deviceType == "Windows Audio (Low Latency Mode)")
+        && !isVirtualAudioOutput(current.deviceName)
+        && current.sampleRate > 0.0 && current.bufferSize >= current.sampleRate * 0.009)
+    {
+        const auto previous = manager.createStateXml();
+        const auto error = openLowLatencySharedOutput(current.deviceName, current.bufferSize - 1);
+        if (error.isEmpty())
+        {
+            settings->setValue("audioSetupRevision", currentAudioSetupRevision);
+            saveSettings();
+            return juce::String::fromUTF8("已在原输出设备启用 Windows 低延迟共享");
+        }
+        if (manager.getCurrentAudioDevice() == nullptr)
+            lastError = previous != nullptr ? manager.initialise(0, 2, previous.get(), false)
+                                            : restorePhysicalSharedOutput();
+        juce::Logger::writeToLog("WASAPI legacy shared setup migration: " + error
+            + " restored=" + juce::String(manager.getCurrentAudioDevice() != nullptr ? 1 : 0));
+        if (manager.getCurrentAudioDevice() != nullptr)
+        {
+            settings->setValue("audioSetupRevision", currentAudioSetupRevision);
+            settings->saveIfNeeded();
+            return juce::String::fromUTF8("已保留原 Windows 共享输出");
+        }
+        return lastError.isNotEmpty() ? lastError : error;
+    }
+   #endif
     // 升级后迁移旧版误判的固定大缓冲，并强制废弃任何已保存的
     // ASIO/独占路径；只保留用户亲自选择的 Windows 共享参数。
     const auto legacyFixedBuffer = revision < currentAudioSetupRevision
@@ -623,7 +671,7 @@ juce::String AudioDeviceService::applyBestInitialSetup()
     if (preferredType.isEmpty())
         preferredType = manager.getCurrentAudioDeviceType();
 
-    // 恢复 Windows 当前默认端点，保留已保存的声音设置。
+    // Restore a healthy route only after this revision's endpoint probe.
     juce::String desiredSignature;
     if (auto* type = findType(preferredType))
     {
@@ -633,9 +681,12 @@ juce::String AudioDeviceService::applyBestInitialSetup()
         if (juce::isPositiveAndBelow(defaultIndex, outputs.size()))
             desiredSignature = preferredType + "|" + outputs[defaultIndex];
     }
+    const auto currentSignature = currentDeviceSignature();
+    const bool retainedRaw = current.deviceType == rawSharedType && current.actualEnginePeriod > 0
+        && desiredSignature == preferredType + "|" + current.deviceName;
     if (revision >= currentAudioSetupRevision && settings != nullptr && desiredSignature.isNotEmpty()
-        && settings->getValue("automaticAudioDevice") == desiredSignature
-        && currentDeviceSignature() == desiredSignature)
+        && settings->getValue("automaticAudioDevice") == currentSignature
+        && (currentSignature == desiredSignature || retainedRaw) && current.ready)
         return juce::String::fromUTF8("已恢复声音设置");
 
     const auto fallbackType = manager.getCurrentAudioDeviceType();
@@ -685,10 +736,6 @@ juce::String AudioDeviceService::configureAutomaticType(const juce::String& type
     if (typeName.isEmpty())
         return juce::String::fromUTF8("没有可用的声音驱动");
 
-    manager.setCurrentAudioDeviceType(typeName, true);
-    if (manager.getCurrentAudioDeviceType() != typeName)
-        return juce::String::fromUTF8("无法启用声音驱动：") + typeName;
-
     auto* type = findType(typeName);
     if (type == nullptr)
         return juce::String::fromUTF8("无法读取声音驱动");
@@ -697,6 +744,14 @@ juce::String AudioDeviceService::configureAutomaticType(const juce::String& type
     const auto defaultIndex = type->getDefaultDeviceIndex(false);
     if (! juce::isPositiveAndBelow(defaultIndex, outputs.size()))
         return juce::String::fromUTF8("没有可用的声音输出设备");
+
+   #if JUCE_WINDOWS
+    if (typeName == "Windows Audio (Low Latency Mode)")
+        return openLowLatencySharedOutput(outputs[defaultIndex]);
+   #endif
+    manager.setCurrentAudioDeviceType(typeName, true);
+    if (manager.getCurrentAudioDeviceType() != typeName)
+        return juce::String::fromUTF8("无法启用声音驱动：") + typeName;
 
     auto setup = manager.getAudioDeviceSetup();
     setup.outputDeviceName = outputs[defaultIndex];
@@ -714,6 +769,99 @@ juce::String AudioDeviceService::configureAutomaticType(const juce::String& type
         return lastError;
     lastError = selectAutomaticBuffer(true);
     return lastError;
+}
+
+juce::String AudioDeviceService::openLowLatencySharedOutput(const juce::String& outputName, int maximumFrames, bool allowRaw)
+{
+  #if JUCE_WINDOWS
+    const auto previous = manager.createStateXml();
+    juce::String error = juce::String::fromUTF8("原输出没有更小的共享周期");
+    const auto open = [&](const juce::String& typeName, int limit)
+    {
+        auto* type = findType(typeName);
+        if (type == nullptr) return 0;
+        type->scanForDevices();
+        std::unique_ptr<juce::AudioIODevice> probe(type->createDevice(outputName, {}));
+        if (probe == nullptr) return 0;
+        const auto rate = probe->getFengYinWasapiMixSampleRate();
+        const auto defaultFrames = probe->getDefaultBufferSize();
+        const auto legal = sortedLegalBuffers(probe->getAvailableBufferSizes());
+        probe.reset();
+        if (rate <= 0.0 || legal.isEmpty()) return 0;
+
+        juce::Array<int> attempts;
+        if (legal.contains(128)) attempts.add(128);
+        attempts.addIfNotAlreadyThere(legal.getFirst());
+        if (legal.contains(defaultFrames)) attempts.addIfNotAlreadyThere(defaultFrames);
+        for (const auto frames : attempts)
+        {
+            if (frames <= 0 || (limit > 0 && frames > limit)) continue;
+            manager.closeAudioDevice();
+            juce::XmlElement state("DEVICESETUP");
+            state.setAttribute("deviceType", typeName);
+            state.setAttribute("audioOutputDeviceName", outputName);
+            state.setAttribute("audioDeviceOutChans", "11");
+            state.setAttribute("audioDeviceRate", rate);
+            state.setAttribute("audioDeviceBufferSize", frames);
+            error = manager.initialise(0, 2, &state, false);
+            auto* active = manager.getCurrentAudioDevice();
+            const auto actual = active != nullptr ? active->getFengYinWasapiEnginePeriod() : 0;
+            juce::Logger::writeToLog("WASAPI same-endpoint validation: " + typeName + " endpoint=" + outputName
+                + " requested=" + juce::String(frames) + " actual=" + juce::String(actual) + " error=" + error);
+            if (error.isEmpty() && active != nullptr && active->isOpen() && active->getTypeName() == typeName
+                && active->getName() == outputName && active->isFengYinStreamHealthy()
+                && (limit == 0 || (actual > 0 && actual <= limit)))
+                return actual > 0 ? actual : -1;
+            manager.closeAudioDevice();
+        }
+        return 0;
+    };
+
+    const int ordinary = open(lowLatencySharedType, 0);
+    const auto ordinaryState = ordinary != 0 ? manager.createStateXml() : nullptr;
+    if (allowRaw && ordinary > 128 && rawRejectedOutput != outputName)
+    {
+        const auto rawLimit = maximumFrames > 0 ? std::min(maximumFrames, ordinary - 1) : ordinary - 1;
+        if (open(rawSharedType, rawLimit) > 0) return {};
+        juce::Logger::writeToLog("WASAPI RAW fallback: no verified improvement on " + outputName);
+    }
+    if (ordinary != 0 && (maximumFrames == 0 || (ordinary > 0 && ordinary <= maximumFrames)))
+    {
+        if (auto* active = manager.getCurrentAudioDevice(); active == nullptr || active->getTypeName() != lowLatencySharedType)
+            if (ordinaryState != nullptr)
+                error = manager.initialise(0, 2, ordinaryState.get(), false);
+        if (auto* active = manager.getCurrentAudioDevice(); active != nullptr && active->isOpen()
+            && active->getTypeName() == lowLatencySharedType && active->getName() == outputName)
+            return {};
+    }
+    if (previous != nullptr)
+    {
+        const auto restore = manager.initialise(0, 2, previous.get(), false);
+        juce::Logger::writeToLog("WASAPI previous-output restore: " + restore);
+    }
+    return error.isNotEmpty() ? error : juce::String::fromUTF8("原输出没有更小的共享周期");
+  #else
+    juce::ignoreUnused(outputName, maximumFrames, allowRaw);
+    return {};
+  #endif
+}
+
+bool AudioDeviceService::recoverUnstableRawOutput()
+{
+  #if JUCE_WINDOWS
+    const auto current = getStatus();
+    if (current.deviceType != rawSharedType || current.deviceName.isEmpty()) return false;
+    rawRejectedOutput = current.deviceName;
+    juce::Logger::writeToLog("WASAPI RAW fallback after stream instability: " + current.deviceName);
+    lastError = openLowLatencySharedOutput(current.deviceName, 0, false);
+    if (lastError.isNotEmpty()) return false;
+    if (auto* settings = properties.getUserSettings())
+        settings->setValue("automaticAudioDevice", currentDeviceSignature());
+    saveSettings();
+    return true;
+  #else
+    return false;
+  #endif
 }
 
 juce::String AudioDeviceService::selectAutomaticBuffer(bool rememberChoice)
@@ -775,6 +923,15 @@ bool AudioDeviceService::followSystemDefaultOutput()
     if (defaultOutput.isEmpty() || current->getName() == defaultOutput)
         return false;
 
+    if (current->getTypeName() == rawSharedType)
+    {
+        lastError = openLowLatencySharedOutput(defaultOutput);
+        if (lastError.isNotEmpty()) return false;
+        if (auto* settings = properties.getUserSettings())
+            settings->setValue("automaticAudioDevice", currentDeviceSignature());
+        saveSettings();
+        return true;
+    }
     auto setup = manager.getAudioDeviceSetup();
     setup.outputDeviceName = defaultOutput;
     setup.inputDeviceName.clear();

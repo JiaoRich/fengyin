@@ -16,6 +16,7 @@ struct AudioDeviceStatus
     juce::String deviceName;
     double sampleRate = 0.0;
     int bufferSize = 0;
+    int actualEnginePeriod = 0;
     double estimatedBufferLatencyMs = 0.0;
     double cpuUsage = 0.0;
     int xRunCount = 0;
@@ -36,6 +37,7 @@ public:
     [[nodiscard]] juce::Array<double> getAvailableSampleRates();
     [[nodiscard]] juce::Array<int> getAvailableBufferSizes();
     [[nodiscard]] bool isSharedAsioModeAvailable();
+    bool recoverUnstableRawOutput();
     [[nodiscard]] bool isSharedAsioModeActive();
     juce::String selectDeviceType(const juce::String& typeName);
     juce::String configureAsio4All();
@@ -62,6 +64,7 @@ private:
     juce::String startIsolatedAudioEngine(int requestedFrames = 128);
     juce::AudioIODeviceType* findType(const juce::String& typeName);
     juce::String preferredLiveDeviceType();
+    juce::String openLowLatencySharedOutput(const juce::String& outputName, int maximumFrames = 0, bool allowRaw = true);
     juce::String configureAutomaticType(const juce::String& typeName);
     juce::String selectAutomaticBuffer(bool rememberChoice);
     juce::String currentDeviceSignature() const;
@@ -79,7 +82,7 @@ private:
     audioengine::AudioEngineProcessController engineProcess;
     bool engineDeviceTypeAdded = false;
     juce::ApplicationProperties properties;
-    juce::String lastError;
+    juce::String lastError, rawRejectedOutput;
     int observedXRunCount = 0;
     int unstablePolls = 0;
 

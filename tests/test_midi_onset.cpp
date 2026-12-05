@@ -38,6 +38,18 @@ struct MidiInputServiceTestAccess {
     static int breathRevision(MidiInputService& service) {
         return service.properties.getUserSettings()->getIntValue(service.controllerSettingKey()+".profileRevision",-1);
     }
+    static juce::String deviceBindings(MidiInputService& service) {
+        return service.properties.getUserSettings()->getValue(service.techniqueSettingKey());
+    }
+    static void seedLegacyTechniqueDefaults(MidiInputService& service, const juce::String& name,
+                                            const juce::String& binding) {
+        auto* settings = service.properties.getUserSettings();
+        const auto role = juce::String(static_cast<int>(PerformanceTechnique::vibrato));
+        settings->setValue("globalTechniqueV1." + role + ".mode", static_cast<int>(TechniqueControlMode::hardware));
+        settings->setValue("technique.model.v3." + juce::String::toHexString(name.hashCode64()), binding);
+        settings->saveIfNeeded();
+    }
+    static bool techniqueLearning(const MidiInputService& service) { return service.learningTechnique.load(); }
     static void wheelWhileMappingBusy(MidiInputService& service) {
         const juce::SpinLock::ScopedLockType lock(service.techniqueLock);
         service.handleIncomingMidiMessage(nullptr, juce::MidiMessage::pitchWheel(1, 16383));
@@ -73,6 +85,61 @@ int main() {
     const auto reconnectSettings=juce::File::getSpecialLocation(juce::File::tempDirectory)
         .getNonexistentChildFile("fengyin-reconnect-tests","",false);
     assert(reconnectSettings.createDirectory().wasOk());
+    {
+        using namespace fengyin;
+        using Match = GuidedBreathMatch;
+        for (bool reverse : { false, true })
+        {
+            auto session = std::make_unique<Match>();
+            session->observe(Match::Event::controller, 1, 74, 64, false, 10.);
+            assert(session->result(10000., 2, true).phase == Match::Phase::waiting);
+            session->observe(Match::Event::noteOn, 1, 60, 90, false, 20.);
+            for (int i=0; i<6; ++i)
+            {
+                const auto t = 40. + 15. * i;
+                session->observe(Match::Event::controller, 1, reverse ? 11 : 2, 20 + 8 * i, false, t);
+                session->observe(Match::Event::controller, 1, reverse ? 2 : 11, 20 + 8 * i, false, t+1.);
+            }
+            assert(session->result(900., 2, true).controller == 2);
+            assert(session->result(900., 11, true).controller == 11);
+            for (int i=0; i<6; ++i)
+                session->observe(Match::Event::controller, 1, 74, 15 + 10 * i, false, 150. + i);
+            assert(session->result(900., 2, true).phase == Match::Phase::ambiguous);
+
+            *session = {};
+            session->observe(Match::Event::noteOn, 1, 60, 90, false, 20.);
+            for (int i=0; i<6; ++i)
+            {
+                const auto t = 40. + 15. * i;
+                session->observe(Match::Event::controller, 1, reverse ? 43 : 11, reverse ? i*17 : i+1, false, t);
+                session->observe(Match::Event::controller, 1, reverse ? 11 : 43, reverse ? i+1 : i*17, false, t+1.);
+            }
+            assert(session->result(900., 2, true).controller == 11);
+        }
+        auto service = std::make_unique<MidiInputService>(false);
+        MidiInputServiceTestAccess::useTestSettings(*service, reconnectSettings);
+        MidiInputServiceTestAccess::restoreDevice(*service, "usb-guided-test", "Sound Walker MIDI");
+        Sink sink;
+        service->setPerformanceSink(&sink);
+        service->beginGuidedBreathMatch();
+        const auto now = juce::Time::getMillisecondCounterHiRes();
+        assert(service->pollGuidedBreathMatch(now+8000.).phase == Match::Phase::waiting);
+        auto send = [&](juce::MidiMessage message){ MidiInputServiceTestAccess::send(*service,message,now*0.001); };
+        send(juce::MidiMessage::noteOn(1,60,juce::uint8(95)));
+        for (int value : {12,20,32,57,91}) send(juce::MidiMessage::controllerEvent(1,11,value));
+        assert(service->pollGuidedBreathMatch(now+900.).controller == 11 && service->hasCompletedBreathMatch());
+        assert(service->getSnapshot().lastNote == -1);
+        send(juce::MidiMessage::noteOff(1,60));
+        send(juce::MidiMessage::noteOn(1,62,juce::uint8(95)));
+        assert(sink.onNotes == std::vector<int>({60,62}));
+        send(juce::MidiMessage::noteOff(1,62));
+        assert(service->breathMatchReport().contains("matched CC: 11"));
+        service->beginGuidedBreathMatch();
+        service->stopGuidedBreathMatch();
+        assert(service->getBreathController() == 11 && service->hasCompletedBreathMatch());
+        assert(service->breathMatchReport().contains("Result: cancelled"));
+        service->setPerformanceSink(nullptr);
+    }
     // Real production receive, learning and restoration paths: a second breath
     // controller must never become a technique, in either message order.
     for (int primary : {2,11}) for(int companion : {primary+32,7}) for(bool reversed : {false,true}) {
@@ -254,14 +321,17 @@ int main() {
         input.disconnect();fengyin::MidiInputServiceTestAccess::restoreDevice(input,"device-b");
         assert(!input.hasCompletedBreathMatch() && input.getBreathController()==2);
         const auto secondDevice = vibratoMapping(input);
-        assert(secondDevice.mode == fengyin::TechniqueControlMode::hardware);
+        assert(secondDevice.mode == fengyin::TechniqueControlMode::breath);
         assert(secondDevice.sourceType == fengyin::TechniqueSourceType::none);
         input.setTechniquePreference(fengyin::PerformanceTechnique::vibrato, fengyin::TechniqueControlMode::off, 0.42f);
         input.setBreathController(7);
         input.disconnect();fengyin::MidiInputServiceTestAccess::restoreDevice(input,"device-a");
         assert(input.hasCompletedBreathMatch() && input.getBreathController()==11);
         const auto returned = vibratoMapping(input);
-        assert(returned.mode == fengyin::TechniqueControlMode::off && returned.sourceNumber == 74);
+        assert(returned.mode == fengyin::TechniqueControlMode::hardware && returned.sourceNumber == 74);
+        input.disconnect();fengyin::MidiInputServiceTestAccess::restoreDevice(input,"device-b");
+        assert(vibratoMapping(input).mode == fengyin::TechniqueControlMode::off);
+        assert(std::abs(vibratoMapping(input).strength - 0.42f) < 1e-6f);
     }
     {
         auto restartedOwner = std::make_unique<fengyin::MidiInputService>(false); auto& restarted = *restartedOwner;
@@ -269,8 +339,8 @@ int main() {
         fengyin::MidiInputServiceTestAccess::restoreDevice(restarted,"device-a");
         assert(restarted.getBreathController()==11 && restarted.hasCompletedBreathMatch());
         const auto restored = vibratoMapping(restarted);
-        assert(restored.mode == fengyin::TechniqueControlMode::off && restored.sourceNumber == 74);
-        assert(std::abs(restored.strength - 0.42f) < 0.0001f);
+        assert(restored.mode == fengyin::TechniqueControlMode::hardware && restored.sourceNumber == 74);
+        assert(std::abs(restored.strength - 0.5f) < 0.0001f);
     }
     // Brand names and obsolete revision markers must never overwrite an
     // existing per-device choice. Use the production preparation/restore path,
@@ -319,6 +389,154 @@ int main() {
     }
     std::cout << "Yamaha: 18 saved-CC/revision/match combinations, reconnect/restart, all128 values and fresh CC2 matching passed\n";
     std::cout << "Reconnect: 50 saved-CC restores, motion isolation, cancelled/explicit matches, device separation and restart persistence passed\n";
+    {
+        using namespace fengyin;
+        const auto settings = reconnectSettings.getChildFile("upgrade-and-rollback");
+        assert(settings.createDirectory().wasOk());
+        auto owner = std::make_unique<MidiInputService>(false);
+        MidiInputServiceTestAccess::useTestSettings(*owner, settings);
+        auto& input = *owner;
+        const auto usb = "test-901-usb";
+        const auto connectUsb = [&] {
+            input.disconnect();
+            MidiInputServiceTestAccess::restoreDevice(input, usb, "Sound Walker MIDI");
+            input.setTechniqueContext("alto-sax");
+        };
+        const auto send = [&](const juce::MidiMessage& message) { MidiInputServiceTestAccess::send(input, message, 1.0); };
+        const auto sweep = [&](int channel, int cc) {
+            for (int value : { 5, 23, 48, 71, 103, 68, 31, 0 })
+                send(juce::MidiMessage::controllerEvent(channel, cc, value));
+        };
+        connectUsb();
+        TechniqueMapping vibrato;
+        vibrato.technique = PerformanceTechnique::vibrato;
+        vibrato.sourceType = TechniqueSourceType::controller;
+        vibrato.sourceNumber = 11;
+        vibrato.mode = TechniqueControlMode::off;
+        vibrato.strength = 0.26f;
+        input.setTechniqueMappings({vibrato});
+        const auto legacy = MidiInputServiceTestAccess::deviceBindings(input);
+
+        input.attachExternal("ble:test-901", "KAS-901 MIDI");
+        auto wireless = vibrato;
+        wireless.sourceNumber = 74;
+        wireless.mode = TechniqueControlMode::hardware;
+        input.setTechniqueMappings({wireless});
+        input.setTechniquePreference(PerformanceTechnique::vibrato, TechniqueControlMode::hardware, wireless.strength);
+        connectUsb();
+        assert(vibratoMapping(input).mode == TechniqueControlMode::off);
+        assert(MidiInputServiceTestAccess::deviceBindings(input) == legacy);
+        input.setTechniquePreference(PerformanceTechnique::growl, TechniqueControlMode::off, 0.72f);
+        assert(MidiInputServiceTestAccess::deviceBindings(input).startsWith(legacy + ";"));
+        TechniqueMapping other;
+        other.technique = PerformanceTechnique::mute;
+        other.sourceType = TechniqueSourceType::note;
+        other.sourceNumber = 36;
+        other.mode = TechniqueControlMode::hardware;
+        input.setTechniqueBinding(other);
+        const auto saved = MidiInputServiceTestAccess::deviceBindings(input);
+        assert(saved.startsWith(legacy + ";"));
+
+        // Emulate a legacy profile already written by 1.2.1 with the active
+        // global mode saved into the device record. The source must survive.
+        vibrato.mode = TechniqueControlMode::hardware;
+        input.setTechniqueMappings({vibrato, other});
+        const auto affected = MidiInputServiceTestAccess::deviceBindings(input);
+        connectUsb();
+        assert(input.getBreathController() == 2 && !input.hasCompletedBreathMatch());
+        sweep(1, 11);
+        assert(input.getBreathController() == 2); // No unsolicited relearning.
+
+        input.beginBreathDetection();
+        sweep(1, 11);
+        assert(input.finishBreathDetection(true) == -1); // No sustained note.
+        input.beginBreathDetection();
+        send(juce::MidiMessage::noteOn(1, 60, juce::uint8(90)));
+        sweep(2, 11);
+        for (int value : {0, 127, 0, 127, 0})
+            send(juce::MidiMessage::controllerEvent(1, 11, value));
+        send(juce::MidiMessage::allNotesOff(1));
+        sweep(1, 11);
+        assert(input.finishBreathDetection(true) == -1); // Wrong channel, binary and post-release data.
+
+        input.beginBreathDetection();
+        send(juce::MidiMessage::noteOn(1, 60, juce::uint8(90)));
+        sweep(1, 11);
+        sweep(1, 2);
+        send(juce::MidiMessage::noteOff(1, 60));
+        assert(input.finishBreathDetection(true) == 2); // Normal match retains priority.
+        input.beginBreathDetection();
+        send(juce::MidiMessage::noteOn(1, 60, juce::uint8(90)));
+        sweep(1, 11);
+        send(juce::MidiMessage::noteOff(1, 60));
+        assert(input.finishBreathDetection(true) == 11 && input.hasCompletedBreathMatch());
+        assert(MidiInputServiceTestAccess::deviceBindings(input) == affected);
+        assert(vibratoMapping(input).sourceNumber == 11);
+        connectUsb();
+        send(juce::MidiMessage::controllerEvent(1, 11, 86));
+        assert(std::abs(input.getSnapshot().breath - 86.0f / 127) < 1e-6f);
+
+        input.attachExternal("ble:test-901", "KAS-901 MIDI");
+        input.setTechniqueContext("alto-sax");
+        input.beginBreathDetection();
+        send(juce::MidiMessage::noteOn(1, 60, juce::uint8(90)));
+        sweep(1, 74);
+        assert(input.finishBreathDetection(true) == -1); // USB fallback does not affect BLE.
+        input.beginBreathDetection();
+        sweep(1, 11);
+        assert(input.finishBreathDetection(true) == 11 && vibratoMapping(input).sourceNumber == 74);
+    }
+    {
+        using namespace fengyin;
+        auto input = std::make_unique<MidiInputService>(false);
+        MidiInputServiceTestAccess::useTestSettings(*input, reconnectSettings);
+        const juce::String name = "Akai EWI USB";
+        MidiInputServiceTestAccess::restoreDevice(*input, "same-model-a", name);
+        TechniqueMapping vibrato;
+        vibrato.technique = PerformanceTechnique::vibrato;
+        vibrato.sourceType = TechniqueSourceType::controller;
+        vibrato.sourceNumber = 74;
+        vibrato.mode = TechniqueControlMode::off;
+        input->setTechniqueMappings({vibrato});
+        const auto before = MidiInputServiceTestAccess::deviceBindings(*input);
+        MidiInputServiceTestAccess::seedLegacyTechniqueDefaults(*input, name, before);
+
+        Sink sink;
+        input->setPerformanceSink(&sink);
+        const auto positiveVibrato = [&] {
+            return std::any_of(sink.events.begin(), sink.events.end(),
+                [](const auto& event) { return event.type == 'T' && event.value > 0.0f; });
+        };
+        input->setTechniqueContext("unsupported");
+        input->setTechniquePreference(PerformanceTechnique::vibrato, TechniqueControlMode::hardware, 0.63f);
+        MidiInputServiceTestAccess::send(*input, juce::MidiMessage::controllerEvent(1, 74, 100), 1.0);
+        assert(!positiveVibrato());
+        input->setTechniqueContext("alto-sax");
+        MidiInputServiceTestAccess::send(*input, juce::MidiMessage::controllerEvent(1, 74, 100), 1.0);
+        assert(positiveVibrato());
+        const auto binding = MidiInputServiceTestAccess::deviceBindings(*input);
+        assert(binding != before && vibratoMapping(*input).sourceNumber == 74);
+
+        input->beginTechniqueLearn(PerformanceTechnique::vibrato);
+        input->disconnect();
+        assert(!MidiInputServiceTestAccess::techniqueLearning(*input));
+        MidiInputServiceTestAccess::restoreDevice(*input, "same-model-b", name);
+        assert(vibratoMapping(*input).mode == TechniqueControlMode::breath);
+        assert(vibratoMapping(*input).sourceType == TechniqueSourceType::none);
+        input->setTechniquePreference(PerformanceTechnique::vibrato, TechniqueControlMode::off, 0.24f);
+        input->setPerformanceSink(nullptr);
+
+        auto reopened = std::make_unique<MidiInputService>(false);
+        MidiInputServiceTestAccess::useTestSettings(*reopened, reconnectSettings);
+        MidiInputServiceTestAccess::restoreDevice(*reopened, "same-model-a", name);
+        assert(vibratoMapping(*reopened).mode == TechniqueControlMode::hardware);
+        assert(std::abs(vibratoMapping(*reopened).strength - 0.63f) < 1e-6f);
+        assert(MidiInputServiceTestAccess::deviceBindings(*reopened) == binding);
+        reopened->disconnect();
+        MidiInputServiceTestAccess::restoreDevice(*reopened, "same-model-b", name);
+        assert(vibratoMapping(*reopened).mode == TechniqueControlMode::off);
+        assert(std::abs(vibratoMapping(*reopened).strength - 0.24f) < 1e-6f);
+    }
     assert(fengyin::kensaVibratoController(0)==0);
     assert(fengyin::kensaVibratoController(-1)==0);
     assert(fengyin::kensaVibratoController(1)==70);

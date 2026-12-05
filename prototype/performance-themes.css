@@ -217,3 +217,37 @@ body .record-control #record:is([data-record-state=menu],[data-record-state=reco
 #record[data-record-state=recording]::before{border-radius:2px}
 #record[data-record-state=saving]::before{background:transparent;border:1px solid currentColor;border-right-color:transparent;animation:record-save 1s linear infinite}
 @media(prefers-reduced-motion:reduce){#record[data-record-state=saving]::before{animation:none}}
+#guided-match[hidden]{display:none}
+#guided-match {
+  position:fixed; inset:0; z-index:11000; display:grid; place-items:center;
+  padding:clamp(16px,4vw,50px); background:color-mix(in srgb,var(--bg) 90%,transparent);
+}
+.guided-match-card {
+  width:min(620px,100%); box-sizing:border-box; display:grid; justify-items:center;
+  gap:clamp(18px,5vh,36px); padding:clamp(23px,6vh,56px) clamp(19px,5vw,52px);
+  background:linear-gradient(145deg,var(--surface),var(--panel)); border:1px solid var(--line);
+  border-radius:24px; box-shadow:0 16px 40px color-mix(in srgb,var(--bg) 70%,transparent);
+  color:var(--text); text-align:center;
+}
+.guided-match-card h2 {
+  min-height:2.75em; max-width:19em; display:grid; place-items:center;
+  margin:0; font-size:clamp(24px,4.8vw,37px); font-weight:650; line-height:1.38;
+  text-wrap:balance;
+}
+.guided-match-mark {
+  display:flex; align-items:center; justify-content:center; gap:5px; width:56px; height:56px;
+  border-radius:17px; border:1px solid var(--line); background:var(--accent-soft); color:var(--slider);
+}
+.guided-match-mark i {width:5px;height:14px;border-radius:6px;background:currentColor}
+.guided-match-mark i:nth-child(2) {height:24px}
+#guided-match-action {
+  min-width:122px; min-height:46px; padding:8px 20px; border-radius:11px;
+  border:1px solid var(--line); background:var(--panel-2); color:var(--text);
+  font:inherit; font-size:16px; cursor:pointer; touch-action:manipulation;
+}
+#guided-match[data-phase="matched"] #guided-match-action {background:var(--accent);color:var(--on)}
+#guided-match-action:focus-visible {outline:2px solid var(--slider);outline-offset:3px}
+.adapter-match-actions {display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+#adapter-match-report {padding:8px 11px;border-radius:10px;border:1px solid var(--line);color:var(--muted);background:var(--panel)}
+#midi-start-match {margin-inline-start:auto}
+#midi-start-match[hidden]{display:none!important}

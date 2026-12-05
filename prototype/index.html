@@ -433,7 +433,7 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
       <section class="page" id="page-wind"><div class="panel glass adapter-panel adapter-v2">
         <section class="adapter-primary-section">
           <div class="adapter-section-title"><div><span>第一步</span><h2>电吹管匹配</h2></div><b id="adapter-match-badge">等待连接</b></div>
-          <div class="adapter-match-body"><div class="adapter-device"><div class="adapter-device-icon">♬</div><div><p id="adapter-kicker">等待连接设备</p><h3 id="adapter-device-name">尚未连接电吹管</h3><small id="adapter-summary" hidden></small></div></div><button class="primary-button" id="adapter-match" type="button">开始匹配</button></div>
+          <div class="adapter-match-body"><div class="adapter-device"><div class="adapter-device-icon">♬</div><div><p id="adapter-kicker">等待连接设备</p><h3 id="adapter-device-name">尚未连接电吹管</h3><small id="adapter-summary" hidden></small></div></div><div class="adapter-match-actions"><button id="adapter-match-report" type="button">导出匹配诊断</button><button class="primary-button" id="adapter-match" type="button">开始匹配</button></div></div>
           <div class="adapter-inline-guide" id="adapter-inline-guide"><i></i><div><strong id="adapter-guide-title">连接电吹管后即可开始</strong><p id="adapter-guide-detail" hidden></p></div><div class="adapter-match-progress"><span class="active"></span><span></span><span></span></div></div>
         </section>
         <section class="adapter-primary-section adapter-technique-section">
@@ -446,12 +446,12 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
         <div class="audio-setting"><label for="audio-driver-select">声音模式</label><select id="audio-driver-select"><option>Windows Audio（Low Latency Mode）</option><option>Windows Audio（共享兼容）</option></select></div>
         <div class="audio-setting"><label id="audio-output-label" for="audio-output-select">输出设备</label><div class="audio-output-control"><select id="audio-output-select"><option>系统默认扬声器</option></select><button id="configure-asio4all" class="audio-endpoint-button" type="button" hidden>选择实际扬声器或耳机 <span aria-hidden="true">↗</span></button></div></div>
         <div class="audio-setting"><label for="audio-rate-select">采样率</label><select id="audio-rate-select"><option value="48000">48000 Hz（推荐）</option></select></div>
-        <div class="audio-setting"><label for="audio-buffer-select">缓冲区</label><select id="audio-buffer-select"><option value="128">128（推荐）</option></select></div>
+        <div class="audio-setting"><label for="audio-buffer-select">缓冲区</label><select id="audio-buffer-select"><option value="128">128（推荐）</option></select><small id="audio-actual-period" hidden></small></div>
       </div><div class="audio-summary"><div><span>预计延迟</span><strong class="green" id="audio-latency-value">正在检测…</strong></div><p id="audio-apply-status" role="status"></p></div>
       <div class="super-latency-card" hidden><div><span>板载声卡进阶优化</span><strong>超级低延迟优化</strong><p id="super-latency-status">正在检查系统声卡…</p></div><div class="super-latency-actions"><button id="restore-audio-driver" type="button" hidden>恢复原驱动</button><button id="super-latency-optimize" class="primary-button" type="button">开始优化</button></div></div></section>
       <section class="advanced-card glass"><h3>授权与激活</h3><div class="activation"><div><h3 id="license-title">可开始1小时完整试用</h3><div class="machine-code-row"><span id="machine-code">本机识别码：正在读取…</span><button id="copy-machine-code" type="button">复制</button></div></div><div class="license-actions"><button id="start-trial" type="button">开始1小时完整试用</button><label class="license-code-label" for="license-code">激活码</label><input id="license-code" placeholder="请输入此设备的激活码"><button id="activate" class="primary-button">激活</button></div></div></section></div>
       <section class="advanced-card glass breath-sensitivity-card" aria-labelledby="breath-sensitivity-title"><div class="breath-sensitivity-heading"><h3 id="breath-sensitivity-title">气息灵敏度调节</h3><span id="breath-sensitivity-device">连接电吹管后可调节</span></div><div class="breath-sensitivity-control"><output id="breath-sensitivity-value" for="breath-sensitivity">0</output><input id="breath-sensitivity" type="range" min="0" max="200" step="1" value="100" disabled aria-label="气息灵敏度" aria-valuetext="适中，0"><div class="breath-sensitivity-labels"><span>最轻松</span><span>适中</span><span>最困难</span></div></div></section></div>
-      <footer class="advanced-footer"><div class="advanced-extras"><div id="advanced-voice"></div><div id="advanced-studio"></div></div><p class="prototype-note">风吟 1.2.1</p></footer></div></section>
+      <footer class="advanced-footer"><div class="advanced-extras"><div id="advanced-voice"></div><div id="advanced-studio"></div></div><p class="prototype-note">风吟 1.2.2</p></footer></div></section>
     </main>
   </div>
   <div id="record-menu" class="inline-choice" role="menu" aria-label="选择录制类型" hidden><button type="button" role="menuitem" data-record-kind="audio">录音</button><button type="button" role="menuitem" data-record-kind="video">录屏</button></div>
@@ -529,6 +529,13 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
   </div>
   <div id="quick-tones" aria-label="快捷音色方案"></div>
   <div class="toast" id="toast"></div>
+  <div id="guided-match" hidden>
+    <section class="guided-match-card" role="dialog" aria-modal="true" aria-labelledby="guided-match-title">
+      <div class="guided-match-mark" aria-hidden="true"><i></i><i></i><i></i></div>
+      <h2 id="guided-match-title" aria-live="polite">请长吹一口气</h2>
+      <button id="guided-match-action" type="button">取消</button>
+    </section>
+  </div>
   <script src="app.js?v=0165-qin-exact-kam"></script>
   <script src="voice-catalog.js"></script>
   <script src="voice-guide.js"></script>

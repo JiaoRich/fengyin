@@ -233,7 +233,7 @@ let currentInstrumentModelKey = '';
 let activeLibraryTab = 'swam';
 const presetCardToneIndex = new Map();
 let kongLibraryPrompted = false;
-let adapterMatchTimer = 0;
+let guidedMatch = null, guidedMatchSerial = 0;
 let adapterMode = 'hardware';
 let adapterAutoOpenedFor = '';
 let adapterMatchPhase = 'idle';
@@ -948,9 +948,15 @@ function applyPrototypeInstrument(key, chineseName, pluginName) {
   renderToneStyleSwitcher(true);
 }
 
+const deviceTechniqueEvents = new Set(['setTechniqueConfiguration','setGrowlSensitivity','beginTechniqueLearn','removeTechniqueMapping']);
+
 function nativeEvent(name, payload = {}) {
   const backend=window.__JUCE__?.backend;
   if (!backend?.emitEvent)return;
+  if (deviceTechniqueEvents.has(name)) {
+    const {deviceIdentifier, connectionGeneration} = latestBackendState;
+    payload = {...payload, deviceIdentifier, connectionGeneration};
+  }
   backend.emitEvent(name,payload);
   // Coalesce explicit user changes; do not make viewport/clock/drag traffic
   // wake the entire plugin catalogue at the meter or mouse-move frequency.
@@ -2366,11 +2372,11 @@ function setAdapterMatchPhase(phase, state = latestBackendState) {
   if (phase === 'waiting') {
     badge.textContent = '等待吹气'; badge.classList.remove('ready'); button.textContent = '正在等待…';
     $('#adapter-guide-title').textContent = '请长吹一口气';
-    $('#adapter-guide-detail').textContent = '不需要按任何音符键，自然地持续吹气即可。';
+    $('#adapter-guide-detail').textContent = '';
   } else if (phase === 'matching') {
     badge.textContent = '正在匹配'; badge.classList.remove('ready'); button.textContent = '正在匹配…';
     $('#adapter-guide-title').textContent = '正在自动匹配呼吸信号';
-    $('#adapter-guide-detail').textContent = '请保持管身姿态固定，不咬嘴、不抬管，吹一个气息由弱到强的长音。';
+    $('#adapter-guide-detail').textContent = '';
   } else if (phase === 'ready') {
     badge.textContent = '匹配完成'; badge.classList.add('ready'); button.textContent = '重新匹配';
     $('#adapter-guide-title').textContent = '匹配完成，可以开始吹奏';
@@ -2382,19 +2388,53 @@ function setAdapterMatchPhase(phase, state = latestBackendState) {
   }
 }
 
-function beginInlineAdapterMatch() {
-  if (!latestBackendState.deviceConnected) return toast('请先连接电吹管');
-  window.clearTimeout(adapterMatchTimer);
-  setAdapterMatchPhase('waiting');
-  nativeEvent('beginBreathMatch');
-  if (window.__JUCE__?.backend?.emitEvent) return;
-  adapterMatchTimer = window.setTimeout(() => {
-    setAdapterMatchPhase('matching');
-    adapterMatchTimer = window.setTimeout(() => setAdapterMatchPhase('ready'), 1150);
-  }, 700);
+function setGuidedMatchPhase(phase) {
+  if (!guidedMatch || guidedMatch.phase === phase) return;
+  guidedMatch.phase = phase;
+  const overlay = $('#guided-match');
+  overlay.dataset.phase = phase;
+  $('#guided-match-title').textContent = phase === 'matched' ? '匹配成功'
+    : phase === 'ambiguous' ? '只吹气，别按滑音条、别咬吹嘴'
+    : phase === 'disconnected' ? '电吹管连接已变化' : '请长吹一口气';
+  $('#guided-match-action').textContent = phase === 'matched' ? '确定' : '取消';
 }
-
-$('#adapter-match')?.addEventListener('click', beginInlineAdapterMatch);
+function beginGuidedMatch(origin, state = latestBackendState) {
+  if (guidedMatch || !state.deviceConnected || !state.deviceIdentifier || !window.__JUCE__?.backend?.emitEvent) return;
+  const {deviceIdentifier, connectionGeneration} = state;
+  const openFrom = document.activeElement;
+  guidedMatch = {origin, openFrom, request: ++guidedMatchSerial, deviceIdentifier, connectionGeneration};
+  adapterAutoOpenedFor = `${deviceIdentifier}/${connectionGeneration}`;
+  if (!$('#midi-connection-dialog').hidden) closeMidiConnection();
+  setGuidedMatchPhase('waiting');
+  $('.app-shell').inert = true;
+  $('#guided-match').hidden = false;
+  $('#guided-match-action').focus();
+  nativeEvent('beginBreathMatch',{request:guidedMatch.request,deviceIdentifier,connectionGeneration});
+}
+function finishGuidedMatch() {
+  if (!guidedMatch) return;
+  const {origin, openFrom, phase, request} = guidedMatch;
+  const completed = phase === 'matched';
+  if (!completed) nativeEvent('cancelBreathMatch',{request});
+  guidedMatch = null;
+  $('#guided-match').hidden = true;
+  $('.app-shell').inert = false;
+  if (completed && origin !== 'adapter') showPage('sounds');
+  else if (!completed && origin !== 'adapter') openMidiConnection();
+  else openFrom?.focus();
+  refreshMidiMatchButton();
+}
+function refreshMidiMatchButton() {
+  $('#midi-start-match').hidden = !latestBackendState.deviceConnected
+    || latestBackendState.deviceMatched === true || latestBackendState.breathMatched === true;
+}
+$('#adapter-match')?.addEventListener('click', () => beginGuidedMatch('adapter'));
+$('#adapter-match-report')?.addEventListener('click', () => nativeEvent('exportBreathMatchReport'));
+$('#guided-match-action').addEventListener('click',finishGuidedMatch);
+$('#guided-match').addEventListener('keydown',event=>{
+  if (event.key==='Tab') {event.preventDefault();$('#guided-match-action').focus();}
+  if (event.key==='Escape') {event.preventDefault();event.stopPropagation();finishGuidedMatch();}
+});
 $$('[data-adapter-mode]').forEach(button => button.addEventListener('click', () => {
   adapterMode = button.dataset.adapterMode;
   $$('[data-adapter-mode]').forEach(item => item.classList.toggle('active', item === button));
@@ -2888,16 +2928,15 @@ window.__JUCE__?.backend?.addEventListener('backendState', state => {
   }
   if (typeof state.compactMode === 'boolean' && state.compactMode !== compactMode) applyWindowMode(state.compactMode);
   const connected = !!state.deviceConnected;
-  const adapterDeviceKey = String(state.deviceIdentifier || state.deviceId || state.deviceName || state.deviceProfileName || 'connected-device');
-  const hasExplicitMatchState = typeof state.deviceMatched === 'boolean' || typeof state.breathMatched === 'boolean';
-  const needsFirstMatch = connected && (hasExplicitMatchState
-    ? !(state.deviceMatched === true || state.breathMatched === true)
-    : state.deviceRecognized === false);
-  if (needsFirstMatch && adapterAutoOpenedFor !== adapterDeviceKey) {
-    adapterAutoOpenedFor = adapterDeviceKey;
-    adapterMatchPhase = 'idle';
-    showPage('wind');
-  }
+  const adapterDeviceKey = `${state.deviceIdentifier}/${state.connectionGeneration}`;
+  const needsFirstMatch = connected && !!state.deviceIdentifier && state.deviceMatched === false && state.breathMatched !== true;
+  if (guidedMatch && (!connected || guidedMatch.deviceIdentifier !== state.deviceIdentifier
+      || guidedMatch.connectionGeneration !== state.connectionGeneration))
+    setGuidedMatchPhase('disconnected');
+  if (guidedMatch && state.guidedMatchPhase) acceptGuidedMatch({request:state.guidedMatchRequest, phase:state.guidedMatchPhase});
+  if (needsFirstMatch && !guidedMatch && adapterAutoOpenedFor !== adapterDeviceKey)
+    beginGuidedMatch('first',state);
+  refreshMidiMatchButton();
   if (Number.isFinite(Number(state.latency))) $('#latency').textContent = Number(state.latency) > 0 ? `${Number(state.latency).toFixed(1)} ms` : '—';
   if (!audioSettingsApplying && Number.isFinite(Number(state.latency))) {
     const value = Number(state.latency);
@@ -3227,6 +3266,7 @@ window.__JUCE__?.backend?.addEventListener('audioSettingsState', state => {
   setAudioOptions($('#audio-driver-select'), state?.types, state?.type, value => {
     const name = String(value);
     if (name.includes('ASIO4ALL')) return name;
+    if (name.includes('RAW Test Mode')) return 'Windows 音频（低延迟共享 · RAW）';
     if (/Low Latency|低延迟/i.test(name)) return `${name}（推荐·共享）`;
     return `${name}（共享）`;
   });
@@ -3234,6 +3274,10 @@ window.__JUCE__?.backend?.addEventListener('audioSettingsState', state => {
   setAudioOptions($('#audio-rate-select'), state?.sampleRates, Number(state?.sampleRate), value => `${Math.round(Number(value))} Hz${Number(value) === 48000 ? '（推荐）' : ''}`);
   setAudioOptions($('#audio-buffer-select'), state?.bufferSizes, Number(state?.bufferSize), value => `${Number(value)}${Number(value) === 128 ? '（推荐）' : Number(value) === 256 ? '（更稳定）' : ''}`);
   const asioBridge = String(state?.type || '').includes('ASIO4ALL');
+  const actual = Number(state?.actualEnginePeriod);
+  const previousActual = $('#audio-actual-period');
+  previousActual.hidden = !(actual > 0);
+  previousActual.textContent = actual > 0 ? `实际运行 ${actual} 帧` : '';
   $('#audio-output-select').hidden = asioBridge;
   // Keep the recovery entry available even after ASIO startup falls back.
   $('#configure-asio4all').hidden = !asioBridge;
@@ -3259,24 +3303,26 @@ window.__JUCE__?.backend?.addEventListener('techniqueLearnResult', result => {
   renderTechniqueMappings();
   renderAdapterTechniqueGrid();
 });
-window.__JUCE__?.backend?.addEventListener('breathMatchResult', result => {
-  window.clearTimeout(adapterMatchTimer);
-  if (result?.success) {
+function acceptGuidedMatch(result) {
+  if (!guidedMatch || guidedMatch.request !== result?.request || guidedMatch.phase === 'disconnected') return;
+  setGuidedMatchPhase(result.phase);
+  if (result.phase === 'matched') {
     latestBackendState.deviceMatched = true;
     latestBackendState.breathMatched = true;
     setAdapterMatchPhase('ready',latestBackendState);
-  } else {
-    adapterMatchPhase = 'idle';
-    setAdapterMatchPhase('idle',latestBackendState);
+    refreshMidiMatchButton();
   }
-  if (result?.message) toast(result.message);
+}
+window.__JUCE__?.backend?.addEventListener('guidedBreathMatch', acceptGuidedMatch);
+window.__JUCE__?.backend?.addEventListener('breathMatchReportResult', message => {
+  if (message) toast(message);
 });
 nativeEvent('webReady',{videoSession:videoWebSession});
 nativeEvent('requestSuperLowLatencyStatus');
 renderSmartAdapter({});
 renderTechniqueMappings();
 clearInstrumentArtwork();
-$('.prototype-note').textContent = '风吟 1.2.1 · 本地运行，不会上传个人资料。';
+$('.prototype-note').textContent = '风吟 1.2.2 · 本地运行，不会上传个人资料。';
 if (!window.__JUCE__?.backend?.emitEvent) {
   availableInstruments = [
     {name:'SWAM Violin',label:'SWAM Violin',chineseName:'小提琴',instrumentKey:'violin',brand:'swam',isSwam:true},
@@ -3847,11 +3893,11 @@ window.__JUCE__?.backend?.addEventListener('backendState',state=>{
 });
 
 // Approved connection manager: USB remains plug-and-play and has priority.
-document.body.insertAdjacentHTML('beforeend', `<div id="midi-connection-dialog" class="dialog-backdrop" hidden><section class="technique-dialog midi-dialog" role="dialog" aria-modal="true" aria-labelledby="midi-connection-title"><header class="midi-dialog-head"><h2 id="midi-connection-title">连接电吹管</h2><button id="midi-connection-close" class="midi-close" type="button" aria-label="关闭">×</button></header><div class="midi-dialog-content"><div id="midi-current"></div><div class="midi-toolbar"><h3>蓝牙设备</h3><button id="midi-search" class="primary-button" type="button">搜索设备</button></div><div id="midi-device-list" class="midi-device-list"></div><p id="midi-connection-message" role="status"></p><details id="midi-history"><summary id="midi-history-title">历史设备</summary><div id="midi-history-list" class="midi-device-list"></div></details></div><footer class="midi-dialog-foot"><small>USB 数据线插入后自动连接</small><button id="midi-connection-done" class="primary-button" type="button">完成</button></footer></section></div><div id="midi-confirm" class="dialog-backdrop" hidden><section class="midi-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="midi-confirm-title"><h2 id="midi-confirm-title">忘记此设备？</h2><p id="midi-confirm-text"></p><footer><button id="midi-confirm-cancel" type="button">取消</button><button id="midi-confirm-ok" type="button">忘记设备</button></footer></section></div><div id="midi-connection-success" role="status" aria-live="polite" aria-atomic="true" hidden><span aria-hidden="true">✓</span><div><strong>电吹管连接成功</strong><small id="midi-connection-success-name"></small></div></div>`);
+document.body.insertAdjacentHTML('beforeend', `<div id="midi-connection-dialog" class="dialog-backdrop" hidden><section class="technique-dialog midi-dialog" role="dialog" aria-modal="true" aria-labelledby="midi-connection-title"><header class="midi-dialog-head"><h2 id="midi-connection-title">连接电吹管</h2><button id="midi-connection-close" class="midi-close" type="button" aria-label="关闭">×</button></header><div class="midi-dialog-content"><div id="midi-current"></div><div class="midi-toolbar"><h3>蓝牙设备</h3><button id="midi-search" class="primary-button" type="button">搜索设备</button></div><div id="midi-device-list" class="midi-device-list"></div><p id="midi-connection-message" role="status"></p><details id="midi-history"><summary id="midi-history-title">历史设备</summary><div id="midi-history-list" class="midi-device-list"></div></details></div><footer class="midi-dialog-foot"><small>USB 数据线插入后自动连接</small><button id="midi-start-match" type="button" hidden>开始匹配</button><button id="midi-connection-done" class="primary-button" type="button">完成</button></footer></section></div><div id="midi-confirm" class="dialog-backdrop" hidden><section class="midi-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="midi-confirm-title"><h2 id="midi-confirm-title">忘记此设备？</h2><p id="midi-confirm-text"></p><footer><button id="midi-confirm-cancel" type="button">取消</button><button id="midi-confirm-ok" type="button">忘记设备</button></footer></section></div><div id="midi-connection-success" role="status" aria-live="polite" aria-atomic="true" hidden><span aria-hidden="true">✓</span><div><strong>电吹管连接成功</strong><small id="midi-connection-success-name"></small></div></div>`);
 let midiReceivedInitialState=false,midiConnectionState={supported:false,devices:[],usbDevices:[]},midiDialogReturnFocus=null,midiConfirmation=null,midiMenu='',midiNotice='',lastMidiSuccess='',midiSuccessTimer=null,midiSuccessAnimation=null;
 const usbMidiNotice='当前已通过USB连接电吹管，请拔掉USB数据线再使用蓝牙连接';
 function midiCommand(action,id=''){nativeEvent('midiConnection',{action,id});}
-function openMidiConnection(){midiDialogReturnFocus=document.activeElement;$('#midi-connection-dialog').hidden=false;midiCommand('state');renderMidiConnection(midiConnectionState);$('#midi-search').focus();}
+function openMidiConnection(){refreshMidiMatchButton();midiDialogReturnFocus=document.activeElement;$('#midi-connection-dialog').hidden=false;midiCommand('state');renderMidiConnection(midiConnectionState);$('#midi-search').focus();}
 function closeMidiConnection(){midiCommand('stopScan');$('#midi-connection-dialog').hidden=true;$('#midi-confirm').hidden=true;midiConfirmation=null;midiMenu='';midiDialogReturnFocus?.focus();}
 function hideMidiSuccess(){clearTimeout(midiSuccessTimer);midiSuccessAnimation?.cancel();midiSuccessAnimation=null;$('#midi-connection-success').hidden=true;}
 function positionMidiSuccess(){const target=!$('#midi-connection-dialog').hidden?$('#midi-connection-dialog .midi-dialog'):$('.app-shell');const r=target?.getBoundingClientRect();const e=$('#midi-connection-success');e.style.left=`${r?r.x+r.width/2:innerWidth/2}px`;e.style.top=`${r?r.y+r.height/2:innerHeight/2}px`;}
@@ -3906,6 +3952,7 @@ function renderMidiConnection(state){
  const status=state.inputConnected?`${usb?'USB':'蓝牙'} · ${state.inputName||'电吹管'}`:'连接电吹管';$('#compact-midi-connect').textContent=state.inputConnected?'管理连接':'连接电吹管';$('#compact-midi-connect').title=status;$('.sidebar-status').setAttribute('aria-label',state.inputConnected?`管理连接：${status}`:'点击连接电吹管');
 }
 $('.sidebar-status')?.addEventListener('click',openMidiConnection);$('.sidebar-status')?.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openMidiConnection();}});$('#compact-midi-connect').addEventListener('click',openMidiConnection);
+$('#midi-start-match').onclick=()=>beginGuidedMatch('connection');
 $('#midi-search').onclick=()=>{midiNotice='';midiMenu='';midiCommand(midiConnectionState.scanning?'stopScan':'scan');};$('#midi-connection-close').onclick=closeMidiConnection;$('#midi-connection-done').onclick=closeMidiConnection;
 $('#midi-confirm-cancel').onclick=()=>{$('#midi-confirm').hidden=true;midiConfirmation=null;};$('#midi-confirm-ok').onclick=()=>{const action=midiConfirmation;midiConfirmation=null;$('#midi-confirm').hidden=true;hideMidiSuccess();action?.();};
 $('#midi-connection-dialog').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeMidiConnection();}if(e.key==='Tab'){const controls=[...e.currentTarget.querySelectorAll('button:not([disabled]),summary')].filter(e=>e.offsetParent!==null);const first=controls[0],last=controls.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});

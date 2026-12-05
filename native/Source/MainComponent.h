@@ -143,6 +143,7 @@ private:
     void followSystemAudioOutputIfNeeded();
     void showMidiSetup();
     void startBreathDetection(const juce::String& deviceIdentifier, bool webOnly = false);
+    void emitGuidedMatch(const char* phase);
     void showExpressionSettings();
     static juce::String midiNoteName(int note);
 
@@ -319,6 +320,10 @@ private:
     std::vector<juce::MidiDeviceInfo> midiDialogDevices;
     bool breathDetectionActive = false;
     bool webBreathDetectionActive = false;
+    int guidedMatchRequest = 0;
+    juce::String guidedMatchWebPhase;
+    bool rawAudioFallbackPending = false;
+    fengyin::GuidedBreathMatch::Phase guidedMatchPhase = fengyin::GuidedBreathMatch::Phase::waiting;
     double breathDetectionEndsAtMs = 0.0;
     uint64_t lastMidiConnectionGeneration = 0;
     uint64_t breathDetectionConnectionGeneration = 0;
@@ -351,6 +356,7 @@ private:
     bool videoPlaybackActive = false;
     int midiConnectionPollCounter = 0;
     int activeTechniqueLearn = -1;
+    uint64_t techniqueLearnConnectionGeneration = 0;
     bool pendingTechniqueToggle = false;
     double techniqueLearnEndsAtMs = 0.0;
 

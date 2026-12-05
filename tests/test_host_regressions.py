@@ -275,10 +275,11 @@ class HostRegressionTests(unittest.TestCase):
         self.assertIn("midi.cancelBreathDetection()", MAIN)
         self.assertIn("midiConnectionGeneration != breathDetectionConnectionGeneration", MAIN)
 
-    def test_inline_breath_match_is_persisted_without_a_modal(self):
+    def test_guided_breath_match_persists_and_is_cancellable(self):
         self.assertIn('withEventListener("beginBreathMatch"', MAIN)
-        self.assertIn('"breathMatchResult"', MAIN)
-        self.assertIn("midi.finishBreathDetection(true)", MAIN)
+        self.assertIn('"guidedBreathMatch"', MAIN)
+        self.assertIn('withEventListener("cancelBreathMatch"', MAIN)
+        self.assertIn("midi.pollGuidedBreathMatch(", MAIN)
         self.assertIn('state->setProperty("deviceMatched"', MAIN)
         self.assertIn("midi.hasCompletedBreathMatch()", MAIN)
         self.assertIn('controllerSettingKey() + ".matched"', MIDI)
