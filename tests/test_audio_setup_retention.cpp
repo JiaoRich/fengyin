@@ -1,4 +1,5 @@
 #include <juce_audio_devices/juce_audio_devices.h>
+#include "../native/Source/WindowsSharedPeriodPolicy.h"
 #include <cassert>
 #include <iostream>
 class Device final : public juce::AudioIODevice {
@@ -25,6 +26,16 @@ public:Type():AudioIODeviceType("RetentionTest"){}void scanForDevices()override{
 };
 class Manager final:public juce::AudioDeviceManager {void createAudioDeviceTypes(juce::OwnedArray<juce::AudioIODeviceType>& types)override{types.add(new Type);}};
 int main(){juce::ScopedJuceInitialiser_GUI gui;
+ using fengyin::shouldRecheckLegacySharedPeriod;
+ assert(shouldRecheckLegacySharedPeriod(12,48000,240,240,240));
+ assert(shouldRecheckLegacySharedPeriod(13,48000,240,240,240));
+ assert(shouldRecheckLegacySharedPeriod(12,48000,480,480,128));
+ assert(shouldRecheckLegacySharedPeriod(13,48000,480,480,480));
+ assert(!shouldRecheckLegacySharedPeriod(13,48000,256,256,240));
+ assert(!shouldRecheckLegacySharedPeriod(13,48000,256,240,240));
+ assert(!shouldRecheckLegacySharedPeriod(13,48000,480,480,240));
+ assert(!shouldRecheckLegacySharedPeriod(13,48000,128,128,96));
+ assert(!shouldRecheckLegacySharedPeriod(fengyin::windowsSharedSetupRevision,48000,240,240,240));
  for(int selected:{128,256})for(double rate:{44100.,48000.}){
   Manager manager;juce::XmlElement saved("DEVICESETUP");saved.setAttribute("deviceType","RetentionTest");saved.setAttribute("audioOutputDeviceName","Removed headphones");saved.setAttribute("audioInputDeviceName","");saved.setAttribute("audioDeviceRate",rate);saved.setAttribute("audioDeviceBufferSize",selected);
   const auto error=manager.initialise(0,2,&saved,true);assert(error.isEmpty());auto* d=manager.getCurrentAudioDevice();assert(d&&d->getName()=="Speakers");assert(d->getCurrentBufferSizeSamples()==selected);assert(d->getCurrentSampleRate()==rate);manager.closeAudioDevice();

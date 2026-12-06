@@ -1,6 +1,7 @@
 #include "AudioDeviceService.h"
 #include "AudioHardwareIdentity.h"
 #include "FengYinEngineAudioIODevice.h"
+#include "WindowsSharedPeriodPolicy.h"
 #include "../../audio-engine/common/VirtualEndpointChoice.h"
 #include <algorithm>
 #if JUCE_WINDOWS
@@ -11,7 +12,11 @@
 
 namespace
 {
+#if JUCE_WINDOWS
+constexpr int currentAudioSetupRevision = fengyin::windowsSharedSetupRevision;
+#else
 constexpr int currentAudioSetupRevision = 13;
+#endif
 const juce::String lowLatencySharedType("Windows Audio (Low Latency Mode)");
 const juce::String rawSharedType("Windows Audio (RAW Test Mode)");
 const auto engineModeName = juce::String::fromUTF8("风吟低延迟（ASIO4ALL）");
@@ -622,16 +627,20 @@ juce::String AudioDeviceService::applyBestInitialSetup()
     const auto current = getStatus();
     const auto revision = settings != nullptr ? settings->getIntValue("audioSetupRevision", 0) : 0;
    #if JUCE_WINDOWS
-    // Older ordinary and low-latency shared routes can both save a default
-    // 10 ms period. Recheck the same speaker/headphones once on upgrade.
+    // A saved 240-frame SST minimum also needs the same-endpoint RAW probe.
+    // A deliberate larger period above the ordinary minimum retains priority.
+    const auto runningPeriod = current.actualEnginePeriod > 0 ? current.actualEnginePeriod : current.bufferSize;
     if (revision < currentAudioSetupRevision && settings != nullptr
         && settings->getValue("audioSetupMode") == "manual" && current.ready
-        && (current.deviceType == "Windows Audio" || current.deviceType == "Windows Audio (Low Latency Mode)")
+        && (current.deviceType == "Windows Audio" || current.deviceType == lowLatencySharedType)
         && !isVirtualAudioOutput(current.deviceName)
-        && current.sampleRate > 0.0 && current.bufferSize >= current.sampleRate * 0.009)
+        && shouldRecheckLegacySharedPeriod(revision, current.sampleRate, manager.getAudioDeviceSetup().bufferSize,
+                                           runningPeriod, minimumLegalBuffer(getAvailableBufferSizes(), 0)))
     {
+        juce::Logger::writeToLog("WASAPI rechecking saved shared minimum: endpoint=" + current.deviceName
+            + " revision=" + juce::String(revision) + " running=" + juce::String(runningPeriod));
         const auto previous = manager.createStateXml();
-        const auto error = openLowLatencySharedOutput(current.deviceName, current.bufferSize - 1);
+        const auto error = openLowLatencySharedOutput(current.deviceName, runningPeriod - 1);
         if (error.isEmpty())
         {
             settings->setValue("audioSetupRevision", currentAudioSetupRevision);
@@ -662,6 +671,10 @@ juce::String AudioDeviceService::applyBestInitialSetup()
     if (settings != nullptr && settings->getValue("audioSetupMode") == "manual"
         && ! legacyFixedBuffer && ! legacyExclusiveMode)
     {
+        juce::Logger::writeToLog("WASAPI retained manual setup: " + current.deviceType
+            + " endpoint=" + current.deviceName + " revision=" + juce::String(revision)
+            + " hostBlock=" + juce::String(current.bufferSize)
+            + " enginePeriod=" + juce::String(current.actualEnginePeriod));
         settings->setValue("audioSetupRevision", currentAudioSetupRevision);
         settings->saveIfNeeded();
         return juce::String::fromUTF8("已保留用户的声音设置");
@@ -923,14 +936,19 @@ bool AudioDeviceService::followSystemDefaultOutput()
     if (defaultOutput.isEmpty() || current->getName() == defaultOutput)
         return false;
 
-    if (current->getTypeName() == rawSharedType)
+    const bool wasRaw = current->getTypeName() == rawSharedType;
+    if (wasRaw || (isAutomaticMode() && !isVirtualAudioOutput(defaultOutput)))
     {
         lastError = openLowLatencySharedOutput(defaultOutput);
-        if (lastError.isNotEmpty()) return false;
-        if (auto* settings = properties.getUserSettings())
-            settings->setValue("automaticAudioDevice", currentDeviceSignature());
-        saveSettings();
-        return true;
+        if (lastError.isEmpty())
+        {
+            if (auto* settings = properties.getUserSettings())
+                settings->setValue("automaticAudioDevice", currentDeviceSignature());
+            saveSettings();
+            return true;
+        }
+        juce::Logger::writeToLog("WASAPI shared probe after endpoint change: " + lastError);
+        if (wasRaw) return false;
     }
     auto setup = manager.getAudioDeviceSetup();
     setup.outputDeviceName = defaultOutput;
