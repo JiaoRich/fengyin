@@ -4,17 +4,23 @@ $Actual=Join-Path $EvidenceDir 'actual-application'
 $Neutral=Join-Path $EvidenceDir 'neutral-working-directory'
 New-Item -ItemType Directory -Force -Path $Actual,$Neutral | Out-Null
 Copy-Item -LiteralPath (Join-Path $PackageDir 'FengYin.exe') -Destination $Actual -Force
+# Both scans must be able to start the real host. Only FluidSynth is varied.
+foreach ($Runtime in ('sherpa-onnx-c-api.dll', 'onnxruntime.dll', 'onnxruntime_providers_shared.dll')) {
+    Copy-Item -LiteralPath (Join-Path $PackageDir $Runtime) -Destination $Actual -Force
+}
 New-Item -ItemType Directory -Force -Path (Join-Path $Actual 'components') | Out-Null
 Copy-Item -LiteralPath (Join-Path $PackageDir 'components\SF2') -Destination (Join-Path $Actual 'components\SF2') -Recurse -Force
 $Plugin=Join-Path $Actual 'components\SF2\FengYin SF2.vst3'
 function Scan([string]$Name) {
     $Report=Join-Path $Actual ($Name+'.xml')
     $Process=Start-Process -FilePath (Join-Path $Actual 'FengYin.exe') -ArgumentList ('--scan-plugin "'+$Plugin+'" "'+$Report+'"') -WorkingDirectory $Neutral -PassThru
-    if (-not $Process.WaitForExit(45000)) {$Process.Kill();throw 'Actual packaged application SF2 scan timed out'}
+    if (-not $Process.WaitForExit(45000)) {$Process.Kill();throw "Actual packaged application SF2 scan '$Name' timed out"}
+    if ($Process.ExitCode -ne 0) {throw "Actual packaged application SF2 scan '$Name' exited with code $($Process.ExitCode)"}
     if (-not (Test-Path -LiteralPath $Report)) {throw 'No actual packaged application scan report'}
     return [xml](Get-Content -LiteralPath $Report -Raw -Encoding UTF8)
 }
 $Before=Scan 'missing-dependency'
+if ($Before.PLUGIN_SCAN.validation -ne 'complete') {throw 'Missing host DLL negative control did not complete'}
 if (@($Before.PLUGIN_SCAN.PLUGIN | Where-Object {$_.name -eq 'FengYin SF2'}).Count) {throw 'Missing host DLL negative control unexpectedly passed'}
 Copy-Item -LiteralPath (Join-Path $PackageDir 'libfluidsynth-3.dll') -Destination $Actual -Force
 $After=Scan 'complete-layout'
