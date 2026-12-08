@@ -91,6 +91,9 @@ public:
     void setMusicTempoMode(int mode);
     int getMusicTempoMode() const noexcept { return musicTempoMode.load(); }
     void setTransposeSemitones(int semitones); // Legacy API; equivalent pitch class from hardware C.
+    void setOctaveShift(int octaves) noexcept { octaveShift.store(juce::jlimit(-4, 4, octaves)); }
+    [[nodiscard]] int getOctaveShift() const noexcept { return octaveShift.load(); }
+    bool takeOctaveWarning() noexcept { return octaveWarning.exchange(false); }
     [[nodiscard]] int getTargetKey() const noexcept { return targetKey.load(std::memory_order_relaxed); }
     [[nodiscard]] int getTransposeSemitones() const noexcept { return transposeSemitones.load(std::memory_order_relaxed); }
     void setGrowlSensitivity(int level);
@@ -155,12 +158,20 @@ private:
     ControllerDetector controllerDetector;
     ControllerDetector mappedUsbBreathDetector;
     GuidedBreathMatch guidedBreathMatch;
+    struct GuidedUsbPort
+    {
+        std::unique_ptr<juce::MidiInput> port;
+        GuidedBreathMatch evidence;
+    };
+    std::vector<GuidedUsbPort> guidedUsbPorts;
     std::atomic<bool> guidedBreathActive { false };
     juce::String guidedDeviceName, guidedTransport, guidedOutcome;
     int guidedResultController = -1;
     std::bitset<128> trialNotesToRelease;
     int trialChannel = 0;
-    void observeGuidedBreathMatch(const juce::MidiMessage&, bool mapped, double now);
+    static void observeGuidedBreathMatch(GuidedBreathMatch&, const juce::MidiMessage&, bool mapped, double now);
+    void openGuidedUsbPorts();
+    void closeGuidedUsbPorts();
     void releaseGuidedTrial() noexcept;
     std::bitset<128> breathMatchNotes;
     int breathMatchNoteChannel = 0;
@@ -182,6 +193,8 @@ private:
     std::atomic<float> pitchSensitivity { 1.0f };
     std::atomic<uint64_t> messageCount { 0 };
     std::atomic<int> transposeSemitones { 0 };
+    std::atomic<int> octaveShift { 0 };
+    std::atomic<bool> octaveWarning { false };
     std::atomic<int> targetKey { 0 };
     std::atomic<int> growlSensitivity { 1 };
     mutable juce::SpinLock noteMapLock;

@@ -5,7 +5,7 @@
   #define OutputDir "."
 #endif
 #ifndef AppVersion
-  #define AppVersion "1.2.2"
+  #define AppVersion "1.2.3"
 #endif
 #ifndef ChineseMessages
   #define ChineseMessages "compiler:Languages\ChineseSimplified.isl"
@@ -88,6 +88,14 @@ var
   AudioDriverRestartRequired: Boolean;
   DependencyInstallStarted: Boolean;
   DependencyInstallCompleted: Boolean;
+  ScoreLibraryPage: TInputDirWizardPage;
+
+procedure InitializeWizard();
+begin
+  ScoreLibraryPage := CreateInputDirPage(wpSelectDir, '本地曲库', '选择本地伴奏目录',
+    '可选择存放伴奏视频的位置。留空可在风吟内设置。', False, '');
+  ScoreLibraryPage.Add('');
+end;
 
 procedure PrepareVCRuntime();
 var
@@ -260,6 +268,7 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
+  ScorePath: TArrayOfString;
 begin
   if CurStep <> ssPostInstall then Exit;
   DependencyInstallStarted := True;
@@ -287,6 +296,13 @@ begin
   if not SaveStringToFile(ExpandConstant('{app}\dependencies-generation.txt'),
       GetDateTimeString('yyyymmddhhnnss', #0, #0), False) then
     RaiseException('无法记录依赖安装结果。');
+  if Trim(ScoreLibraryPage.Values[0]) <> '' then
+  begin
+    SetArrayLength(ScorePath, 1);
+    ScorePath[0] := Trim(ScoreLibraryPage.Values[0]);
+    if not SaveStringsToUTF8File(ExpandConstant('{app}\score-library-path.txt'), ScorePath, False) then
+      Log('Could not save the default score library directory');
+  end;
   DependencyInstallCompleted := True;
   Log('Dependency generation marker written');
 end;

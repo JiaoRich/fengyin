@@ -127,9 +127,10 @@ void StageSession::noteOn(int note,float velocity,double time) noexcept
     for(size_t i=0;i<group.layers.size();++i) if(auto* layer=group.layers[i].get()) {
         int offset=layer->octave.load();
         int pitch=transposed+offset;
-        if(offset!=0 && (!juce::isPositiveAndBelow(pitch,128) || !layer->rangeKnown || !layer->playable.test(size_t(pitch)))) {
-            layer->octave.store(0);
-            rangeWarning.store(index.load()*3+int(i));
+        if (offset != 0 && (!juce::isPositiveAndBelow(pitch, 128)
+                            || (layer->rangeKnown && !layer->playable.test(size_t(pitch))))) {
+            if (layer->octave.compare_exchange_strong(offset, 0))
+                rangeWarning.store(index.load()*3+int(i));
             pitch=transposed;
         }
         if(!juce::isPositiveAndBelow(pitch,128) || (layer->rangeKnown && !layer->playable.test(size_t(pitch))))continue;

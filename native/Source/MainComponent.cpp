@@ -1,3 +1,4 @@
+#include "OnlineScoreDemo.h"
 #include "../Sf2/Sf2State.h"
 #include "MainComponent.h"
 #include "PerformanceReverb.h"
@@ -12,6 +13,12 @@
 #include "PresetEffectResolution.h"
 #include <algorithm>
 #include <cstring>
+#if defined(FENGYIN_SCORE_VOICE)
+#include "ScoreVoiceInput.h"
+#endif
+#if JUCE_MAC
+#include <unistd.h>
+#endif
 #if JUCE_WINDOWS
 #include <windows.h>
 #include <shellapi.h>
@@ -30,6 +37,12 @@ juce::File favoriteFile()
 {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
         .getChildFile("FengYin").getChildFile("tone-favorites.json");
+}
+
+juce::File scoreWebRuntimeRoot()
+{
+    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+        .getChildFile("FengYin").getChildFile("web-runtime-score-player-demo");
 }
 
 float unitControl(double value, float fallback)
@@ -329,6 +342,9 @@ MainComponent::MainComponent() : license(licensePublicKey), machineCode(license.
 
 MainComponent::~MainComponent()
 {
+   #if defined(FENGYIN_SCORE_VOICE)
+    scoreVoiceInput.reset();
+   #endif
     ++stageRequest;
     pedal.close();
     stopTimer();
@@ -355,6 +371,7 @@ void MainComponent::setWebPresentationVisible(bool visible)
     // Hiding/minimising FengYin no longer invalidates the recording source.
     if (webPresentationVisible == visible) return;
     webPresentationVisible = visible;
+    if (!visible && onlineScoreBrowser) onlineScoreBrowser->setVisible(false);
     invalidateVlcViewport();
     lastWebStateAtMs = 0; // Restore gets a complete current snapshot, not stale deltas.
     if (webInterface && webInterfaceReady)
@@ -381,8 +398,41 @@ void MainComponent::setupWebInterface()
                 .getChildFile("FengYin").getChildFile("WebView2"))
             .withStatusBarDisabled()
             .withBackgroundColour(juce::Colour(0xff07101d)))
+        .withAppleWkWebViewOptions(juce::WebBrowserComponent::Options::AppleWkWebView{}
+            .withAllowAccessToEnclosingDirectory(true))
         .withNativeIntegrationEnabled()
         .withInitialisationData("hasFavoriteStore", true)
+        .withInitialisationData("onlineScoreDemo", true)
+       #if defined(FENGYIN_SCORE_VOICE)
+        .withInitialisationData("scoreVoiceInput", true)
+        .withEventListener("scoreVoiceInput", [this](juce::var payload)
+        {
+            const auto id = payload.getProperty("id", {}).toString();
+            const auto action = payload.getProperty("action", {}).toString();
+            if (id.isEmpty() || id.length() > 40)
+                return;
+            if (action == "start")
+            {
+                if (!scoreVoiceInput)
+                    scoreVoiceInput = std::make_unique<fengyin::score_demo::VoiceInput>(
+                        [this](juce::String id, juce::String phase, juce::String text, juce::String notice)
+                        {
+                            if (webInterface)
+                                webInterface->emitEventIfBrowserIsVisible("scoreVoiceState",
+                                    fengyin::score_demo::object({{"id", id}, {"phase", phase},
+                                                                 {"text", text}, {"notice", notice}}));
+                        });
+                scoreVoiceInput->start(id);
+            }
+            else if (scoreVoiceInput)
+            {
+                if (action == "release")
+                    scoreVoiceInput->release(id);
+                else if (action == "cancel")
+                    scoreVoiceInput->cancel(id);
+            }
+        })
+       #endif
         .withEventListener("saveToneFavorites", [this](juce::var value) {
             const auto ok = writeFavorites(value);
             if (!ok && webInterface)
@@ -673,6 +723,11 @@ void MainComponent::setupWebInterface()
             else if (isActivated)
                 midi.setTargetKey(static_cast<int>(payload.getProperty("targetKey", 0)));
         })
+        .withEventListener("setOctaveShift", [this](juce::var payload)
+        {
+            if (isActivated && !stage.active())
+                midi.setOctaveShift(static_cast<int>(payload.getProperty("octaves", 0)));
+        })
         .withEventListener("setBreathSensitivity", [this](juce::var payload)
         {
             if (payload.getProperty("deviceIdentifier", "").toString() != midi.getConnectedDeviceIdentifier()
@@ -694,7 +749,14 @@ void MainComponent::setupWebInterface()
         {
             juce::SystemClipboard::copyTextToClipboard(machineCode);
         })
-        .withEventListener("chooseVideo", [this](juce::var) { if (isActivated) chooseVideoForWebInterface(); })
+        .withEventListener("chooseVideo", [this](juce::var) { chooseVideoForWebInterface(); })
+        .withEventListener("scoreLibrary", [this](juce::var payload) { handleScoreLibraryRequest(payload); })
+        .withEventListener("onlineScoreRequest", [this](juce::var payload) { handleOnlineScoreRequest(payload); })
+        .withEventListener("onlineScoreExpansion", [this](juce::var payload)
+        {
+            onlineScoreExpanded = static_cast<bool>(payload.getProperty("expanded", false));
+        })
+        .withEventListener("onlineScoreViewport", [this](juce::var payload) { updateOnlineScoreViewport(payload); })
         .withEventListener("nativeVideoViewport", [this](juce::var payload)
         {
             if (!fengyin::VlcVideoSurface::supported()) return;
@@ -723,7 +785,7 @@ void MainComponent::setupWebInterface()
         .withEventListener("setVideoPlaybackState", [this](juce::var payload)
         {
             if (static_cast<int>(payload.getProperty("generation", -1)) != webVideoGeneration) return;
-            if (! isActivated)
+            if (! isActivated && !scorePreviewPlayingFile)
             {
                 pauseAccompaniment();
                 return;
@@ -783,6 +845,12 @@ void MainComponent::setupWebInterface()
             performanceSettings->setValue("accompanimentVolume", double(webVideoVolume));
             accompaniment.setVolume(webVideoVolume);
             if (auto* player=vlcVideo.player()) player->setVolume(webVideoVolume);
+        })
+        .withEventListener("setVideoRate", [this](juce::var payload)
+        {
+            if (static_cast<int>(payload.getProperty("generation", -1)) != webVideoGeneration) return;
+            if (auto* player = vlcVideo.player())
+                player->setRate(static_cast<float>(static_cast<double>(payload.getProperty("rate", 1.0))));
         })
         .withEventListener("setPerformanceReverb", [this](juce::var payload)
         {
@@ -1070,10 +1138,9 @@ void MainComponent::setupWebInterface()
 
 juce::File MainComponent::prepareLocalWebInterface()
 {
-    const auto root = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                          .getChildFile("FengYin").getChildFile("web-runtime");
+    const auto root = scoreWebRuntimeRoot();
     juce::StringArray files {
-        "prototype/index.html", "prototype/styles.css", "prototype/mountain.webp", "prototype/dunhuang.webp", "prototype/midnight.webp", "prototype/rain.webp", "prototype/begonia.webp", "prototype/note.webp", "prototype/word.webp", "prototype/performance-themes.css", "prototype/app.js", "prototype/stage.js", "prototype/voice-catalog.js", "prototype/voice-guide.js", "assets/fengyin-app-icon.png"
+        "prototype/index.html", "prototype/styles.css", "prototype/mountain.webp", "prototype/dunhuang.webp", "prototype/midnight.webp", "prototype/rain.webp", "prototype/begonia.webp", "prototype/note.webp", "prototype/word.webp", "prototype/performance-themes.css", "prototype/app.js", "prototype/pinyin-pro.js", "prototype/stage.js", "prototype/voice-catalog.js", "prototype/voice-guide.js", "assets/fengyin-app-icon.png"
     };
     for (int i = 0; i < BinaryData::namedResourceListSize; ++i)
     {
@@ -1093,21 +1160,217 @@ juce::File MainComponent::prepareLocalWebInterface()
     return root.getChildFile("prototype").getChildFile("index.html");
 }
 
+bool MainComponent::dismissOnlineScoreExpansion()
+{
+    if (!onlineScoreExpanded || !webInterface) return false;
+    webInterface->emitEventIfBrowserIsVisible("onlineScoreEscape", {});
+    return true;
+}
+
+void MainComponent::updateOnlineScoreViewport(juce::var payload)
+{
+    if (!onlineScoreBrowser) return;
+    const auto visible = webPresentationVisible && onlineScoreRequested
+        && static_cast<bool>(payload.getProperty("visible", false));
+    if (visible)
+    {
+        const auto bounds = juce::Rectangle<int>(
+            static_cast<int>(payload.getProperty("x", 0)), static_cast<int>(payload.getProperty("y", 0)),
+            juce::jlimit(0, getWidth(), static_cast<int>(payload.getProperty("width", 0))),
+            juce::jlimit(0, getHeight(), static_cast<int>(payload.getProperty("height", 0))))
+            .getIntersection(getLocalBounds());
+        onlineScoreBrowser->setBounds(bounds);
+        onlineScoreBrowser->setVisible(!bounds.isEmpty() && !onlineScoreBrowser->hasLoadError());
+        onlineScoreBrowser->toFront(false);
+    }
+    else onlineScoreBrowser->setVisible(false);
+}
+
+void MainComponent::handleOnlineScoreRequest(juce::var payload)
+{
+    const auto kind = payload.getProperty("kind", "").toString();
+    if (kind == "stop")
+    {
+        onlineScoreRequested = false;
+        if (onlineScoreBrowser) onlineScoreBrowser->clear();
+        return;
+    }
+
+    const auto source = payload.getProperty("source", "").toString();
+    const auto url = kind == "login" ? fengyin::score_demo::loginUrl(source)
+                      : kind == "siteSearch" ? fengyin::score_demo::siteSearchUrl(source, payload.getProperty("query", "").toString())
+                      : juce::String();
+    if (url.isEmpty()) return;
+    if (!onlineScoreBrowser)
+    {
+        onlineScoreBrowser = std::make_unique<fengyin::score_demo::Browser>(
+            [this](const juce::String& event, const juce::var& value)
+            {
+                if (webInterface) webInterface->emitEventIfBrowserIsVisible(event, value);
+            });
+        addChildComponent(*onlineScoreBrowser);
+    }
+    onlineScoreRequested = true;
+    onlineScoreBrowser->open(url, kind == "siteSearch");
+}
+
+void MainComponent::sendScoreLibrary(const juce::String& status, const juce::String& message)
+{
+    if (webInterface)
+        webInterface->emitEventIfBrowserIsVisible("scoreLibraryState", scoreLibrary.snapshot(status, message));
+}
+
+void MainComponent::scanScoreLibrary()
+{
+    const auto directory = scoreLibrary.directory;
+    scoreLibrary.files.clear();
+    const auto revision = ++scoreLibrary.revision;
+    if (directory == juce::File())
+    {
+        scoreLibrary.scanned = false;
+        scoreLibrary.scanning = false;
+        sendScoreLibrary("unconfigured");
+        return;
+    }
+
+    scoreLibrary.scanning = true;
+    sendScoreLibrary("loading");
+    const auto safe = juce::Component::SafePointer<MainComponent>(this);
+    juce::Thread::launch([safe, directory, revision]
+    {
+        const bool readable = directory.isDirectory() && directory.hasReadAccess();
+        auto files = readable ? fengyin::score_demo::LocalLibrary::scan(directory)
+                              : fengyin::score_demo::LocalLibrary::Files{};
+        juce::MessageManager::callAsync([safe, revision, readable, found = std::move(files)]() mutable
+        {
+            if (!safe || revision != safe->scoreLibrary.revision) return;
+            safe->scoreLibrary.files = std::move(found);
+            safe->scoreLibrary.scanned = readable;
+            safe->scoreLibrary.scanning = false;
+            safe->sendScoreLibrary(readable ? "ready" : "missing");
+        });
+    });
+}
+
+void MainComponent::handleScoreLibraryRequest(juce::var payload)
+{
+    const auto action = payload.getProperty("action", {}).toString();
+    if (action == "state" || action == "refresh")
+    {
+        if (scoreLibrary.scanning) sendScoreLibrary("loading");
+        else if (action == "refresh" || !scoreLibrary.scanned) scanScoreLibrary();
+        else sendScoreLibrary("ready");
+        return;
+    }
+
+    if (action == "chooseDirectory")
+    {
+        if (scoreDirectoryChooser) return;
+        auto start = scoreLibrary.directory;
+        if (!start.isDirectory()) start = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+        scoreDirectoryChooser = std::make_unique<juce::FileChooser>(utf8("选择本地曲库文件夹"), start, juce::String());
+        const auto safe = juce::Component::SafePointer<MainComponent>(this);
+        scoreDirectoryChooser->launchAsync(juce::FileBrowserComponent::openMode
+            | juce::FileBrowserComponent::canSelectDirectories, [safe](const juce::FileChooser& chooser)
+        {
+            if (!safe) return;
+            const auto selected = chooser.getResult();
+            juce::MessageManager::callAsync([safe] { if (safe) safe->scoreDirectoryChooser.reset(); });
+            if (!selected.isDirectory()) return;
+            const auto previous = safe->scoreLibrary.directory;
+            safe->scoreLibrary.directory = selected;
+            if (!safe->scoreLibrary.save())
+            {
+                safe->scoreLibrary.directory = previous;
+                if (safe->webInterface) safe->webInterface->emitEventIfBrowserIsVisible(
+                    "scoreLibraryError", utf8("未能保存曲库路径，请重试。"));
+                return;
+            }
+            safe->scanScoreLibrary();
+        });
+        return;
+    }
+
+    if (static_cast<int>(payload.getProperty("revision", -1)) != scoreLibrary.revision) return;
+    const auto found = scoreLibrary.files.find(payload.getProperty("id", {}).toString());
+    if (found == scoreLibrary.files.end()) return;
+    const auto& file = found->second;
+    if (action == "favorite")
+    {
+        const auto path = file.getFullPathName();
+        const auto previous = scoreLibrary.favorites;
+        if (static_cast<bool>(payload.getProperty("favorite", false))) scoreLibrary.favorites.addIfNotAlreadyThere(path);
+        else scoreLibrary.favorites.removeString(path);
+        const auto saved = scoreLibrary.save();
+        if (!saved) scoreLibrary.favorites = previous;
+        if (webInterface) webInterface->emitEventIfBrowserIsVisible("scoreLibraryFavorite",
+            fengyin::score_demo::object({{"id", found->first}, {"revision", scoreLibrary.revision}, {"saved", saved},
+                                         {"favorite", scoreLibrary.favorites.contains(path)}}));
+    }
+    else if (action == "play")
+    {
+        const auto request = static_cast<int>(payload.getProperty("request", 0));
+        if (request <= 0) return;
+        if (file.existsAsFile() && !file.isSymbolicLink()) openScorePreviewVideo(file, request);
+        else if (webInterface) webInterface->emitEventIfBrowserIsVisible("scoreLibraryError", utf8("找不到这段视频，请重新打开本地曲库。"));
+    }
+}
+
 void MainComponent::chooseVideoForWebInterface()
 {
     const auto safeThis = juce::Component::SafePointer<MainComponent>(this);
     webVideoChooser.open([safeThis](juce::File file)
         {
             if (safeThis == nullptr) return;
-            if (file.existsAsFile()) safeThis->loadVideoForWebInterface(file);
+            if (file.existsAsFile()) safeThis->openScorePreviewVideo(file);
         }, [safeThis](juce::String message)
         {
             if (safeThis && safeThis->webInterface) safeThis->webInterface->emitEventIfBrowserIsVisible("editorResult", message);
         });
 }
 
-void MainComponent::loadVideoForWebInterface(const juce::File& file)
+void MainComponent::openScorePreviewVideo(const juce::File& file, int request)
 {
+   #if JUCE_MAC
+    // WKWebView reads only inside the application's local interface directory.
+    // Link the selected file there when possible; other volumes need one temporary copy.
+    const auto revision = ++scorePreviewRevision;
+    const auto directory = scoreWebRuntimeRoot().getChildFile("prototype").getChildFile("score-preview-media");
+    const auto safe = juce::Component::SafePointer<MainComponent>(this);
+    juce::Thread::launch([safe, file, request, revision, directory]
+    {
+        auto temporary = std::make_shared<juce::TemporaryFile>(directory.getChildFile("video" + file.getFileExtension()));
+        const auto playable = temporary->getFile();
+        const auto ready = directory.createDirectory() &&
+            (::link(file.getFullPathName().toRawUTF8(), playable.getFullPathName().toRawUTF8()) == 0
+             || file.copyFileTo(playable));
+        juce::MessageManager::callAsync([safe, file, playable, request, revision, ready, temp = std::move(temporary)]
+        {
+            if (!safe || revision != safe->scorePreviewRevision) return;
+            if (!ready)
+            {
+                if (safe->webInterface) safe->webInterface->emitEventIfBrowserIsVisible(
+                    "scoreLibraryError", utf8("无法打开这段视频，请检查文件权限或可用磁盘空间。"));
+                return;
+            }
+            safe->scoreBrowserMedia = temp;
+            safe->loadVideoForWebInterface(file, request, true, playable);
+        });
+    });
+   #else
+    loadVideoForWebInterface(file, request, true);
+   #endif
+}
+
+void MainComponent::loadVideoForWebInterface(const juce::File& file, int scorePlayRequest, bool scorePreview,
+                                            const juce::File& browserFile)
+{
+    scorePreviewPlayingFile = scorePreview;
+   #if JUCE_MAC
+    const bool browserAudioPreview = scorePreview;
+   #else
+    const bool browserAudioPreview = false;
+   #endif
     const auto generation = ++webVideoGeneration;
     webVideoSeekRevision=0;
     videoPlaybackActive = false;
@@ -1125,12 +1388,18 @@ void MainComponent::loadVideoForWebInterface(const juce::File& file)
     if (webInterface != nullptr)
     {
         auto result = std::make_unique<juce::DynamicObject>();
-        result->setProperty("url", juce::URL(file).toString(false));
+        result->setProperty("url", juce::URL(browserFile == juce::File() ? file : browserFile).toString(false));
         result->setProperty("name", file.getFileName());
         result->setProperty("generation", generation);
+        result->setProperty("scorePlayRequest", scorePlayRequest);
+        result->setProperty("browserAudioPreview", browserAudioPreview);
         result->setProperty("engine", fengyin::VlcVideoSurface::supported() ? "vlc" : "legacy");
         webInterface->emitEventIfBrowserIsVisible("videoSelected", juce::var(result.release()));
     }
+
+    // The standalone macOS preview uses the original video soundtrack in WebKit.
+    // Windows continues through the existing native accompaniment transport.
+    if (browserAudioPreview) return;
 
     if (fengyin::VlcVideoSurface::supported())
     {
@@ -1314,6 +1583,7 @@ std::optional<juce::WebBrowserComponent::Resource> MainComponent::getWebResource
     else if (requested == "styles.css") { data = BinaryData::styles_css; size = BinaryData::styles_cssSize; mime = "text/css"; }
     else if (requested == "stage.js") { data=BinaryData::stage_js;size=BinaryData::stage_jsSize;mime="text/javascript"; }
     else if (requested == "app.js") { data = BinaryData::app_js; size = BinaryData::app_jsSize; mime = "text/javascript"; }
+    else if (requested == "pinyin-pro.js") { data = BinaryData::pinyinpro_js; size = BinaryData::pinyinpro_jsSize; mime = "text/javascript"; }
     else if (requested == "voice-catalog.js") { data = BinaryData::voicecatalog_js; size = BinaryData::voicecatalog_jsSize; mime = "text/javascript"; }
     else if (requested == "voice-guide.js") { data = BinaryData::voiceguide_js; size = BinaryData::voiceguide_jsSize; mime = "text/javascript"; }
     else if (requested == "fengyin-app-icon.png" || requested == "assets/fengyin-app-icon.png")
@@ -2058,6 +2328,8 @@ void MainComponent::timerCallback()
         state->setProperty("systemOutputRecordingSupported",false);
        #endif
         state->setProperty("transposeSemitones", midi.getTransposeSemitones());
+        state->setProperty("octaveShift", midi.getOctaveShift());
+        state->setProperty("octaveWarning", midi.takeOctaveWarning());
         state->setProperty("targetKey",stage.active()?stage.key():midi.getTargetKey());
         state->setProperty("stageId",stage.planId());
         state->setProperty("stageGroup",stage.selected());
@@ -5170,7 +5442,7 @@ void MainComponent::applyStageControls(const juce::var& payload)
         const auto layers=groups[g]["layers"];
         for(int i=0;i<layers.size();++i)if(auto* l=group.layers[size_t(i)].get()){
             const int oct=int(layers[i]["octave"]);
-            l->octave.store(i && (oct==-12 || oct==12)?oct:0);
+            l->octave.store(oct >= -48 && oct <= 48 && oct % 12 == 0 ? oct : 0);
             l->delayMs.store(i?juce::jlimit(0,50,int(layers[i]["delay"])):0);
             l->gain.store(i?juce::jlimit(0,100,int(layers[i].getProperty("gain",100)))*.01f:1.f);
         }

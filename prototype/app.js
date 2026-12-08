@@ -5,7 +5,7 @@ function setTextIfChanged(element, value) {
 }
 let backendRefreshTimer=0;
 const meterOnlyNativeEvents=new Set(['requestBackendState','webReady','nativeVideoViewport',
-  'windowDragRegion','windowAction','syncVideoPlayback']);
+  'windowDragRegion','windowAction','syncVideoPlayback','onlineScoreViewport']);
 // A new document must not inherit a native video window's stale visibility.
 const videoWebSession = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 let nativeViewportFrame=0,nativeViewportLast='',nativeViewportEpoch=0,nativeViewportRevision=0;
@@ -187,6 +187,7 @@ let videoPlayRequest = 0;
 let triedVideoDataFallback = false;
 let nativeAccompanimentReady = false;
 let nativeVideoEngine = false;
+let scorePreviewBrowserAudio = false;
 let nativeVideoDuration = 0, nativeVideoPosition = 0, nativeVideoLastError = '';
 let lastVideoSyncAt = 0;
 let videoSeekDragging = false;
@@ -1666,7 +1667,7 @@ const videoFileInput = $('#video-file');
 function updateVideoPresentation() {
   if(nativeVideoEngine){scheduleNativeVideoViewport();return;}
   const element=document.querySelector('#video'),card=document.querySelector('.video-card');
-  if(!element || !nativeAccompanimentReady || !videoWantsPlaying)return;
+  if(!element || !nativeAccompanimentReady || !videoWantsPlaying || $('#score-local')?.hidden)return;
   const visible=!document.hidden && !document.body.classList.contains('presentation-hidden')
     && document.querySelector('#page-play')?.classList.contains('active') && card?.getClientRects().length>0;
   if(!visible) element.pause(); // Audio continues in the native transport.
@@ -1688,6 +1689,7 @@ videoFileInput.addEventListener('change', event => {
   const file = event.target.files[0];
   if (!file) return;
   selectedVideoFile = file;
+  scorePreviewBrowserAudio = false;
   videoLoading = true;
   videoWantsPlaying = false;
   ++videoPlayRequest;
@@ -1761,7 +1763,7 @@ function toggleVideo() {
     return;
   }
   if (!video.src) { window.fengyinVoice?.say('V038'); return toast('请先选择一个本地视频'); }
-  if (videoLoading || (window.__JUCE__?.backend?.emitEvent && !nativeAccompanimentReady))
+  if (videoLoading || (window.__JUCE__?.backend?.emitEvent && !nativeAccompanimentReady && !scorePreviewBrowserAudio))
     return toast('视频正在准备，请稍候');
   videoWantsPlaying = !videoWantsPlaying;
   const request = ++videoPlayRequest;
@@ -1876,7 +1878,9 @@ function acceptNativeViewportEpoch(epoch) {
 window.__JUCE__?.backend?.addEventListener('nativeVideoViewportReset',event=>{
   if(event?.session===videoWebSession)acceptNativeViewportEpoch(Number(event.epoch));
 });
+let scheduleOnlineScoreViewport = () => {};
 function scheduleNativeVideoViewport() {
+  scheduleOnlineScoreViewport();
   if(nativeViewportFrame || !nativeVideoEngine)return;
   nativeViewportFrame=requestAnimationFrame(reportNativeVideoViewport);
 }
@@ -1885,7 +1889,7 @@ function reportNativeVideoViewport() {
   const surface=$('#native-video-surface'),rect=surface.getBoundingClientRect();
   const blocked=document.body.classList.contains('quick-tones-open') || Array.from(document.querySelectorAll('.dialog-backdrop,[role="dialog"],[role="menu"],[aria-modal="true"],.guide-overlay,.onboarding-overlay'))
     .some(e=>e.getClientRects().length>0 && getComputedStyle(e).visibility!=='hidden');
-  const visible=nativeVideoEngine && nativeAccompanimentReady && !blocked && !document.hidden
+  const visible=nativeVideoEngine && nativeAccompanimentReady && !$('#score-local')?.hidden && !blocked && !document.hidden
     && !document.body.classList.contains('presentation-hidden')
     && $('#page-play').classList.contains('active') && rect.width>0 && rect.height>0;
   const payload={session:videoWebSession,epoch:nativeViewportEpoch,generation:videoGeneration,x:Math.round(rect.x),y:Math.round(rect.y),width:Math.round(rect.width),height:Math.round(rect.height),visible};
@@ -1898,7 +1902,7 @@ document.addEventListener('scroll',scheduleNativeVideoViewport,true);
 const nativeViewportObserver=new MutationObserver(scheduleNativeVideoViewport);
 nativeViewportObserver.observe(document.body,{attributes:true,attributeFilter:['class']});
 function observeNativeVideoDialogs(root=document) {
-  root.querySelectorAll('.dialog-backdrop,[role="dialog"],[role="menu"],[aria-modal="true"],.guide-overlay,.onboarding-overlay').forEach(e=>
+  root.querySelectorAll('#license-lock,.dialog-backdrop,[role="dialog"],[role="menu"],[aria-modal="true"],.guide-overlay,.onboarding-overlay').forEach(e=>
     nativeViewportObserver.observe(e,{attributes:true,attributeFilter:['hidden','class','style']}));
 }
 observeNativeVideoDialogs();
@@ -2069,13 +2073,27 @@ function updateTransposeDisplay(targetKey) {
   const label=$('#transpose-key > span');
   if(label)label.textContent=`演奏调：${['C','降D','D','降E','E','F','升F','G','降A','A','降B','B'][selectedTargetKey]}`;
 }
+let octaveShift = 0;
+function displayOctaveShift(value) {
+  octaveShift = Math.min(4,Math.max(-4,Math.trunc(Number(value) || 0)));
+  $('#transpose-octave-value').textContent = octaveShift > 0 ? `+${octaveShift}` : String(octaveShift);
+  $('[data-octave-step="-1"]').disabled = octaveShift === -4;
+  $('[data-octave-step="1"]').disabled = octaveShift === 4;
+}
 function changePerformanceKey(value) {
   updateTransposeDisplay(value);
   nativeEvent('setKeyTranspose', {targetKey:selectedTargetKey});
   window.fengyinVoice?.say(`V026_${String(selectedTargetKey + 1).padStart(2,'0')}`);
 }
 $('#performance-key').addEventListener('change', event => changePerformanceKey(event.target.value));
+$('#transpose-octave').addEventListener('click',event=>{
+  const button = event.target.closest('[data-octave-step]');
+  if (!button || button.disabled) return;
+  displayOctaveShift(octaveShift + Number(button.dataset.octaveStep));
+  nativeEvent('setOctaveShift',{octaves:octaveShift});
+});
 $('#transpose-key').addEventListener('click',()=>{
+  $('#transpose-octave').hidden = Boolean(latestBackendState.stageId);
   $('#transpose-current-name').textContent=['C调','降D调','D调','降E调','E调','F调','升F调','G调','降A调','A调','降B调','B调'][selectedTargetKey];
   $$('#transpose-grid [data-key]').forEach(b=>b.classList.toggle('active',Number(b.dataset.key)===selectedTargetKey));
   $('#transpose-dialog').hidden=false;
@@ -2946,6 +2964,9 @@ window.__JUCE__?.backend?.addEventListener('backendState', state => {
   }
   const targetKey = Number(state.targetKey || 0);
   if (targetKey !== selectedTargetKey) updateTransposeDisplay(targetKey);
+  if (typeof state.octaveShift === 'number' && state.octaveShift !== octaveShift)
+    displayOctaveShift(state.octaveShift);
+  if (state.octaveWarning) toast('超出可用音域，八度已恢复到 0');
   if (Number.isFinite(Number(state.growlSensitivity)))
     techniqueSensitivity = ['easy','standard','hard'][Number(state.growlSensitivity)] || 'standard';
   const sourceEffects = state.djSourceChain === true;
@@ -3225,7 +3246,8 @@ function receiveVideoSelection(result) {
   triedVideoDataFallback = true;
   nativeAccompanimentReady = false;
   video.pause();
-  video.muted = true;
+  scorePreviewBrowserAudio = !!result.browserAudioPreview;
+  video.muted = !scorePreviewBrowserAudio;
   video.style.display = 'none';
   $('#video-empty').style.display = 'grid';
   if (videoUrl) URL.revokeObjectURL(videoUrl);
@@ -3247,11 +3269,11 @@ function receiveVideoSelection(result) {
   video.load();
   $('#video-name').textContent = result.name || '伴奏视频';
   $('#change-video').textContent = '更换视频';
-  toast('正在载入视频并准备伴奏音轨…');
+  toast(scorePreviewBrowserAudio ? '正在载入视频…' : '正在载入视频并准备伴奏音轨…');
 }
 window.__JUCE__?.backend?.addEventListener('videoSelected',receiveVideoSelection);
 window.__JUCE__?.backend?.addEventListener('videoAudioState', result => {
-  if (Number(result?.generation) !== videoGeneration) return;
+  if (Number(result?.generation) !== videoGeneration || scorePreviewBrowserAudio) return;
   nativeAccompanimentReady = !!result?.ready;
   if(nativeVideoEngine){
     videoLoading=false;
@@ -3323,7 +3345,7 @@ nativeEvent('requestSuperLowLatencyStatus');
 renderSmartAdapter({});
 renderTechniqueMappings();
 clearInstrumentArtwork();
-$('.prototype-note').textContent = '风吟 1.2.2 · 本地运行，不会上传个人资料。';
+$('.prototype-note').textContent = '风吟 1.2.3 · 本地运行，不会上传个人资料。';
 if (!window.__JUCE__?.backend?.emitEvent) {
   availableInstruments = [
     {name:'SWAM Violin',label:'SWAM Violin',chineseName:'小提琴',instrumentKey:'violin',brand:'swam',isSwam:true},
@@ -3968,3 +3990,728 @@ window.addEventListener('resize',fitPerformanceHeight);
 new MutationObserver(fitPerformanceHeight).observe($('#page-play'),{attributes:true,attributeFilter:['class']});
 new MutationObserver(fitPerformanceHeight).observe(document.body,{attributes:true,attributeFilter:['class']});
 fitPerformanceHeight();
+
+// Both accompaniment modes share a single search form and title bar.
+if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
+  (() => {
+    const backend = window.__JUCE__.backend;
+    const title = $('#score-title');
+    const onlineTab = $('#score-online-tab');
+    const localTab = $('#score-local-tab');
+    const searchForm = $('#score-search-form');
+    const queryField = $('#score-query');
+    const voiceButton = $('#score-voice-button');
+    const voiceStatus = $('#score-voice-status');
+    const online = $('#score-online');
+    const local = $('#score-local');
+    const resultsShell = $('#score-results-shell');
+    const siteActions = $('#score-site-actions');
+    const siteButtons = [...siteActions.querySelectorAll('[data-score-site]')];
+    const loginControl = $('#score-login-control');
+    const loginButton = $('#score-site-login');
+    const loginMenu = $('#score-login-menu');
+    const playbackTools = $('#score-playback-tools');
+    const sizeControl = $('#score-player-sizes');
+    const sizeButtons = [...sizeControl.querySelectorAll('[data-score-size]')];
+    const localPlaybackTools = local.querySelector('.video-topline-actions');
+    const siteNotice = $('#score-site-notice');
+    const siteSurface = $('#score-site-surface');
+    const siteStatus = $('#score-site-status');
+    const playerShell = $('#score-player-shell');
+    const surface = $('#score-web-surface');
+    const playerStatus = $('#score-player-status');
+    const libraryPanel = $('#score-library-panel');
+    const libraryList = $('#score-library-list');
+    const libraryEmpty = $('#score-library-empty');
+    const letterPicker = $('#score-letter-picker');
+    const keyPicker = $('#score-library-key');
+    const videoRate = $('#score-video-rate');
+    const platform = {douyin:'抖音',bili:'B站'};
+    const activeQuery = {online:'',local:''};
+    const draftQuery = {online:'',local:''};
+    let mode = 'online';
+    let onlineView = 'initial';
+    let loginReturn = 'initial';
+    let localView = 'initial';
+    let localReturn = 'library';
+    let selectedSite = 'douyin';
+    let playerRequest;
+    let playingSite = '';
+    let playerSize = 'small';
+    let sizeBeforeFullscreen = 'small';
+    let viewportFrame = 0;
+    let viewportKey = '';
+    let library = {status:'unconfigured',revision:0,directory:'',entries:[]};
+    let libraryRequested = false;
+    let initial = '';
+    let key = '';
+    let visibleRows = 80;
+    let libraryScroll = 0;
+    let requestCounter = 0;
+    let pendingLocalPlay = 0;
+    let autoplayGeneration = null;
+    let manualSelection = false;
+    let voiceSession = null;
+    let voiceSequence = 0;
+    let voiceNoticeTimer = 0;
+    let voiceFinishTimer = 0;
+
+    function voiceNotice(text = '', dismiss = false) {
+      clearTimeout(voiceNoticeTimer);
+      voiceStatus.textContent = text;
+      voiceStatus.hidden = !text;
+      if (text && dismiss)
+        voiceNoticeTimer = setTimeout(()=>voiceNotice(),3500);
+    }
+
+    function clearVoice(restore, cancelNative = true) {
+      if (!voiceSession) return false;
+      const {id, previous} = voiceSession;
+      voiceSession = null;
+      clearTimeout(voiceFinishTimer);
+      voiceButton.removeAttribute('data-active');
+      if (restore) queryField.value = previous;
+      if (cancelNative) nativeEvent('scoreVoiceInput',{action:'cancel',id});
+      voiceNotice();
+      return true;
+    }
+
+    function beginVoice(control) {
+      if (voiceSession?.held) return false;
+      clearVoice(false);
+      if (document.activeElement === queryField) queryField.blur();
+      const id = `${Date.now()}-${++voiceSequence}`;
+      voiceSession = {id, control, previous:queryField.value, held:true};
+      voiceButton.setAttribute('data-active','');
+      voiceNotice('正在打开麦克风…');
+      nativeEvent('scoreVoiceInput',{action:'start',id});
+      return true;
+    }
+
+    function releaseVoice(control) {
+      if (!voiceSession?.held || voiceSession.control !== control) return;
+      voiceSession.held = false;
+      voiceButton.removeAttribute('data-active');
+      const {id} = voiceSession;
+      voiceNotice('正在识别…');
+      nativeEvent('scoreVoiceInput',{action:'release',id});
+      clearTimeout(voiceFinishTimer);
+      voiceFinishTimer = setTimeout(()=>{
+        if (voiceSession?.id === id) {
+          const hasText = queryField.value.trim().length > 0;
+          clearVoice(!hasText);
+          if (!hasText) voiceNotice('没听清，请再说一次',true);
+        }
+      },3200);
+    }
+
+    if (window.__JUCE__.initialisationData.scoreVoiceInput?.[0] === true) {
+      voiceButton.hidden = false;
+      queryField.parentElement.classList.add('score-query-voice-enabled');
+      voiceButton.addEventListener('pointerdown',event=>{
+        if (!event.isPrimary || event.button !== 0) return;
+        event.preventDefault();
+        if (beginVoice(event.pointerId)) voiceButton.setPointerCapture(event.pointerId);
+      });
+      voiceButton.addEventListener('pointerup',event=>releaseVoice(event.pointerId));
+      for (const type of ['pointercancel','lostpointercapture']) {
+        voiceButton.addEventListener(type,event=>{
+          if (voiceSession?.held && voiceSession.control === event.pointerId) clearVoice(true);
+        });
+      }
+      voiceButton.addEventListener('contextmenu',event=>event.preventDefault());
+      voiceButton.addEventListener('keydown',event=>{
+        if (event.key !== ' ' && event.key !== 'Enter') return;
+        event.preventDefault();
+        if (!event.repeat) beginVoice(event.key);
+      });
+      voiceButton.addEventListener('keyup',event=>{
+        if (event.key !== ' ' && event.key !== 'Enter') return;
+        event.preventDefault();
+        releaseVoice(event.key);
+      });
+      voiceButton.addEventListener('blur',()=>{
+        if (typeof voiceSession?.control === 'string' && voiceSession.held) clearVoice(true);
+      });
+      window.addEventListener('blur',()=>clearVoice(true));
+      document.addEventListener('visibilitychange',()=>{
+        if (document.hidden) clearVoice(true);
+      });
+      queryField.addEventListener('input',()=>clearVoice(false));
+      backend.addEventListener('scoreVoiceState',result=>{
+        if (!voiceSession || result?.id !== voiceSession.id) return;
+        const text = String(result.text || '').trim().slice(0,queryField.maxLength);
+        if (result.phase === 'started') {
+          queryField.value = '';
+          if (voiceSession.held) voiceNotice('正在听，松手完成');
+        } else if (result.phase === 'partial') {
+          if (text) queryField.value = text;
+        } else if (result.phase === 'finishing') {
+          voiceSession.held = false;
+          voiceButton.removeAttribute('data-active');
+          voiceNotice('正在识别…');
+        } else {
+          if (result.phase === 'done' && text) {
+            queryField.value = text.replace(/[。！？]+$/u,'').trim() || text;
+            clearVoice(false,false);
+          } else {
+            clearVoice(true,false);
+            if (result.notice) voiceNotice(result.notice,true);
+          }
+        }
+      });
+    }
+
+    const collator = new Intl.Collator('zh-Hans-u-co-pinyin',{numeric:true,sensitivity:'base'});
+    function initialsFor(name) {
+      const title = name.normalize('NFKC').replace(/^\s*\d+[\p{P}\s]+/u,'');
+      return (window.pinyinPro?.pinyin(title,{pattern:'first',toneType:'none',type:'array',nonZh:'consecutive'}) || [title])
+        .join('').toLowerCase().replace(/[^a-z0-9]/g,'');
+    }
+
+    function keyFor(name) {
+      const normalized = name.normalize('NFKC');
+      const marks = /([升降]?)\s*([A-G])\s*([#♯b♭]?)\s*(大调|小调|调)/iu.exec(normalized)
+        || /(?:1\s*=|[[(【])\s*([升降]?)\s*([A-G])\s*([#♯b♭]?)\s*(m)?(?=$|[\s)\]】·_-])/iu.exec(normalized);
+      if (!marks) return '';
+      const [,prefix,pitch,accidental,quality] = marks;
+      const sign = (prefix === '降' || /[b♭]/u.test(accidental)) ? '♭'
+        : (prefix === '升' || /[#♯]/u.test(accidental)) ? '♯' : '';
+      return `${pitch.toUpperCase()}${sign}${quality === '小调' || quality === 'm' ? 'm' : ''}`;
+    }
+
+    const normalizeName = name=>name.normalize('NFKC').toLocaleLowerCase('zh').replace(/[\p{P}\s]/gu,'');
+    const libraryEvent = (action,extra={})=>nativeEvent('scoreLibrary',{action,...extra});
+
+    function setLoginMenu(open, returnFocus = false) {
+      loginMenu.hidden = !open;
+      loginButton.setAttribute('aria-expanded', String(open));
+      if (open) loginMenu.querySelector('button')?.focus();
+      else if (returnFocus) loginButton.focus();
+    }
+
+    function setPlayerSize(next) {
+      const size = compactMode ? 'small' : next;
+      if (size === playerSize) return;
+      if (size === 'large') {
+        sizeBeforeFullscreen = playerSize;
+        nativeEvent('windowAction',{action:'online-score-screen'});
+      }
+      playerSize = size;
+      document.body.classList.toggle('score-medium', size === 'medium');
+      document.body.classList.toggle('score-screen', size === 'large');
+      for (const button of sizeButtons)
+        button.setAttribute('aria-pressed',String(button.dataset.scoreSize === size));
+      nativeEvent('onlineScoreExpansion',{expanded:size !== 'small'});
+      nativeViewportLast = '';
+      viewportKey = '';
+      scheduleNativeVideoViewport();
+    }
+
+    function reducePlayerSize() {
+      setPlayerSize(playerSize === 'large' ? sizeBeforeFullscreen : 'small');
+    }
+
+    function placePlaybackTools() {
+      const onlinePlaying = mode === 'online' && onlineView === 'results' && Boolean(playingSite);
+      const localPlaying = mode === 'local' && localView === 'player';
+      playbackTools.hidden = !onlinePlaying;
+      sizeControl.hidden = !onlinePlaying && !localPlaying;
+      const dock = localPlaying ? localPlaybackTools : playbackTools;
+      if (sizeControl.parentElement !== dock) dock.append(sizeControl);
+    }
+
+    function render() {
+      const isOnline = mode === 'online';
+      const starting = (isOnline ? onlineView : localView) === 'initial';
+      const anchor = starting ? $('#score-start-search') : $('#score-header-search');
+      if (searchForm.parentElement !== anchor) {
+        clearVoice(true);
+        anchor.append(searchForm);
+      }
+      onlineTab.setAttribute('aria-pressed',String(isOnline));
+      localTab.setAttribute('aria-pressed',String(!isOnline));
+      $('#score-start').hidden = !starting;
+      $('#score-accounts').hidden = !isOnline;
+      $('#score-local-start-actions').hidden = isOnline;
+      $('#score-header-search').hidden = starting || (isOnline && onlineView === 'login' && !activeQuery.online);
+      siteActions.hidden = !isOnline || onlineView !== 'results';
+      loginControl.hidden = !isOnline || onlineView !== 'results';
+      $('#score-library-actions').hidden = isOnline || starting;
+      online.hidden = !isOnline || starting;
+      resultsShell.hidden = onlineView !== 'results';
+      playerShell.hidden = onlineView !== 'login';
+      local.hidden = isOnline || localView !== 'player';
+      $('#score-local-back').hidden = local.hidden;
+      libraryPanel.hidden = isOnline || starting || localView === 'player';
+      placePlaybackTools();
+      for (const button of siteButtons)
+        button.setAttribute('aria-pressed',String(button.dataset.scoreSite === selectedSite));
+      for (const button of $('#score-library-actions').querySelectorAll('[data-library-view]'))
+        button.setAttribute('aria-pressed',String(button.dataset.libraryView === (localView === 'player' ? localReturn : localView)));
+      scheduleNativeVideoViewport();
+      scheduleViewport();
+    }
+
+    function stopOnline() {
+      setPlayerSize('small');
+      setLoginMenu(false);
+      playingSite = '';
+      playerRequest = undefined;
+      nativeEvent('onlineScoreRequest',{kind:'stop'});
+      viewportKey = '';
+      scheduleViewport();
+    }
+
+    function pauseLocal() {
+      pendingLocalPlay = 0;
+      autoplayGeneration = null;
+      ++videoPlayRequest;
+      videoWantsPlaying = false;
+      video.pause();
+      nativeEvent('setVideoPlaybackState',{generation:videoGeneration,playing:false});
+      $('#play-button').textContent = '▶';
+      hideNativeVideoViewport();
+    }
+
+    function setMode(nextMode) {
+      if (nextMode === mode) return;
+      clearVoice(true);
+      setPlayerSize('small');
+      draftQuery[mode] = queryField.value;
+      if (nextMode === 'online') {
+        pauseLocal();
+        manualSelection = false;
+      } else {
+        stopOnline();
+        if (onlineView === 'login') onlineView = loginReturn;
+        if (!libraryRequested) {
+          libraryRequested = true;
+          libraryEvent('state');
+        }
+      }
+      mode = nextMode;
+      queryField.value = draftQuery[mode];
+      const placeholder = mode === 'online' ? '输入歌名，搜索动态谱' : '输入歌名或拼音首字母';
+      queryField.placeholder = placeholder;
+      queryField.setAttribute('aria-label',placeholder);
+      render();
+      if (mode === 'online' && onlineView === 'results') openSite(selectedSite);
+      if (!libraryPanel.hidden) paintLibrary();
+    }
+
+    function openLogin(source) {
+      if (!platform[source]) return;
+      setLoginMenu(false);
+      setPlayerSize('small');
+      playingSite = '';
+      loginReturn = onlineView === 'results' ? 'results' : 'initial';
+      playerRequest = {kind:'login',source};
+      $('#score-player-source').textContent = platform[source];
+      $('#score-player-title').textContent = `登录${platform[source]}`;
+      playerStatus.textContent = '正在打开原站…';
+      surface.setAttribute('aria-busy','true');
+      onlineView = 'login';
+      render();
+      nativeEvent('onlineScoreRequest',playerRequest);
+      viewportKey = '';
+      sendViewport();
+    }
+
+    function openSite(source, reload=false) {
+      if (!activeQuery.online || !platform[source] || mode !== 'online') return;
+      if (!reload && playerRequest?.kind === 'siteSearch' && playerRequest.source === source && !playerRequest.retry) return;
+      setLoginMenu(false);
+      setPlayerSize('small');
+      playingSite = '';
+      selectedSite = source;
+      playerRequest = {kind:'siteSearch',source,query:activeQuery.online};
+      onlineView = 'results';
+      siteNotice.hidden = true;
+      siteSurface.setAttribute('aria-label',`${platform[source]}搜索结果`);
+      siteStatus.textContent = '正在打开站内搜索…';
+      siteSurface.setAttribute('aria-busy','true');
+      render();
+      nativeEvent('onlineScoreRequest',playerRequest);
+      viewportKey = '';
+      sendViewport();
+    }
+
+    function scheduleViewport() {
+      if (!viewportFrame) viewportFrame = requestAnimationFrame(sendViewport);
+    }
+
+    function sendViewport() {
+      viewportFrame = 0;
+      const readingSite = playerRequest?.kind === 'siteSearch';
+      const rect = (readingSite ? siteSurface : surface).getBoundingClientRect();
+      const covered = [...document.querySelectorAll('.dialog-backdrop,[role="dialog"],[aria-modal="true"],.guide-overlay,.onboarding-overlay')]
+        .some(node=>!node.hidden && node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden');
+      const visible = mode === 'online' && (readingSite ? onlineView === 'results' : onlineView === 'login')
+        && !compactMode && Boolean(playerRequest) && rect.width>0 && rect.height>0
+        && $('#page-play').classList.contains('active') && !covered
+        && !document.body.classList.contains('presentation-hidden') && !document.body.classList.contains('quick-tones-open');
+      const payload = visible ? {visible,x:Math.round(rect.left),y:Math.round(rect.top),width:Math.round(rect.width),height:Math.round(rect.height)} : {visible:false};
+      const stamp = JSON.stringify(payload);
+      if (stamp === viewportKey) return;
+      viewportKey = stamp;
+      nativeEvent('onlineScoreViewport',payload);
+    }
+
+    function drawFilters(entries) {
+      const initials = new Set(entries.map(entry=>entry.initial));
+      const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ','#'].filter(letter=>initials.has(letter));
+      const keyValues = [...new Set(entries.map(entry=>entry.key || 'unmarked'))]
+        .sort((a,b)=>a === 'unmarked' ? 1 : b === 'unmarked' ? -1 : collator.compare(a,b));
+      if (!initials.has(initial)) initial = '';
+      if (!keyValues.includes(key)) key = '';
+      const letterButtons = ['',...letters].map(letter=>{
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = letter || '全部';
+        button.dataset.letter = letter;
+        button.setAttribute('aria-pressed',String(letter === initial));
+        button.addEventListener('click',()=>{
+          initial = letter;
+          paintLibrary(true);
+          [...letterPicker.children].find(node=>node.dataset.letter === letter)?.focus();
+        });
+        return button;
+      });
+      letterPicker.replaceChildren(...letterButtons);
+      keyPicker.replaceChildren(new Option('全部',''),...keyValues.map(value=>new Option(value === 'unmarked' ? '未标调' : value,value)));
+      keyPicker.value = key;
+      $('#score-library-filters').hidden = entries.length === 0 || library.status !== 'ready';
+    }
+
+    function favoriteLabel(button, entry) {
+      button.setAttribute('aria-label',`${entry.favorite ? '取消收藏' : '收藏'}${entry.name}`);
+      button.setAttribute('aria-pressed',String(entry.favorite));
+      button.title = entry.favorite ? '取消收藏' : '收藏';
+    }
+
+    function trackRow(entry) {
+      const row = document.createElement('div');
+      row.className = 'score-track';
+      const play = document.createElement('button');
+      play.type = 'button';
+      play.className = 'score-track-play';
+      play.title = entry.id;
+      const symbol = document.createElement('span');
+      symbol.textContent = '▶';
+      symbol.setAttribute('aria-hidden','true');
+      const name = document.createElement('strong');
+      name.className = 'score-track-title';
+      name.textContent = entry.name;
+      play.append(symbol,name);
+      if (entry.key) {
+        const musicalKey = document.createElement('span');
+        musicalKey.className = 'score-track-key';
+        musicalKey.textContent = entry.key;
+        play.append(musicalKey);
+      }
+      play.addEventListener('click',()=>{
+        localReturn = localView;
+        libraryScroll = libraryList.scrollTop;
+        pendingLocalPlay = ++requestCounter;
+        libraryEvent('play',{id:entry.id,revision:library.revision,request:pendingLocalPlay});
+      });
+      const favorite = document.createElement('button');
+      favorite.type = 'button';
+      favorite.className = 'score-track-favorite';
+      favorite.dataset.id = entry.id;
+      favorite.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.3.9-4.6 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/></svg>';
+      favoriteLabel(favorite,entry);
+      favorite.addEventListener('click',()=>{
+        favorite.disabled = true;
+        libraryEvent('favorite',{id:entry.id,revision:library.revision,favorite:!entry.favorite});
+      });
+      row.append(play,favorite);
+      return row;
+    }
+
+    function paintLibrary(reset=false) {
+      if (libraryPanel.hidden) return;
+      if (reset) {
+        visibleRows = 80;
+        libraryScroll = 0;
+      }
+      $('#score-library-title').textContent = localView === 'favorites' ? '收藏夹' : localView === 'search' ? '搜索结果' : '本地曲库';
+      const path = $('#score-library-path');
+      const editPath = $('#score-library-directory');
+      path.textContent = library.directory || '设置曲库路径';
+      editPath.title = library.directory || '设置曲库路径';
+      editPath.setAttribute('aria-label',library.directory ? '修改曲库路径' : '设置曲库路径');
+      const term = normalizeName(activeQuery.local);
+      let entries = library.entries;
+      if (localView === 'favorites') entries = entries.filter(entry=>entry.favorite);
+      if (localView === 'search') {
+        const abbreviation = /^[a-z0-9]+$/.test(term) ? term : '';
+        entries = entries.filter(entry=>entry.normalized.includes(term)
+          || (abbreviation && entry.initials.includes(abbreviation)));
+        // Recover an extra leading keystroke only after a long abbreviation had no exact matches.
+        if (entries.length === 0 && /^[a-z]{6,}$/.test(abbreviation))
+          entries = library.entries.filter(entry=>entry.initials.startsWith(abbreviation.slice(1)));
+      }
+      drawFilters(entries);
+      const matches = entries.filter(entry=>(!initial || entry.initial === initial) && (!key || (entry.key || 'unmarked') === key));
+      const content = matches.slice(0,visibleRows).map(trackRow);
+      if (matches.length > visibleRows) {
+        const more = document.createElement('button');
+        more.className = 'score-library-more';
+        more.type = 'button';
+        more.textContent = '显示更多';
+        more.addEventListener('click',()=>{
+          libraryScroll = libraryList.scrollTop;
+          visibleRows += 80;
+          paintLibrary();
+        });
+        content.push(more);
+      }
+      libraryList.replaceChildren(...content);
+      libraryList.scrollTop = libraryScroll;
+      libraryEmpty.hidden = content.length > 0;
+      libraryEmpty.textContent = {
+        loading:'正在读取本地曲库…',
+        unconfigured:'点击「设置曲库路径」选择视频文件夹。',
+        missing:'曲库文件夹暂不可用，请重新选择路径。'
+      }[library.status] || (entries.length ? '没有符合筛选条件的视频。'
+        : localView === 'favorites' ? '还没有收藏的视频。'
+        : localView === 'search' ? '本地曲库未找到这首歌。' : '文件夹里没有支持的视频。');
+    }
+
+    function showLibrary(nextView, preserve=false) {
+      if (localView === 'player') {
+        pauseLocal();
+        setPlayerSize('small');
+      }
+      localView = nextView;
+      if (!preserve) {
+        initial = '';
+        key = '';
+        if (nextView !== 'search') {
+          activeQuery.local = '';
+          draftQuery.local = '';
+          queryField.value = '';
+        }
+      }
+      render();
+      if (!libraryRequested || library.status === 'missing') {
+        libraryRequested = true;
+        libraryEvent('state');
+      }
+      paintLibrary(!preserve);
+    }
+
+    function maybeStartLibraryPlayback() {
+      if (mode !== 'local' || localView !== 'player' || autoplayGeneration !== videoGeneration
+        || videoLoading || (!nativeAccompanimentReady && !scorePreviewBrowserAudio)) return;
+      autoplayGeneration = null;
+      if (!videoWantsPlaying) toggleVideo();
+    }
+
+    searchForm.addEventListener('submit',event=>{
+      event.preventDefault();
+      clearVoice(false);
+      let query = queryField.value.trim();
+      if (mode === 'online')
+        query = query.replace(/\s*动态(?:简|曲|伴奏)?谱\s*$/u,'').trim().replace(/^[《「“【]+|[》」”】]+$/gu,'').trim();
+      if (!query) return queryField.focus();
+      activeQuery[mode] = query;
+      if (mode === 'online') openSite(selectedSite,true);
+      else showLibrary('search');
+    });
+
+    onlineTab.addEventListener('click',()=>setMode('online'));
+    localTab.addEventListener('click',()=>setMode('local'));
+    for (const button of siteButtons) button.addEventListener('click',()=>openSite(button.dataset.scoreSite));
+    for (const button of document.querySelectorAll('[data-score-login]'))
+      button.addEventListener('click',()=>openLogin(button.dataset.scoreLogin));
+    for (const button of document.querySelectorAll('[data-library-view]'))
+      button.addEventListener('click',()=>{
+        const next = button.dataset.libraryView;
+        const refresh = next === 'library' && localView === 'library' && library.status === 'ready';
+        showLibrary(next);
+        if (refresh) libraryEvent('refresh');
+      });
+
+    loginButton.addEventListener('click',()=>setLoginMenu(loginMenu.hidden));
+    document.addEventListener('pointerdown',event=>{
+      if (!loginMenu.hidden && !loginControl.contains(event.target)) setLoginMenu(false);
+    });
+    $('#score-site-return').addEventListener('click',()=>openSite(selectedSite,true));
+    $('#score-site-retry').addEventListener('click',()=>openSite(selectedSite,true));
+    for (const button of sizeButtons)
+      button.addEventListener('click',()=>setPlayerSize(button.dataset.scoreSize));
+    document.addEventListener('keydown',event=>{
+      if (event.key !== 'Escape') return;
+      if (clearVoice(true)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      } else if (!loginMenu.hidden) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        setLoginMenu(false,true);
+      } else if (playerSize !== 'small') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        reducePlayerSize();
+      }
+    },true);
+    backend.addEventListener('onlineScoreEscape',()=>{
+      reducePlayerSize();
+    });
+    $('#score-player-back').addEventListener('click',()=>{
+      stopOnline();
+      onlineView = loginReturn;
+      render();
+      if (onlineView === 'results') openSite(selectedSite);
+    });
+    $('#score-library-directory').addEventListener('click',()=>libraryEvent('chooseDirectory'));
+    $('#score-library-file').addEventListener('click',()=>{
+      manualSelection = true;
+      localReturn = localView;
+      libraryScroll = libraryList.scrollTop;
+      chooseVideoFile();
+    });
+    $('#score-local-back').addEventListener('click',()=>showLibrary(localReturn,true));
+    videoRate.addEventListener('change',()=>{
+      const rate = Number(videoRate.value);
+      if (nativeVideoEngine) nativeEvent('setVideoRate',{generation:videoGeneration,rate});
+      else if (scorePreviewBrowserAudio) {
+        video.preservesPitch = true;
+        video.playbackRate = rate;
+      }
+    });
+    keyPicker.addEventListener('change',()=>{
+      key = keyPicker.value;
+      paintLibrary(true);
+    });
+    libraryList.addEventListener('scroll',()=>{libraryScroll=libraryList.scrollTop;});
+
+    backend.addEventListener('onlineScorePage',result=>{
+      if (!playerRequest || mode !== 'online') return;
+      if (onlineView === 'results' && playerRequest.kind === 'siteSearch') {
+        siteSurface.removeAttribute('aria-busy');
+        if (result?.playing === true) {
+          const video = result.playerUrl || playingSite || 'current';
+          if (video !== playingSite) setPlayerSize('small');
+          playingSite = video;
+        } else if (result?.playing === false || !result?.ready) {
+          playingSite = '';
+          setPlayerSize('small');
+        }
+        placePlaybackTools();
+        siteNotice.hidden = !result?.verification && !result?.incomplete;
+        $('#score-site-notice-text').textContent = result?.verification
+          ? '抖音要求安全验证，可完成验证后重试。' : '抖音结果暂未加载，可以重试。';
+        if (!result?.ready) {
+          siteStatus.textContent = '页面加载失败，点上方平台名称重试。';
+          playerRequest.retry = true;
+        } else if (playerRequest.retry) {
+          playerRequest.retry = false;
+          viewportKey = '';
+          scheduleViewport();
+        }
+        return;
+      }
+      if (onlineView !== 'login') return;
+      surface.removeAttribute('aria-busy');
+      if (!result?.ready) {
+        stopOnline();
+        playerStatus.textContent = '这个页面暂时打不开，请返回重试。';
+      }
+    });
+
+    backend.addEventListener('scoreLibraryState',state=>{
+      const previousDirectory = library.directory;
+      const entries = (state?.entries || []).map(entry=>{
+        const initials = initialsFor(entry.name);
+        const first = initials.charAt(0);
+        return {...entry,key:keyFor(entry.name),initial:/^[a-z]$/.test(first) ? first.toUpperCase() : '#',
+          initials,normalized:normalizeName(entry.name)};
+      })
+        .sort((a,b)=>collator.compare(a.name,b.name)||collator.compare(a.id,b.id));
+      library = {...state,entries};
+      const changedDirectory = previousDirectory !== library.directory;
+      if (changedDirectory) {
+        initial = '';
+        key = '';
+      }
+      if (state.message) toast(state.message);
+      paintLibrary(changedDirectory);
+    });
+    backend.addEventListener('scoreLibraryFavorite',state=>{
+      if (state.revision !== library.revision) return;
+      const entry = library.entries.find(item=>item.id === state.id);
+      if (!entry) return;
+      entry.favorite = state.favorite;
+      if (!state.saved) toast('未能保存收藏，请重试。');
+      const buttons = [...libraryList.querySelectorAll('.score-track-favorite')];
+      if (localView === 'favorites' && !entry.favorite) {
+        const next = buttons.findIndex(button=>button.dataset.id === entry.id);
+        paintLibrary();
+        const remaining = [...libraryList.querySelectorAll('.score-track-favorite')];
+        (remaining[Math.min(next,remaining.length-1)] || $('#score-library-actions [data-library-view="favorites"]'))?.focus();
+      } else {
+        const button = buttons.find(item=>item.dataset.id === entry.id);
+        if (button) {
+          button.disabled = false;
+          favoriteLabel(button,entry);
+        }
+      }
+    });
+    backend.addEventListener('scoreLibraryError',message=>{
+      pendingLocalPlay = 0;
+      toast(message);
+    });
+    backend.addEventListener('videoSelected',result=>{
+      if (mode !== 'local' || !result?.url) return;
+      if (!result.restored) {
+        videoRate.value = '1';
+        video.playbackRate = 1;
+      }
+      videoRate.hidden = result.engine !== 'vlc' && !result.browserAudioPreview;
+      const request = Number(result?.scorePlayRequest)||0;
+      if ((request && request === pendingLocalPlay) || (manualSelection && !request)) {
+        setPlayerSize('small');
+        pendingLocalPlay = 0;
+        manualSelection = false;
+        localView = 'player';
+        autoplayGeneration = request ? Number(result.generation) : null;
+        render();
+        maybeStartLibraryPlayback();
+      } else if (localView === 'player' && !request && !result.restored) setPlayerSize('small');
+    });
+    backend.addEventListener('nativeVideoState',maybeStartLibraryPlayback);
+    backend.addEventListener('videoAudioState',maybeStartLibraryPlayback);
+    video.addEventListener('loadedmetadata',maybeStartLibraryPlayback);
+    backend.addEventListener('windowModeChanged',compact=>{
+      if (compact) {
+        clearVoice(true);
+        setPlayerSize('small');
+        setLoginMenu(false);
+      }
+      viewportKey = '';
+      sendViewport();
+    });
+    const resize = new ResizeObserver(scheduleViewport);
+    resize.observe(surface);
+    resize.observe(siteSurface);
+    window.addEventListener('resize',scheduleViewport);
+    document.addEventListener('visibilitychange',scheduleViewport);
+    document.addEventListener('scroll',scheduleViewport,true);
+    scheduleOnlineScoreViewport = scheduleViewport;
+    new MutationObserver(()=>{
+      if (!$('#page-play').classList.contains('active')) {
+        clearVoice(true);
+        setPlayerSize('small');
+        setLoginMenu(false);
+      }
+      scheduleViewport();
+    }).observe($('#page-play'),{attributes:true,attributeFilter:['class']});
+    title.hidden = false;
+    title.closest('.video-card').classList.add('score-demo');
+    render();
+  })();
+}

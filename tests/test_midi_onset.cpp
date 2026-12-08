@@ -90,6 +90,24 @@ int main() {
     assert(reconnectSettings.createDirectory().wasOk());
     {
         using namespace fengyin;
+        Sink sink;
+        auto service = std::make_unique<MidiInputService>(false);
+        service->setPerformanceSink(&sink);
+        service->setTargetKey(2);
+        service->setOctaveShift(4);
+        MidiInputServiceTestAccess::send(*service, juce::MidiMessage::noteOn(1, 60, uint8_t(90)), 1.0);
+        service->setOctaveShift(-4);
+        MidiInputServiceTestAccess::send(*service, juce::MidiMessage::noteOff(1, 60), 2.0);
+        assert(sink.onNotes.back() == 110 && sink.offNotes.back() == 110);
+        MidiInputServiceTestAccess::send(*service, juce::MidiMessage::noteOn(1, 60, uint8_t(90)), 3.0);
+        MidiInputServiceTestAccess::send(*service, juce::MidiMessage::noteOff(1, 60), 4.0);
+        assert(sink.onNotes.back() == 14 && sink.offNotes.back() == 14);
+        MidiInputServiceTestAccess::send(*service, juce::MidiMessage::noteOn(1, 20, uint8_t(90)), 5.0);
+        assert(sink.onNotes.back() == 22 && service->getOctaveShift() == 0);
+        assert(service->takeOctaveWarning() && !service->takeOctaveWarning());
+    }
+    {
+        using namespace fengyin;
         using Match = GuidedBreathMatch;
         for (bool reverse : { false, true })
         {

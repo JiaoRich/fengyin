@@ -1,0 +1,346 @@
+#pragma once
+
+#include <juce_gui_extra/juce_gui_extra.h>
+#include <functional>
+
+namespace fengyin::score_demo {
+using juce::String;
+using juce::var;
+
+inline var object(std::initializer_list<std::pair<const char*, var>> fields)
+{
+    auto result = std::make_unique<juce::DynamicObject>();
+    for (const auto& [name, value] : fields)
+        result->setProperty(juce::Identifier(name), value);
+    return var(result.release());
+}
+
+inline String loginUrl(const String& source)
+{
+    if (source == "bili") return "https://passport.bilibili.com/login";
+    if (source == "douyin") return "https://www.douyin.com/";
+    return {};
+}
+
+inline String siteSearchUrl(const String& source, const String& text)
+{
+    const auto query = text.trim().substring(0, 60);
+    if (query.isEmpty()) return {};
+    if (source == "bili")
+        return juce::URL("https://search.bilibili.com/video")
+            .withParameter("keyword", query + String::fromUTF8(" 动态谱")).toString(true);
+    if (source == "douyin")
+        return "https://www.douyin.com/search/"
+            + juce::URL::addEscapeChars(query + String::fromUTF8("动态谱"), true) + "?type=general";
+    return {};
+}
+
+inline bool isOfficialPage(const String& url)
+{
+    if (url == "about:blank") return true;
+    if (!url.startsWithIgnoreCase("https://")) return false;
+    const auto host = juce::URL(url).getDomain();
+    return host == "bilibili.com" || host.endsWith(".bilibili.com")
+        || host == "douyin.com" || host.endsWith(".douyin.com");
+}
+
+inline String officialPlayerFor(const String& address)
+{
+    const juce::URL url(address);
+    const auto queryValue = [&url](const String& key)
+    {
+        const auto index = url.getParameterNames().indexOf(key);
+        return index < 0 ? String() : url.getParameterValues()[index];
+    };
+    const auto videoId = address.fromFirstOccurrenceOf("/video/", false, false)
+        .upToFirstOccurrenceOf("?", false, false).upToFirstOccurrenceOf("/", false, false);
+    if (address.startsWith("https://www.bilibili.com/video/") && videoId.length() == 12
+        && videoId.startsWith("BV") && videoId.containsOnly("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+    {
+        auto player = juce::URL("https://player.bilibili.com/player.html")
+            .withParameter("bvid", videoId).withParameter("autoplay", "1")
+            .withParameter("muted", "0").withParameter("danmaku", "0");
+        const auto part = queryValue("p");
+        if (part.isNotEmpty() && part.length() <= 4 && part.containsOnly("0123456789"))
+            player = player.withParameter("p", part);
+        return player.toString(true);
+    }
+    if (address.startsWith("https://www.douyin.com/video/")
+        || address.startsWith("https://www.douyin.com/search/"))
+    {
+        const auto id = address.startsWith("https://www.douyin.com/video/") ? videoId : queryValue("modal_id");
+        if (id.length() >= 17 && id.length() <= 22 && id.containsOnly("0123456789"))
+            return "https://open.douyin.com/player/video?autoplay=1&vid=" + id;
+    }
+    return {};
+}
+
+class Browser final : public juce::WebBrowserComponent, private juce::Timer
+{
+public:
+    using Event = std::function<void(const String&, const var&)>;
+
+    explicit Browser(Event callback)
+        : juce::WebBrowserComponent(makeOptions()), report(std::move(callback)) {}
+
+    void open(const String& url, bool search)
+    {
+        searchSession = search;
+        allowDouyinVerification = url.startsWith("https://www.douyin.com/");
+        failedToLoad = false;
+        navigate(url);
+    }
+
+    void clear()
+    {
+        ++generation;
+        searchSession = false;
+        allowDouyinVerification = false;
+        watchInPagePlayback = false;
+        stopTimer();
+        setVisible(false);
+        stop();
+        goToURL("about:blank");
+    }
+
+    bool pageAboutToLoad(const String& url) override
+    {
+        if (isOfficialPage(url))
+        {
+            const auto player = searchSession ? officialPlayerFor(url) : String();
+            if (player.isEmpty()) return true;
+            const auto token = generation;
+            const auto safe = juce::Component::SafePointer<Browser>(this);
+            juce::MessageManager::callAsync([safe, token, player]
+            {
+                if (safe != nullptr && token == safe->generation) safe->navigate(player);
+            });
+            return false;
+        }
+        // The official page renders its verification widget in a ByteDance iframe.
+        constexpr auto verification = "https://rmc.bytedance.com/verifycenter/captcha/v2";
+        return allowDouyinVerification && (url == verification || url.startsWith(String(verification) + "?"));
+    }
+    bool hasLoadError() const { return failedToLoad; }
+
+    void newWindowAttemptingToLoad(const String& url) override
+    {
+        if (!isOfficialPage(url)) return;
+        const auto player = searchSession ? officialPlayerFor(url) : String();
+        navigate(player.isEmpty() ? url : player);
+    }
+
+    void pageFinishedLoading(const String& url) override
+    {
+        if (url == "about:blank") return;
+
+        ++generation;
+        failedToLoad = false;
+        const bool douyinSearch = url.startsWith("https://www.douyin.com/search/");
+        const bool resultPage = url.startsWith("https://search.bilibili.com/video") || douyinSearch;
+        playingPage = searchSession && (url.startsWith("https://player.bilibili.com/player.html")
+            || url.startsWith("https://open.douyin.com/player/video"));
+        watchInPagePlayback = searchSession && douyinSearch;
+        verificationPage = false;
+        incompletePage = false;
+        incompleteChecks = 0;
+        updatePlaybackTimer();
+        report("onlineScorePage", object({{"ready", true}, {"playing", playingPage},
+                                          {"playerUrl", playingPage ? url : String()}}));
+        if (playingPage)
+            startPlayerWhenReady(generation, 0);
+        else if (searchSession && resultPage)
+            focusResults(generation, 0);
+    }
+
+    bool pageLoadHadNetworkError(const String&) override
+    {
+        failedToLoad = true;
+        watchInPagePlayback = false;
+        stopTimer();
+        setVisible(false);
+        report("onlineScorePage", object({{"ready", false}}));
+        return false;
+    }
+
+private:
+    void visibilityChanged() override
+    {
+        juce::WebBrowserComponent::visibilityChanged();
+        updatePlaybackTimer();
+    }
+
+    void updatePlaybackTimer()
+    {
+        if (watchInPagePlayback && isShowing()) startTimer(650);
+        else stopTimer();
+    }
+
+    void timerCallback() override
+    {
+        if (playbackCheckInFlight) return;
+        playbackCheckInFlight = true;
+        const auto token = generation;
+        const auto safe = juce::Component::SafePointer<Browser>(this);
+        evaluateJavascript(
+            "location.hostname!=='www.douyin.com' ? '' : "
+            "(/\\u9a8c\\u8bc1\\u7801|\\u5b89\\u5168\\u9a8c\\u8bc1/.test(document.title) ? 'verification' : "
+            "(new URL(location.href).searchParams.has('modal_id') ? location.href : "
+            "(!document.title && !document.querySelector('a[href*=\"/video/\"], [data-e2e=\"search-result\"]')"
+            " ? 'incomplete' : '')))",
+            [safe, token](EvaluationResult result)
+            {
+                if (safe == nullptr) return;
+                safe->playbackCheckInFlight = false;
+                if (token != safe->generation || !safe->isShowing()) return;
+                const auto* state = result.getResult();
+                if (state == nullptr) return;
+                const auto response = state->toString();
+                const bool verification = response == "verification";
+                const auto player = officialPlayerFor(response);
+                if (player.isNotEmpty())
+                {
+                    safe->navigate(player);
+                    return;
+                }
+                safe->incompleteChecks = response == "incomplete" ? safe->incompleteChecks + 1 : 0;
+                const bool incomplete = safe->incompleteChecks >= 16;
+                if (verification == safe->verificationPage && incomplete == safe->incompletePage) return;
+                safe->verificationPage = verification;
+                safe->incompletePage = incomplete;
+                safe->report("onlineScorePage", object({{"ready", true}, {"verification", verification},
+                                                       {"incomplete", incomplete}}));
+            });
+    }
+
+    static Options makeOptions()
+    {
+        const auto profile = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+            .getChildFile("FengYin").getChildFile("online-score-demo-profile");
+        const auto options = Options{}.withBackend(Options::Backend::webview2)
+            .withWinWebView2Options(Options::WinWebView2{}.withUserDataFolder(profile))
+            .withKeepPageLoadedWhenBrowserIsHidden();
+       #if JUCE_MAC
+        // The embedded WebKit view has no Safari version marker by default.
+        // The video search page uses that marker to recognise the browser engine.
+        return options.withUserAgent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                                     "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Safari/605.1.15");
+       #else
+        return options;
+       #endif
+    }
+
+    void navigate(const String& url)
+    {
+        ++generation;
+        failedToLoad = false;
+        playbackCheckInFlight = false;
+        watchInPagePlayback = false;
+        verificationPage = false;
+        stopTimer();
+       #if JUCE_MAC
+        // JUCE's macOS request constructor escapes an already escaped URL.
+        navigateOnMac(url, generation, 0);
+       #else
+        goToURL(url);
+       #endif
+    }
+
+   #if JUCE_MAC
+    void navigateOnMac(const String& url, int token, int attempt)
+    {
+        if (token != generation) return;
+        const auto safe = juce::Component::SafePointer<Browser>(this);
+        const auto address = juce::JSON::toString(var(url), true);
+        evaluateJavascript("location.replace(" + address + "); true;", [safe, url, token, attempt](EvaluationResult result)
+        {
+            if (safe == nullptr || token != safe->generation) return;
+            if (result.getResult() != nullptr) return;
+            if (attempt == 5)
+            {
+                safe->pageLoadHadNetworkError({});
+                return;
+            }
+            juce::Timer::callAfterDelay(150, [safe, url, token, attempt]
+            {
+                if (safe != nullptr) safe->navigateOnMac(url, token, attempt + 1);
+            });
+        });
+    }
+   #endif
+
+    void focusResults(int token, int attempt)
+    {
+        if (token != generation || attempt >= 12) return;
+        const auto safe = juce::Component::SafePointer<Browser>(this);
+        evaluateJavascript(R"JS(
+            (() => {
+                if (window.scrollY > 24) return true;
+                const bili = location.hostname === 'search.bilibili.com';
+                if (!bili && location.hostname !== 'www.douyin.com') return true;
+                const selector = bili ? 'main a[href*="/video/BV"], a[href*="/video/BV"]'
+                    : 'a[href*="/video/"], a[href*="modal_id="], [data-e2e="search-result"]';
+                const card = [...document.querySelectorAll(selector)].find(element => {
+                    const bounds = element.getBoundingClientRect();
+                    return bounds.width >= 86 && bounds.height >= 46 && bounds.top >= 72
+                        && bounds.left < innerWidth && bounds.right > 0;
+                });
+                if (!card) return false;
+                const scrollers = [];
+                for (let parent = card.parentElement; parent; parent = parent.parentElement)
+                    if (parent !== document.scrollingElement && parent.scrollHeight > parent.clientHeight + 12
+                        && /auto|scroll/.test(getComputedStyle(parent).overflowY))
+                        scrollers.push(parent);
+                if (scrollers.some(parent => parent.scrollTop > 24)) return true;
+                const offset = card.getBoundingClientRect().top - 104;
+                if (offset > 0) (bili ? window : scrollers[0] || window)
+                    .scrollBy({top:offset, behavior:'instant'});
+                return true;
+            })()
+        )JS", [safe, token, attempt](EvaluationResult result)
+        {
+            if (safe == nullptr) return;
+            if (auto* value = result.getResult(); value != nullptr && static_cast<bool>(*value)) return;
+            juce::Timer::callAfterDelay(350, [safe, token, attempt]
+            {
+                if (safe != nullptr) safe->focusResults(token, attempt + 1);
+            });
+        });
+    }
+
+    void startPlayerWhenReady(int token, int attempt)
+    {
+        if (token != generation || !playingPage || attempt >= 12) return;
+        const auto safe = juce::Component::SafePointer<Browser>(this);
+        evaluateJavascript(R"JS(
+            (() => {
+                const video = document.querySelector('video');
+                if (!video || video.readyState < 2) return false;
+                if (video.paused) video.play().catch(()=>{});
+                return true;
+            })()
+        )JS", [safe, token, attempt](EvaluationResult result)
+        {
+            if (safe == nullptr || token != safe->generation) return;
+            const auto* value = result.getResult();
+            if (value != nullptr && static_cast<bool>(*value)) return;
+            juce::Timer::callAfterDelay(350, [safe, token, attempt]
+            {
+                if (safe != nullptr) safe->startPlayerWhenReady(token, attempt + 1);
+            });
+        });
+    }
+
+    Event report;
+    int generation = 0;
+    bool searchSession = false;
+    bool allowDouyinVerification = false;
+    bool playingPage = false;
+    bool watchInPagePlayback = false;
+    bool verificationPage = false;
+    bool incompletePage = false;
+    int incompleteChecks = 0;
+    bool playbackCheckInFlight = false;
+    bool failedToLoad = false;
+};
+}

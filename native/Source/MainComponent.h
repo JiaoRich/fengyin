@@ -25,9 +25,12 @@
 #include "VideoPlaybackCache.h"
 #include "VlcVideoSurface.h"
 #include "VideoFileChooser.h"
+#include "ScoreLibraryDemo.h"
 #include "VideoViewportGate.h"
 #include "WindowsLowLatencyOptimizer.h"
 #include "VoicePromptService.h"
+
+namespace fengyin::score_demo { class Browser; class VoiceInput; }
 
 class MainComponent final : public juce::Component, private juce::Timer
 {
@@ -38,6 +41,7 @@ public:
     void paint(juce::Graphics&) override;
     void resized() override;
     void requestCompactMode(bool compact);
+    bool dismissOnlineScoreExpansion();
     std::function<void(bool)> onWindowModeChanged;
     std::function<void(juce::String)> onWindowAction;
     std::function<void(juce::Rectangle<int>)> onWindowDragRegionChanged;
@@ -66,7 +70,11 @@ private:
     juce::String studioInstrumentName;
     std::unique_ptr<juce::FileChooser> studioExportChooser;
     bool studioExportWriting = false;
-    void loadVideoForWebInterface(const juce::File& file);
+    void openScorePreviewVideo(const juce::File& file, int request = 0);
+    void loadVideoForWebInterface(const juce::File& file, int scorePlayRequest = 0, bool scorePreview = false,
+                                  const juce::File& browserFile = {});
+    std::shared_ptr<juce::TemporaryFile> scoreBrowserMedia;
+    int scorePreviewRevision = 0;
     void emitVideoAudioState(bool ready, const juce::String& message);
     void updateIdleVideoPreparation();
     void interruptIdleVideoPreparation();
@@ -342,6 +350,20 @@ private:
     juce::Colour themeAccent2 { 0xff9b63ff };
     juce::Colour themeMuted { 0xff8fa7bd };
     std::unique_ptr<juce::WebBrowserComponent> webInterface;
+    std::unique_ptr<fengyin::score_demo::Browser> onlineScoreBrowser;
+   #if defined(FENGYIN_SCORE_VOICE)
+    std::unique_ptr<fengyin::score_demo::VoiceInput> scoreVoiceInput;
+   #endif
+    bool onlineScoreRequested = false;
+    bool onlineScoreExpanded = false;
+    void updateOnlineScoreViewport(juce::var payload);
+    void handleOnlineScoreRequest(juce::var payload);
+    void handleScoreLibraryRequest(juce::var payload);
+    void scanScoreLibrary();
+    void sendScoreLibrary(const juce::String& status, const juce::String& message = {});
+    fengyin::score_demo::LocalLibrary scoreLibrary;
+    std::unique_ptr<juce::FileChooser> scoreDirectoryChooser;
+    bool scorePreviewPlayingFile = false;
     bool webInterfaceReady = false;
     int webUpdateCounter = 0;
     bool webPresentationVisible = true;

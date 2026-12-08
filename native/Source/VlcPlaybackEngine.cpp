@@ -33,6 +33,7 @@ void VlcPlaybackEngine::load(std::string path, int generation)
       request.path = std::move(path); request.generation = generation;
       request.playing = false; ++request.playRevision;
       request.seekRevision = 0; request.position = 0;
+      request.rate = 1.0f;
       const auto failure=stopped.load()?state.error:std::string{};
       state = {}; state.generation = generation; state.error=failure; }
     wake.notify_one();
@@ -58,6 +59,12 @@ void VlcPlaybackEngine::setVolume(float volume)
     { std::lock_guard lock(mutex); request.volume = std::clamp(volume, 0.0f, 1.0f); }
     wake.notify_one();
 }
+void VlcPlaybackEngine::setRate(float rate)
+{
+    if (!std::isfinite(rate)) return;
+    { std::lock_guard lock(mutex); request.rate = std::clamp(rate, 0.5f, 1.5f); }
+    wake.notify_one();
+}
 VlcPlaybackEngine::State VlcPlaybackEngine::getState() const
 {
     std::lock_guard lock(mutex); return state;
@@ -77,7 +84,7 @@ struct VlcApi
  X(libvlc_media_player_set_media) X(libvlc_media_player_set_hwnd) \
  X(libvlc_media_player_play) X(libvlc_media_player_set_pause) X(libvlc_media_player_stop) \
  X(libvlc_media_player_get_state) X(libvlc_media_player_can_pause) X(libvlc_media_player_next_frame) X(libvlc_media_player_get_time) X(libvlc_media_player_get_length) \
- X(libvlc_media_player_set_time) X(libvlc_audio_set_volume) \
+ X(libvlc_media_player_set_time) X(libvlc_media_player_set_rate) X(libvlc_audio_set_volume) \
  X(libvlc_video_set_mouse_input) X(libvlc_video_set_key_input) \
  X(libvlc_media_player_event_manager) X(libvlc_event_attach) X(libvlc_event_detach)
 #if defined(FENGYIN_VLC_TEST_PCM)
@@ -148,7 +155,8 @@ void VlcPlaybackEngine::run()
         VlcApi api(directory);
         const auto dllMs=std::chrono::duration<double,std::milli>(Clock::now()-initialStart).count();
         const char* options[] = {"--ignore-config", "--no-media-library", "--no-video-title-show",
-                                 "--no-osd", "--no-interact", "--no-metadata-network-access", "--avcodec-hw=any"};
+                                 "--no-osd", "--no-interact", "--no-metadata-network-access", "--avcodec-hw=any",
+                                 "--audio-time-stretch"};
         auto* instance = api.libvlc_new(static_cast<int>(std::size(options)), options);
         const auto initMs=std::chrono::duration<double,std::milli>(Clock::now()-initialStart).count();
         if (!instance) throw std::runtime_error("无法初始化 VLC 播放组件");
@@ -185,6 +193,7 @@ void VlcPlaybackEngine::run()
         Request applied;
         applied.generation = -1; applied.playRevision = -1;
         double pendingSeek = -1;
+        float appliedRate = -1.0f;
         bool started = false;
         bool previewRequested = false;
         bool terminalChecked = false;
@@ -206,6 +215,7 @@ void VlcPlaybackEngine::run()
                 api.libvlc_media_player_set_media(player, nullptr);
                 if(media) { api.libvlc_media_parse_stop(media); api.libvlc_media_release(media); media=nullptr; }
                 started=false; previewRequested=false; terminalChecked=false; pendingSeek=-1;playbackError.clear();
+                appliedRate = -1.0f;
                 if (!next.path.empty())
                 {
                     // VLC 3 Windows vlc_path2uri rejects drive paths using '/'
@@ -243,7 +253,7 @@ void VlcPlaybackEngine::run()
                         playbackError.clear();
                         if(playbackState==libvlc_Ended || playbackState==libvlc_Error)
                         { api.libvlc_media_player_stop(player); errorEvents.failed.store(false);
-                          started=false; terminalChecked=false; if(pendingSeek<0)pendingSeek=0; }
+                          started=false; terminalChecked=false; appliedRate=-1.0f; if(pendingSeek<0)pendingSeek=0; }
                         if(!started) { started=api.libvlc_media_player_play(player)==0; }
                         else api.libvlc_media_player_set_pause(player,0);
                         if(!started) playbackError="视频无法播放，请检查文件是否完整";
@@ -272,6 +282,9 @@ void VlcPlaybackEngine::run()
                     api.libvlc_media_player_set_pause(player,1);
                 if(pendingSeek>=0 && (playbackState==libvlc_Playing || playbackState==libvlc_Paused))
                 { api.libvlc_media_player_set_time(player,static_cast<int64_t>(pendingSeek*1000)); pendingSeek=-1; }
+                if (next.rate != appliedRate && (playbackState == libvlc_Playing || playbackState == libvlc_Paused)
+                    && api.libvlc_media_player_set_rate(player, next.rate) == 0)
+                    appliedRate = next.rate;
                 result.playing=playbackState==libvlc_Playing || (next.playing && (playbackState==libvlc_Opening || playbackState==libvlc_Buffering));
                 result.finished=playbackState==libvlc_Ended;
                 if(playbackState==libvlc_Error || errorEvents.failed.load())

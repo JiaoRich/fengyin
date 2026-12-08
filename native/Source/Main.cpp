@@ -98,6 +98,7 @@ private:
             {
                 if (action == "close") closeButtonPressed();
                 else if (action == "minimise") setMinimised(true);
+                else if (action == "online-score-screen" && !content->compactMode) changeFullscreen(true);
                 else if (action == "pointer-end") { pointerGesture = false; windowGesture.clear(); }
                 else if (content->compactMode && action.startsWith("pointer-begin:"))
                 {
@@ -134,13 +135,14 @@ private:
                 ? "Host backing renderer=Software; WebView2/VLC hardware rendering unchanged"
                 : "Host backing renderer selection unavailable");
            #endif
-            setFullScreen(true);
+            changeFullscreen(true);
             startTimerHz(60); // Input polling only; the visual companion remains capped at 24 Hz.
         }
 
         void maximiseButtonPressed() override { content->requestCompactMode(!content->compactMode); }
         bool keyPressed(const juce::KeyPress& key) override
         {
+            if (key == juce::KeyPress::escapeKey && content->dismissOnlineScoreExpansion()) return true;
             if (key == juce::KeyPress::escapeKey && isFullScreen())
             { content->requestCompactMode(true); return true; }
             return DocumentWindow::keyPressed(key);
@@ -151,11 +153,11 @@ private:
             pointerGesture = false; windowGesture.clear();
             borderless = compact;
             roundedWidth = -1;
-            if (! compact) { updateRoundedWindow(false); setResizeLimits(1120, 700, 7680, 4320); setFullScreen(true); return; }
+            if (! compact) { updateRoundedWindow(false); setResizeLimits(1120, 700, 7680, 4320); changeFullscreen(true); return; }
             const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect(getBounds());
             const auto area = display != nullptr ? display->userBounds.toNearestInt() : juce::Rectangle<int>(0, 0, 1366, 768);
             setResizeLimits(480, 560, 960, 2160);
-            setFullScreen(false);
+            changeFullscreen(false);
             const auto safeArea = area.reduced(12);
             const int width = juce::jmin(safeArea.getWidth(), juce::jlimit(480, 680, area.getWidth() * 2 / 5));
             setBounds(safeArea.getRight() - width, safeArea.getY(), width, safeArea.getHeight());
@@ -301,6 +303,19 @@ private:
         bool borderless = false;
         int roundedWidth = -1, roundedHeight = -1, roundedRadius = -1;
         double lastVisualUpdate=0;
+       #if JUCE_MAC
+        double windowTransitionUntil = 0;
+        bool windowModeSettled = false;
+       #endif
+        void changeFullscreen(bool enabled)
+        {
+           #if JUCE_MAC
+            windowTransitionUntil = juce::Time::getMillisecondCounterHiRes() + 1500.0;
+            windowModeSettled = false;
+           #endif
+            setFullScreen(enabled);
+        }
+
         void timerCallback() override
         {
            #if JUCE_WINDOWS
@@ -314,10 +329,18 @@ private:
             if (!isMinimised()) updateRoundedWindow(content->compactMode && !isFullScreen());
             glow.update(*this, content->compactMode && !isFullScreen() && !isMinimised()
                         && isVisible(), content->getWindowBreath(), smoothNativeCorners ? 8.0f : 28.0f);
+           #if JUCE_MAC
+            if (now < windowTransitionUntil) return;
+            if (!windowModeSettled)
+            {
+                windowModeSettled = !isMinimised() && isFullScreen() == !content->compactMode;
+                return;
+            }
+           #endif
             // Native OS restore gestures may bypass maximiseButtonPressed.
             if (! isMinimised() && ! isFullScreen() && ! content->compactMode)
             {
-                setFullScreen(true); // Cancelling the video prompt retains the full layout.
+                changeFullscreen(true); // Cancelling the video prompt retains the full layout.
                 content->requestCompactMode(true);
             }
             else if (isFullScreen() && content->compactMode)

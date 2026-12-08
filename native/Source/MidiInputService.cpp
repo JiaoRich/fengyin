@@ -3,11 +3,57 @@
 #include "SimpleTechniquePolicy.h"
 #include <cmath>
 #include <optional>
+#if JUCE_WINDOWS
+#include <windows.h>
+#include <setupapi.h>
+#include <cfgmgr32.h>
+#endif
 
 namespace fengyin
 {
 namespace
 {
+#if JUCE_WINDOWS
+// Use the physical USB parent rather than a name, vendor ID or list position.
+juce::String physicalUsbParent(const juce::String& endpoint)
+{
+    if (!endpoint.startsWith("\\\\?\\") && !endpoint.startsWith("\\\\.\\")) return {};
+    const auto devices = SetupDiCreateDeviceInfoList(nullptr, nullptr);
+    if (devices == INVALID_HANDLE_VALUE) return {};
+    struct DeviceList
+    {
+        HDEVINFO handle;
+        ~DeviceList() { SetupDiDestroyDeviceInfoList(handle); }
+    } list { devices };
+    SP_DEVICE_INTERFACE_DATA interfaceData {};
+    interfaceData.cbSize = sizeof(interfaceData);
+    if (!SetupDiOpenDeviceInterfaceW(devices, endpoint.toWideCharPointer(), 0, &interfaceData)) return {};
+    SP_DEVINFO_DATA deviceData {};
+    deviceData.cbSize = sizeof(deviceData);
+    // SetupAPI populates deviceData when called for the required buffer size.
+    DWORD bytes = 0;
+    SetupDiGetDeviceInterfaceDetailW(devices, &interfaceData, nullptr, 0, &bytes, &deviceData);
+    if (bytes < sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_W) || bytes > 65536) return {};
+    juce::HeapBlock<std::byte> storage(bytes);
+    auto* detail = reinterpret_cast<SP_DEVICE_INTERFACE_DETAIL_DATA_W*>(storage.getData());
+    detail->cbSize = sizeof(*detail);
+    if (!SetupDiGetDeviceInterfaceDetailW(devices, &interfaceData, detail, bytes, nullptr, &deviceData)) return {};
+    auto node = deviceData.DevInst;
+    for (int depth = 0; depth < 12; ++depth)
+    {
+        wchar_t value[MAX_DEVICE_ID_LEN] {};
+        if (CM_Get_Device_IDW(node, value, MAX_DEVICE_ID_LEN, 0) != CR_SUCCESS) break;
+        const auto id = juce::String(value).toUpperCase();
+        if (id.startsWith("USB\\VID_") && id.contains("&PID_") && !id.upToLastOccurrenceOf("\\", false, false).contains("&MI_"))
+            return id;
+        DEVINST parent {};
+        if (CM_Get_Parent(&parent, node, 0) != CR_SUCCESS) break;
+        node = parent;
+    }
+    return {};
+}
+#endif
+
 void replaceTechnique(juce::Array<TechniqueMapping>& mappings, const TechniqueMapping& replacement)
 {
     for (int index = mappings.size(); --index >= 0;)
@@ -122,6 +168,7 @@ void MidiInputService::acceptExternalMessage(const juce::MidiMessage& message)
 
 void MidiInputService::disconnect()
 {
+    closeGuidedUsbPorts();
     if (input != nullptr)
         input->stop();
     input.reset();
@@ -450,14 +497,51 @@ int MidiInputService::finishBreathDetection(bool markCompleted) noexcept
 
 void MidiInputService::beginGuidedBreathMatch()
 {
-    const juce::SpinLock::ScopedLockType incoming(incomingMessageLock);
-    const juce::SpinLock::ScopedLockType detector(detectorLock);
-    guidedBreathMatch = {};
-    guidedDeviceName = connectedName;
-    guidedTransport = externalConnected ? "BLE" : "USB";
-    guidedOutcome = "waiting";
-    guidedResultController = -1;
-    guidedBreathActive.store(true, std::memory_order_release);
+    closeGuidedUsbPorts();
+    {
+        const juce::SpinLock::ScopedLockType incoming(incomingMessageLock);
+        const juce::SpinLock::ScopedLockType detector(detectorLock);
+        guidedBreathMatch = {};
+        guidedDeviceName = connectedName;
+        guidedTransport = externalConnected ? "BLE" : "USB";
+        guidedOutcome = "waiting";
+        guidedResultController = -1;
+        guidedBreathActive.store(true, std::memory_order_release);
+    }
+    openGuidedUsbPorts();
+}
+
+void MidiInputService::openGuidedUsbPorts()
+{
+   #if JUCE_WINDOWS
+    if (!input || externalConnected || hasCompletedBreathMatch()) return;
+    const auto parent = physicalUsbParent(connectedIdentifier);
+    if (parent.isEmpty()) return;
+    for (const auto& device : getAvailableDevices())
+    {
+        if (device.identifier == connectedIdentifier || physicalUsbParent(device.identifier) != parent) continue;
+        if (auto candidate = juce::MidiInput::openDevice(device.identifier, this))
+        {
+            auto* port = candidate.get();
+            {
+                const juce::SpinLock::ScopedLockType incoming(incomingMessageLock);
+                guidedUsbPorts.push_back({std::move(candidate), {}});
+            }
+            port->start();
+            juce::Logger::writeToLog("MIDI guided match also listening on " + device.name);
+        }
+    }
+   #endif
+}
+
+void MidiInputService::closeGuidedUsbPorts()
+{
+    std::vector<GuidedUsbPort> ports;
+    {
+        const juce::SpinLock::ScopedLockType incoming(incomingMessageLock);
+        ports.swap(guidedUsbPorts);
+    }
+    for (auto& port : ports) if (port.port) port.port->stop();
 }
 
 void MidiInputService::releaseGuidedTrial() noexcept
@@ -469,6 +553,7 @@ void MidiInputService::releaseGuidedTrial() noexcept
 
 void MidiInputService::stopGuidedBreathMatch()
 {
+    closeGuidedUsbPorts();
     const juce::SpinLock::ScopedLockType incoming(incomingMessageLock);
     if (!guidedBreathActive.exchange(false)) return;
     releaseGuidedTrial();
@@ -478,10 +563,29 @@ void MidiInputService::stopGuidedBreathMatch()
 GuidedBreathMatch::Result MidiInputService::pollGuidedBreathMatch(double now)
 {
     GuidedBreathMatch::Result result;
+    std::unique_ptr<juce::MidiInput> previousPort;
     {
         const juce::SpinLock::ScopedTryLockType incoming(incomingMessageLock);
         if (!incoming.isLocked() || !guidedBreathActive.load()) return {};
         result = guidedBreathMatch.result(now, getBreathController(), !externalConnected);
+        if (result.phase != GuidedBreathMatch::Phase::matched)
+            for (auto& candidate : guidedUsbPorts)
+            {
+                const auto match = candidate.evidence.result(now, 11, false);
+                if (match.phase == GuidedBreathMatch::Phase::matched)
+                {
+                    previousPort = std::move(input);
+                    input = std::move(candidate.port);
+                    prepareDevice(input->getName(), input->getIdentifier());
+                    guidedDeviceName = connectedName;
+                    guidedBreathMatch = std::move(candidate.evidence);
+                    result = match;
+                    break;
+                }
+                if (match.phase == GuidedBreathMatch::Phase::ambiguous
+                    || (result.phase == GuidedBreathMatch::Phase::waiting && match.phase == GuidedBreathMatch::Phase::listening))
+                    result = match;
+            }
         if (result.phase == GuidedBreathMatch::Phase::matched)
         {
             guidedBreathActive.store(false, std::memory_order_release);
@@ -490,6 +594,8 @@ GuidedBreathMatch::Result MidiInputService::pollGuidedBreathMatch(double now)
     }
     if (result.phase == GuidedBreathMatch::Phase::matched)
     {
+        if (previousPort) previousPort->stop();
+        closeGuidedUsbPorts();
         setBreathController(result.controller);
         guidedResultController = result.controller;
         guidedOutcome = "matched";
@@ -499,22 +605,22 @@ GuidedBreathMatch::Result MidiInputService::pollGuidedBreathMatch(double now)
     return result;
 }
 
-void MidiInputService::observeGuidedBreathMatch(const juce::MidiMessage& message, bool mapped, double now)
+void MidiInputService::observeGuidedBreathMatch(GuidedBreathMatch& evidence, const juce::MidiMessage& message, bool mapped, double now)
 {
     using Event = GuidedBreathMatch::Event;
     const auto channel = message.getChannel();
     if (message.isController() && !message.isAllSoundOff() && !message.isAllNotesOff())
-        guidedBreathMatch.observe(Event::controller, channel, message.getControllerNumber(), message.getControllerValue(), mapped, now);
+        evidence.observe(Event::controller, channel, message.getControllerNumber(), message.getControllerValue(), mapped, now);
     else if (message.isNoteOn() || message.isNoteOff())
-        guidedBreathMatch.observe(message.isNoteOn() ? Event::noteOn : Event::noteOff, channel,
+        evidence.observe(message.isNoteOn() ? Event::noteOn : Event::noteOff, channel,
                                  message.getNoteNumber(), message.getVelocity(), false, now);
     else if (message.isChannelPressure() || message.isAftertouch())
-        guidedBreathMatch.observe(Event::pressure, channel, 0, message.isChannelPressure()
+        evidence.observe(Event::pressure, channel, 0, message.isChannelPressure()
                                   ? message.getChannelPressureValue() : message.getAfterTouchValue(), false, now);
     else if (message.isPitchWheel())
-        guidedBreathMatch.observe(Event::bend, channel, 0, message.getPitchWheelValue(), false, now);
+        evidence.observe(Event::bend, channel, 0, message.getPitchWheelValue(), false, now);
     else if (message.isAllSoundOff() || message.isAllNotesOff())
-        guidedBreathMatch.observe(Event::reset, channel, 0, 0, false, now);
+        evidence.observe(Event::reset, channel, 0, 0, false, now);
 }
 
 juce::String MidiInputService::breathMatchReport()
@@ -1132,9 +1238,20 @@ bool MidiInputService::checkActiveSensing(double nowMs)
     return true;
 }
 
-void MidiInputService::handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage& message)
+void MidiInputService::handleIncomingMidiMessage(juce::MidiInput* source, const juce::MidiMessage& message)
 {
     const juce::SpinLock::ScopedLockType incomingLock(incomingMessageLock);
+    if (source && source != input.get())
+    {
+        if (guidedBreathActive.load(std::memory_order_acquire))
+            for (auto& candidate : guidedUsbPorts)
+                if (source == candidate.port.get())
+                {
+                    observeGuidedBreathMatch(candidate.evidence, message, false, juce::Time::getMillisecondCounterHiRes());
+                    break;
+                }
+        return;
+    }
     lastMessageAtMs.store(juce::Time::getMillisecondCounterHiRes());
     messageCount.fetch_add(1, std::memory_order_relaxed);
     if (message.isActiveSense()) { activeSensingSeen = true; return; }
@@ -1160,7 +1277,7 @@ void MidiInputService::handleIncomingMidiMessage(juce::MidiInput*, const juce::M
     if (message.isAllNotesOff() || message.isAllSoundOff())
     {
         if (guidedBreathActive.load(std::memory_order_acquire))
-            observeGuidedBreathMatch(message, false, juce::Time::getMillisecondCounterHiRes());
+            observeGuidedBreathMatch(guidedBreathMatch, message, false, juce::Time::getMillisecondCounterHiRes());
         if (detectingBreath.load(std::memory_order_acquire) && !externalConnected)
             observeBreathMatch(message, false, false, false);
         releaseChannelNotes(message.getChannel(), message.isAllSoundOff(), timestampSeconds);
@@ -1189,7 +1306,7 @@ void MidiInputService::handleIncomingMidiMessage(juce::MidiInput*, const juce::M
     const bool techniqueConsumed = handleTechniqueMessage(message, sink, mappedContinuousController);
     if (guidedBreathActive.load(std::memory_order_acquire)
         && (!techniqueConsumed || message.isController()))
-        observeGuidedBreathMatch(message, techniqueConsumed, juce::Time::getMillisecondCounterHiRes());
+        observeGuidedBreathMatch(guidedBreathMatch, message, techniqueConsumed, juce::Time::getMillisecondCounterHiRes());
     bool releaseExistingMusicalNote = false;
     if (techniqueConsumed && message.isNoteOff())
     {
@@ -1207,8 +1324,19 @@ void MidiInputService::handleIncomingMidiMessage(juce::MidiInput*, const juce::M
     {
         const auto sourceNote = message.getNoteNumber();
         if (sink && !sink->incomingNoteChannel(message.getChannel())) return;
-        const auto outputNote = sink && sink->usesGroupKeys() ? sourceNote
-            : juce::jlimit(0, 127, sourceNote + transposeSemitones.load(std::memory_order_relaxed));
+        auto outputNote = sourceNote;
+        if (!sink || !sink->usesGroupKeys())
+        {
+            const auto keyedNote = sourceNote + transposeSemitones.load(std::memory_order_relaxed);
+            auto octaves = octaveShift.load(std::memory_order_relaxed);
+            outputNote = keyedNote + 12 * octaves;
+            if (!juce::isPositiveAndBelow(outputNote, 128))
+            {
+                if (octaves != 0 && octaveShift.compare_exchange_strong(octaves, 0))
+                    octaveWarning.store(true);
+                outputNote = juce::jlimit(0, 127, keyedNote);
+            }
+        }
         { const juce::SpinLock::ScopedLockType lock(noteMapLock);
           if (activeOutputNotes[static_cast<size_t>(sourceNote)] < 0) ++activeNoteCount;
           activeOutputNotes[static_cast<size_t>(sourceNote)] = outputNote;

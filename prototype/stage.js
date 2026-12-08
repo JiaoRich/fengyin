@@ -3,6 +3,10 @@
 const q=(s,r=document)=>r.querySelector(s), qa=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=escapeHtml, backend=window.__JUCE__?.backend;
 const keyNames=['C','降D','D','降E','E','F','升F','G','降A','A','降B','B'];
+const octaveOptions=Array.from({length:9},(_,index)=>{
+ const octaves=index-4;
+ return [octaves*12,octaves>0 ? `+${octaves}` : String(octaves)];
+});
 const makeLayer=()=>({tone:'',octave:0,gain:100,delay:0});
 const makeGroup=()=>({id:crypto.randomUUID(),key:0,layers:[makeLayer()]});
 let store={version:1,nextName:1,theme:document.body.dataset.theme,plans:[]}, ready=!backend;
@@ -151,7 +155,7 @@ function layerCard(layer,i,g){
  const control=(key,title,choices,value)=>`<label>${title}<select data-field="${key}">${chooseOpts(choices,value)}</select></label>`;
  const trim=(key,label,unit,max,value)=>`<label class="stage-fader">${label}<output>${value}${unit}</output><input data-field="${key}" data-unit="${unit}" type="range" min="0" max="${max}" value="${value}"></label>`;
  return `<section class="stage-layer" data-layer="${i}"><header><h3>${label}</h3>${i?`<button data-remove="${i}" aria-label="删除${label}">${iconClose}</button>`:''}</header>
- <label>音色<select data-field="tone" aria-label="${label}">${rows}</select></label>${!i?control('key','演奏调',keyNames.map((t,k)=>[k,t+'调']),g.key):control('octave','八度',[[-12,'低八度'],[0,'原调'],[12,'高八度']],layer.octave)+trim('gain','相对音量','%',100,layer.gain)+trim('delay','延迟',' ms',50,layer.delay)}</section>`;
+ <label>音色<select data-field="tone" aria-label="${label}">${rows}</select></label>${!i?control('key','演奏调',keyNames.map((t,k)=>[k,t+'调']),g.key):''}${control('octave','八度',octaveOptions,layer.octave??0)}${i?trim('gain','相对音量','%',100,layer.gain)+trim('delay','延迟',' ms',50,layer.delay):''}</section>`;
 }
 function pedalRow(p){
  if(p.switchMode!=='pedal')return '';
@@ -374,7 +378,7 @@ backend?.addEventListener('backendState',s=>{
  groupState(s.stageId,s.stageGroup);const p=s.stageId?.includes('@')?(draft?.id===currentId?draft:null):planBy(currentId);
  if(p&&Number.isInteger(s.stageRangeWarning)&&s.stageRangeWarning>=0){
   const idx=s.stageRangeWarning%3,g=p.groups[s.stageId.includes('@')?currentGroup:Math.floor(s.stageRangeWarning/3)];
-  if(g?.layers[idx]){g.layers[idx].octave=0;if(p!==draft)persist();if(editor.open)drawEditor();toast('辅助音色的八度超出已确认音域，已恢复原调');}
+  if(g?.layers[idx]){g.layers[idx].octave=0;if(p!==draft)persist();if(editor.open)drawEditor();toast(`${idx?'辅助音色'+idx:'主音色'}超出可用音域，八度已恢复到 0`);}
  }
  if(prev!==currentId||old!==currentGroup){renderList();compactList();}
  refreshPlayer();

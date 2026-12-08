@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(FengYin VERSION 1.2.2 LANGUAGES C CXX)
+project(FengYin VERSION 1.2.3 LANGUAGES C CXX)
 option(FENGYIN_ARCHIVED_VIDEO_RECORDING "Build archived video-recording diagnostics, never for release" OFF)
 add_compile_definitions(FENGYIN_RELEASE_VERSION="${PROJECT_VERSION}")
 
@@ -31,13 +31,41 @@ execute_process(COMMAND ${CMAKE_COMMAND} -DJUCE_SOURCE_DIR=${juce_SOURCE_DIR}
     -P ${CMAKE_SOURCE_DIR}/scripts/patch-juce-wasapi-raw.cmake
     COMMAND_ERROR_IS_FATAL ANY)
 
+set(FENGYIN_SCORE_VOICE_RUNTIME_ROOT "" CACHE PATH "Verified sherpa-onnx runtime for accompaniment voice input")
+if(APPLE AND FENGYIN_SCORE_VOICE_RUNTIME_ROOT)
+    enable_language(OBJCXX)
+endif()
+
 juce_add_gui_app(FengYin
     PRODUCT_NAME "FengYin"
     COMPANY_NAME "FengYin"
     BUNDLE_ID "cn.fengyin.windstation"
     ICON_BIG "${CMAKE_SOURCE_DIR}/assets/fengyin-app-icon.png"
     NEEDS_WEBVIEW2 TRUE
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "风吟在按住说话时使用麦克风输入歌名。"
 )
+
+if(APPLE AND FENGYIN_SCORE_VOICE_RUNTIME_ROOT)
+    target_sources(FengYin PRIVATE native/Source/ScoreVoiceInput.mm)
+    target_compile_definitions(FengYin PRIVATE FENGYIN_SCORE_VOICE=1)
+    target_include_directories(FengYin PRIVATE "${FENGYIN_SCORE_VOICE_RUNTIME_ROOT}/include")
+    set_source_files_properties(native/Source/ScoreVoiceInput.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(FengYin PRIVATE "-framework AVFoundation"
+        "${FENGYIN_SCORE_VOICE_RUNTIME_ROOT}/lib/libsherpa-onnx-c-api.dylib")
+    set_target_properties(FengYin PROPERTIES BUILD_WITH_INSTALL_RPATH TRUE
+        INSTALL_RPATH "@executable_path/../Frameworks")
+elseif(WIN32 AND FENGYIN_SCORE_VOICE_RUNTIME_ROOT)
+    target_sources(FengYin PRIVATE native/Source/ScoreVoiceInputWindows.cpp)
+    target_compile_definitions(FengYin PRIVATE FENGYIN_SCORE_VOICE=1 SHERPA_ONNX_BUILD_SHARED_LIBS=1)
+    target_include_directories(FengYin PRIVATE "${FENGYIN_SCORE_VOICE_RUNTIME_ROOT}/include")
+    target_link_libraries(FengYin PRIVATE winmm "${FENGYIN_SCORE_VOICE_RUNTIME_ROOT}/lib/sherpa-onnx-c-api.lib")
+    foreach(dll IN ITEMS sherpa-onnx-c-api.dll onnxruntime.dll onnxruntime_providers_shared.dll)
+        add_custom_command(TARGET FengYin POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${FENGYIN_SCORE_VOICE_RUNTIME_ROOT}/lib/${dll}" "$<TARGET_FILE_DIR:FengYin>/${dll}")
+    endforeach()
+endif()
 
 execute_process(COMMAND git rev-parse --short=12 HEAD
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
@@ -64,6 +92,7 @@ juce_add_binary_data(FengYinWebAssets SOURCES
     prototype/word.webp
     prototype/performance-themes.css
     prototype/app.js
+    prototype/pinyin-pro.js
     prototype/stage.js
     assets/fengyin-app-icon.png
     assets/tone-packages/dj-source-02.fytonepack
@@ -356,7 +385,7 @@ if(WIN32)
     target_link_libraries(FengYinScreenCapture PRIVATE windowsapp d3d11 dxgi dxguid mfplat mfreadwrite mfuuid evr ole32 uuid avrt)
     install(TARGETS FengYinScreenCapture RUNTIME DESTINATION .)
     target_sources(FengYin PRIVATE native/Source/WindowsCompatibility.manifest)
-    target_link_libraries(FengYin PRIVATE setupapi advapi32 shell32 ole32 uuid avrt dwmapi windowsapp psapi)
+    target_link_libraries(FengYin PRIVATE setupapi cfgmgr32 advapi32 shell32 ole32 uuid avrt dwmapi windowsapp psapi)
     if(FENGYIN_ARCHIVED_VIDEO_RECORDING)
     add_executable(FengYinScreenRecorder WIN32 native/ScreenRecorder/main.cpp)
     target_compile_definitions(FengYinScreenRecorder PRIVATE WINVER=0x0A00 _WIN32_WINNT=0x0A00)
@@ -658,6 +687,10 @@ if(BUILD_TESTING)
     add_executable(FengYinMidiOnsetTests tests/test_midi_onset.cpp native/Source/MidiInputService.cpp)
     target_include_directories(FengYinMidiOnsetTests PRIVATE native/Source)
     target_link_libraries(FengYinMidiOnsetTests PRIVATE juce::juce_audio_devices juce::juce_data_structures juce::juce_recommended_config_flags)
+    if(WIN32)
+        target_link_libraries(FengYinMidiOnsetTests PRIVATE setupapi cfgmgr32)
+        target_link_libraries(FengYinDjHostTests PRIVATE setupapi cfgmgr32)
+    endif()
     add_test(NAME midi_phrase_onset COMMAND FengYinMidiOnsetTests)
     add_executable(FengYinBreathSensitivityTests tests/test_breath_sensitivity.cpp)
     target_include_directories(FengYinBreathSensitivityTests PRIVATE native/Source)

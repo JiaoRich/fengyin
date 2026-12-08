@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$Version = "1.2.2",
+    [string]$Version = "1.2.3",
     [switch]$SkipInstaller
 )
 
@@ -15,6 +15,7 @@ $FfmpegPackageDir = Join-Path $PackageDir "tools\ffmpeg"
 $NugetPackageDir = Join-Path $ProjectRoot "third_party\nuget-packages"
 $VlcRoot = Join-Path $ProjectRoot "third_party\vlc"
 $RecordingRoot = Join-Path $ProjectRoot "third_party\recording-audio"
+$ScoreVoiceRoot = Join-Path $ProjectRoot "third_party\score-speech"
 $WebViewOfflineInstallerPath = Join-Path $PackageDir "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
 $PreparedFfmpeg = Join-Path $env:TEMP ("fengyin-ffmpeg-" + [guid]::NewGuid().ToString("N"))
 $PreparedWebView = Join-Path $env:TEMP ("fengyin-webview-" + [guid]::NewGuid().ToString("N") + ".exe")
@@ -44,6 +45,7 @@ Invoke-Checked "发布源码预检" { python -m unittest discover -s (Join-Path 
 if ($LASTEXITCODE -ne 0) { throw 'VC++ runtime preflight failed' }
 Invoke-Checked "LibVLC official runtime and source verification" { python (Join-Path $PSScriptRoot "prepare_vlc.py") $VlcRoot }
 Invoke-Checked "Audio-only recording dependencies verification" { python (Join-Path $PSScriptRoot "prepare_audio_recording.py") $RecordingRoot }
+Invoke-Checked "Offline Mandarin speech assets verification" { python (Join-Path $PSScriptRoot "prepare_score_speech.py") $ScoreVoiceRoot }
 # Download before compilation. Never package a partial or unsigned dependency.
 for ($attempt = 1; $attempt -le 4; $attempt++) {
     try {
@@ -94,7 +96,8 @@ if (-not (Get-ChildItem $NugetPackageDir -Directory -Filter "*Microsoft.Web.WebV
 }
 Invoke-Checked "CMake 配置" {
     cmake -S $ProjectRoot -B $BuildDir -G "Visual Studio 17 2022" -A x64 -DBUILD_TESTING=ON `
-        "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$NugetPackageDir" "-DFENGYIN_VLC_ROOT=$VlcRoot" "-DFENGYIN_RECORDING_ROOT=$RecordingRoot" -DFENGYIN_ARCHIVED_VIDEO_RECORDING=OFF
+        "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$NugetPackageDir" "-DFENGYIN_VLC_ROOT=$VlcRoot" "-DFENGYIN_RECORDING_ROOT=$RecordingRoot" `
+        "-DFENGYIN_SCORE_VOICE_RUNTIME_ROOT=$ScoreVoiceRoot" -DFENGYIN_ARCHIVED_VIDEO_RECORDING=OFF
 }
 
 # Validate the stable Windows BLE MIDI backend before the expensive application build.
@@ -208,6 +211,12 @@ New-Item -ItemType Directory -Force -Path $PackageDir | Out-Null
 $BuiltExe = Join-Path $BuildDir "FengYin_artefacts\Release\FengYin.exe"
 if (-not (Test-Path $BuiltExe)) { throw "未找到主程序编译结果：$BuiltExe" }
 Copy-Item $BuiltExe (Join-Path $PackageDir "FengYin.exe") -Force
+foreach ($dll in ('sherpa-onnx-c-api.dll','onnxruntime.dll','onnxruntime_providers_shared.dll')) {
+    Copy-Item -LiteralPath (Join-Path (Split-Path $BuiltExe) $dll) -Destination $PackageDir -Force
+}
+$ScoreSpeech = Join-Path $PackageDir 'components\ScoreSpeech'
+New-Item -ItemType Directory -Force -Path $ScoreSpeech | Out-Null
+Copy-Item (Join-Path $ScoreVoiceRoot 'model\*') $ScoreSpeech -Force
 $Sf2Source = Join-Path (Split-Path $BuiltExe) 'components\SF2'
 if (-not (Test-Path (Join-Path $Sf2Source 'FengYin SF2.vst3\Contents\x86_64-win\FengYinSF2Probe.exe'))) { throw 'Private SF2 component incomplete' }
 New-Item -ItemType Directory -Force -Path (Join-Path $PackageDir 'components') | Out-Null

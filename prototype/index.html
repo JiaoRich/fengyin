@@ -357,6 +357,102 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
         <div class="stage-grid">
           <section id="compact-tones" aria-label="音色方案"></section>
           <article class="video-card glass">
+            <header class="score-title" id="score-title" hidden>
+              <div class="score-tabs" id="score-tabs" role="group" aria-label="伴奏模式">
+                <button id="score-online-tab" type="button" aria-pressed="true">在线伴奏</button>
+                <button id="score-local-tab" type="button" aria-pressed="false">本地伴奏</button>
+              </div>
+              <div id="score-header-search" class="score-header-search" hidden></div>
+              <div class="score-title-tools">
+                <div class="score-site-actions" id="score-site-actions" role="group" aria-label="搜索来源" hidden>
+                  <button type="button" data-score-site="douyin" aria-pressed="true">抖音</button>
+                  <button type="button" data-score-site="bili" aria-pressed="false">B站</button>
+                </div>
+                <div class="score-login-control" id="score-login-control" hidden>
+                  <button type="button" id="score-site-login" aria-expanded="false" aria-controls="score-login-menu">登录<span aria-hidden="true"></span></button>
+                  <div id="score-login-menu" class="score-login-menu" role="group" aria-label="选择登录网站" hidden>
+                    <button type="button" data-score-login="douyin">登录抖音</button>
+                    <button type="button" data-score-login="bili">登录B站</button>
+                  </div>
+                </div>
+                <div class="score-library-actions" id="score-library-actions" role="group" aria-label="本地曲库" hidden>
+                  <button type="button" data-library-view="favorites" aria-pressed="false">收藏夹</button>
+                  <button type="button" data-library-view="library" aria-pressed="false">本地曲库</button>
+                </div>
+              </div>
+            </header>
+            <section class="score-start" id="score-start" hidden>
+              <div class="score-start-content">
+                <div id="score-start-search">
+                  <form id="score-search-form">
+                    <div class="score-query-field">
+                      <input type="search" id="score-query" placeholder="输入歌名，搜索动态谱" aria-label="输入歌名，搜索动态谱" autocomplete="off" maxlength="60">
+                      <button type="button" id="score-voice-button" aria-label="按住说话" title="按住说话" hidden>
+                        <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                          <rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-3 0h6"/>
+                        </svg>
+                        <span>按住说话</span>
+                      </button>
+                      <span id="score-voice-status" role="status" hidden></span>
+                    </div>
+                    <button type="submit" class="primary-button" id="score-search-button">搜索</button>
+                  </form>
+                </div>
+                <div class="score-accounts" id="score-accounts">
+                  <span>搜索结果来自抖音、B站</span>
+                  <button type="button" data-score-login="douyin">登录抖音</button>
+                  <button type="button" data-score-login="bili">登录B站</button>
+                </div>
+                <div class="score-accounts" id="score-local-start-actions" hidden>
+                  <button type="button" data-library-view="favorites">收藏夹</button>
+                  <button type="button" data-library-view="library">本地曲库</button>
+                  <button type="button" id="score-library-file">打开文件</button>
+                </div>
+              </div>
+            </section>
+            <section class="score-online" id="score-online" aria-label="在线伴奏" hidden>
+              <div class="score-results-shell" id="score-results-shell" hidden>
+                <div class="score-playback-tools" id="score-playback-tools" hidden>
+                  <button type="button" id="score-site-return">返回结果</button>
+                  <div class="score-player-sizes" id="score-player-sizes" role="group" aria-label="播放窗口大小" hidden>
+                    <button type="button" data-score-size="small" aria-pressed="true" aria-label="小窗" title="小窗">小</button>
+                    <button type="button" data-score-size="medium" aria-pressed="false" aria-label="中窗" title="中窗">中</button>
+                    <button type="button" data-score-size="large" aria-pressed="false" aria-label="全屏" title="全屏">大</button>
+                  </div>
+                </div>
+                <div class="score-site-notice" id="score-site-notice" hidden>
+                  <span id="score-site-notice-text" role="status"></span>
+                  <button type="button" id="score-site-retry">重试</button>
+                </div>
+                <div id="score-site-surface" class="score-web-surface" aria-label="站内搜索结果">
+                  <span id="score-site-status" role="status"></span>
+                </div>
+              </div>
+              <div class="score-player-shell" id="score-player-shell" hidden>
+                <header><span class="score-source" id="score-player-source"></span><strong id="score-player-title"></strong><button id="score-player-back" type="button">返回</button></header>
+                <div class="score-web-surface" id="score-web-surface" aria-label="网站登录"><span id="score-player-status" role="status">正在打开原站…</span></div>
+              </div>
+            </section>
+            <section class="score-library-panel" id="score-library-panel" aria-label="本地曲库列表" hidden>
+              <div class="score-library-toolbar">
+                <div class="score-library-location">
+                  <strong id="score-library-title">本地曲库</strong>
+                  <button type="button" id="score-library-directory" aria-label="修改曲库路径">
+                    <span id="score-library-path"></span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="m14 6 4 4M4 20l1-5L16 4a2.8 2.8 0 0 1 4 4L9 19z"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div class="score-library-filters" id="score-library-filters" hidden>
+                <div class="score-letter-picker" id="score-letter-picker" role="group" aria-label="按首字母筛选"></div>
+                <label class="score-key-filter"><span>调性</span><select id="score-library-key" aria-label="按调性筛选"><option value="">全部</option></select></label>
+              </div>
+              <div class="score-library-list" id="score-library-list" aria-label="伴奏视频"></div>
+              <p class="score-library-empty" id="score-library-empty" role="status" hidden></p>
+            </section>
+            <div class="score-local" id="score-local">
             <video id="video" playsinline preload="auto"></video>
             <div id="native-video-surface" hidden aria-label="VLC 伴奏画面"></div>
             <input id="video-file" type="file" accept="video/mp4,video/*" hidden>
@@ -366,13 +462,19 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
               <p>支持本地 MP4 视频，画面和伴奏会一起播放</p>
               <button class="primary-button" id="choose-video" type="button">选择视频</button>
             </div>
-            <div class="video-topline"><span id="video-name">尚未选择视频</span><div class="video-topline-actions"><button id="change-video" type="button">选择视频</button><button id="fullscreen">全屏</button></div></div>
+            <div class="video-topline"><span id="video-name">尚未选择视频</span><div class="video-topline-actions"><button id="score-local-back" type="button" hidden>返回曲库</button><button id="change-video" type="button">选择视频</button><button id="fullscreen">全屏</button></div></div>
             <div class="video-controls">
               <button id="play-button" class="round-button">▶</button>
               <span id="current-time">00:00</span>
               <input id="seek" type="range" min="0" max="100" value="0">
               <span id="duration">00:00</span>
+              <select id="score-video-rate" aria-label="伴奏播放速度" hidden>
+                <option value="0.5">0.5×</option><option value="0.75">0.75×</option>
+                <option value="0.9">0.9×</option><option value="1" selected>1×</option>
+                <option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option>
+              </select>
               <label for="video-volume">视频音量</label><input id="video-volume" type="range" min="0" max="100" step="0.1" value="72" aria-label="视频音量"><output id="video-volume-value" for="video-volume">72%</output>
+            </div>
             </div>
           </article>
 
@@ -451,7 +553,7 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
       <div class="super-latency-card" hidden><div><span>板载声卡进阶优化</span><strong>超级低延迟优化</strong><p id="super-latency-status">正在检查系统声卡…</p></div><div class="super-latency-actions"><button id="restore-audio-driver" type="button" hidden>恢复原驱动</button><button id="super-latency-optimize" class="primary-button" type="button">开始优化</button></div></div></section>
       <section class="advanced-card glass"><h3>授权与激活</h3><div class="activation"><div><h3 id="license-title">可开始1小时完整试用</h3><div class="machine-code-row"><span id="machine-code">本机识别码：正在读取…</span><button id="copy-machine-code" type="button">复制</button></div></div><div class="license-actions"><button id="start-trial" type="button">开始1小时完整试用</button><label class="license-code-label" for="license-code">激活码</label><input id="license-code" placeholder="请输入此设备的激活码"><button id="activate" class="primary-button">激活</button></div></div></section></div>
       <section class="advanced-card glass breath-sensitivity-card" aria-labelledby="breath-sensitivity-title"><div class="breath-sensitivity-heading"><h3 id="breath-sensitivity-title">气息灵敏度调节</h3><span id="breath-sensitivity-device">连接电吹管后可调节</span></div><div class="breath-sensitivity-control"><output id="breath-sensitivity-value" for="breath-sensitivity">0</output><input id="breath-sensitivity" type="range" min="0" max="200" step="1" value="100" disabled aria-label="气息灵敏度" aria-valuetext="适中，0"><div class="breath-sensitivity-labels"><span>最轻松</span><span>适中</span><span>最困难</span></div></div></section></div>
-      <footer class="advanced-footer"><div class="advanced-extras"><div id="advanced-voice"></div><div id="advanced-studio"></div></div><p class="prototype-note">风吟 1.2.2</p></footer></div></section>
+      <footer class="advanced-footer"><div class="advanced-extras"><div id="advanced-voice"></div><div id="advanced-studio"></div></div><p class="prototype-note">风吟 1.2.3</p></footer></div></section>
     </main>
   </div>
   <div id="record-menu" class="inline-choice" role="menu" aria-label="选择录制类型" hidden><button type="button" role="menuitem" data-record-kind="audio">录音</button><button type="button" role="menuitem" data-record-kind="video">录屏</button></div>
@@ -491,6 +593,11 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
       <div class="transpose-current">当前演奏调：<b id="transpose-current-name">C调</b></div>
       <div class="transpose-grid" id="transpose-grid" role="group" aria-label="选择演奏调">
         <button data-key="0">C调</button><button data-key="1">降D调</button><button data-key="2">D调</button><button data-key="3">降E调</button><button data-key="4">E调</button><button data-key="5">F调</button><button data-key="6">升F调</button><button data-key="7">G调</button><button data-key="8">降A调</button><button data-key="9">A调</button><button data-key="10">降B调</button><button data-key="11">B调</button>
+      </div>
+      <div id="transpose-octave" class="transpose-octave" role="group" aria-label="八度平移">
+        <button type="button" data-octave-step="-1">减八度</button>
+        <output id="transpose-octave-value" aria-live="polite">0</output>
+        <button type="button" data-octave-step="1">加八度</button>
       </div>
       <div class="dialog-actions"><button id="cancel-transpose" type="button">取消</button></div>
     </section>
@@ -536,6 +643,7 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
       <button id="guided-match-action" type="button">取消</button>
     </section>
   </div>
+  <script src="pinyin-pro.js"></script>
   <script src="app.js?v=0165-qin-exact-kam"></script>
   <script src="voice-catalog.js"></script>
   <script src="voice-guide.js"></script>

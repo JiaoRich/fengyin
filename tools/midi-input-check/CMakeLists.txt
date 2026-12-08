@@ -20,6 +20,9 @@ add_library(MidiCheckRuntime STATIC "${ROOT}/native/Source/MidiInputService.cpp"
 target_include_directories(MidiCheckRuntime PUBLIC "${ROOT}/native/Source")
 target_link_libraries(MidiCheckRuntime PUBLIC juce::juce_audio_devices juce::juce_data_structures
     juce::juce_recommended_config_flags)
+if(WIN32)
+    target_link_libraries(MidiCheckRuntime PUBLIC setupapi cfgmgr32)
+endif()
 add_executable(OnsetFixed "${ROOT}/tests/test_midi_onset.cpp")
 target_link_libraries(OnsetFixed PRIVATE MidiCheckRuntime)
 if(DEFINED BASELINE_SOURCE)

@@ -29,6 +29,7 @@ public:
     void setPlaying(bool);
     void seek(double seconds, int revision);
     void setVolume(float);
+    void setRate(float);
     void unload();
     State getState() const;
     // The UI must keep pumping Win32 messages while VLC releases its renderer.
@@ -46,6 +47,7 @@ private:
         bool playing = false, quitting = false;
         double position = 0;
         float volume = .72f;
+        float rate = 1.0f;
     };
     void run();
     std::filesystem::path directory;
