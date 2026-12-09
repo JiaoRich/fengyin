@@ -38,6 +38,7 @@ if (!$process.HasExited -or $process.ExitCode -notin @(0, 3010)) {
 
 $exe = Get-Item -LiteralPath (Join-Path $app 'FengYin.exe')
 if ($exe.VersionInfo.FileVersion -notlike "$version*") { throw "Wrong installed application version: $($exe.VersionInfo.FileVersion)" }
+if (Test-Path -LiteralPath (Join-Path $app 'score-library-path.txt')) { throw 'Silent installation set an unselected score library.' }
 foreach ($relative in @('dependencies-generation.txt', 'components/SF2/FengYin SF2.vst3/Contents/x86_64-win/FengYin SF2.vst3')) {
     if (!(Test-Path -LiteralPath (Join-Path $app $relative) -PathType Leaf)) {
         Get-Content -LiteralPath $log -Tail 24

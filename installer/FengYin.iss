@@ -88,13 +88,52 @@ var
   AudioDriverRestartRequired: Boolean;
   DependencyInstallStarted: Boolean;
   DependencyInstallCompleted: Boolean;
-  ScoreLibraryPage: TInputDirWizardPage;
+  ScoreLibraryPage: TInputQueryWizardPage;
+
+procedure BrowseScoreLibrary(Sender: TObject);
+var
+  Folder: String;
+begin
+  Folder := Trim(ScoreLibraryPage.Values[0]);
+  if not DirExists(Folder) then Folder := ExpandConstant('{userdocs}');
+  if BrowseForFolder('选择存放伴奏视频的文件夹', Folder, False) then
+    ScoreLibraryPage.Values[0] := Folder;
+end;
 
 procedure InitializeWizard();
+var
+  BrowseButton: TNewButton;
 begin
-  ScoreLibraryPage := CreateInputDirPage(wpSelectDir, '本地曲库', '选择本地伴奏目录',
-    '可选择存放伴奏视频的位置。留空可在风吟内设置。', False, '');
-  ScoreLibraryPage.Add('');
+  ScoreLibraryPage := CreateInputQueryPage(wpSelectDir, '本地曲库', '选择本地伴奏目录',
+    '可选择存放伴奏视频的位置。留空可在风吟内设置。');
+  ScoreLibraryPage.Add('曲库路径', False);
+  BrowseButton := TNewButton.Create(ScoreLibraryPage);
+  BrowseButton.Parent := ScoreLibraryPage.Surface;
+  BrowseButton.Caption := '浏览…';
+  BrowseButton.Width := ScaleX(78);
+  BrowseButton.Left := ScoreLibraryPage.SurfaceWidth - BrowseButton.Width;
+  BrowseButton.Top := ScoreLibraryPage.Edits[0].Top;
+  BrowseButton.Height := ScoreLibraryPage.Edits[0].Height;
+  BrowseButton.OnClick := @BrowseScoreLibrary;
+  ScoreLibraryPage.Edits[0].Width := BrowseButton.Left - ScoreLibraryPage.Edits[0].Left - ScaleX(8);
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (PageID = ScoreLibraryPage.ID) and WizardSilent;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  Folder: String;
+begin
+  Result := True;
+  if CurPageID <> ScoreLibraryPage.ID then Exit;
+  Folder := Trim(ScoreLibraryPage.Values[0]);
+  if Folder = '' then Exit;
+  Result := ((Copy(Folder, 2, 2) = ':\') or (Copy(Folder, 1, 2) = '\\')) and DirExists(Folder);
+  if not Result then
+    MsgBox('请选择已存在的曲库文件夹，或清空路径后继续安装。', mbError, MB_OK);
 end;
 
 procedure PrepareVCRuntime();
