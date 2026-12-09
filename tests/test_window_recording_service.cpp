@@ -1,4 +1,5 @@
 #include "../native/Source/WindowRecordingService.h"
+#include "../native/Source/RecordingPaths.h"
 #include <stdexcept>
 #include <iostream>
 using fengyin::WindowRecordingService;
@@ -121,6 +122,44 @@ int main() try {
         require(recovery.generateVideo());require(!recovery.busy()&&recovery.error().isEmpty());
         require(recovery.lastFile().getSize()==4096);
         require(root.getChildFile("audio").getChildFile(recovery.lastFile().getFileNameWithoutExtension()+".wav").getSize()==4096);
+    }
+    {
+        using fengyin::RecordingPaths;
+        const auto original = RecordingPaths::root();
+        const auto custom = root.getChildFile(juce::String::fromUTF8("自定义录制位置"));
+        const auto unusable = root.getChildFile("unusable-recording-path");
+        require(unusable.createDirectory().wasOk());
+        require(RecordingPaths::audio(unusable).replaceWithText("existing file"));
+        require(!RecordingPaths::canSaveTo(unusable));
+        require(RecordingPaths::root() == original);
+        require(custom.createDirectory().wasOk());
+        require(RecordingPaths::canSaveTo(custom));
+        RecordingPaths::setRoot(custom);
+        {
+            WindowRecordingService audio;
+            require(audio.startAudio());
+            wait(audio,[&]{return audio.recording();});
+            audio.stop();
+            wait(audio,[&]{return !audio.busy();});
+            require(audio.error().isEmpty() && audio.lastFile().getSize()==4096);
+            require(audio.lastFile().getParentDirectory()==RecordingPaths::audio(custom));
+        }
+        {
+            WindowRecordingService video;
+            require(video.startScreen(1));
+            wait(video,[&]{return video.recording();});
+            video.stop();
+            wait(video,[&]{return video.needsVideoGeneration();});
+            require(video.generateVideo());
+            wait(video,[&]{return !video.busy();});
+            require(video.error().isEmpty() && video.lastFile().getSize()==4096);
+            require(video.lastFile().getParentDirectory()==RecordingPaths::video(custom));
+            require(RecordingPaths::audio(custom).getChildFile(video.lastFile().getFileNameWithoutExtension()+".wav").existsAsFile());
+            require(RecordingPaths::temporary(custom).getNumberOfChildFiles(juce::File::findFilesAndDirectories)==0);
+        }
+        RecordingPaths::setRoot({});
+        require(RecordingPaths::root()==original && exitAudio.getSize()==4096);
+        require(RecordingPaths::audio(unusable).loadFileAsString()=="existing file");
     }
     require(root.deleteRecursively()); // only this test's fresh UUID temp directory
 } catch(const std::exception& error) {

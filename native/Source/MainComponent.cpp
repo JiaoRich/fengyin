@@ -258,6 +258,9 @@ MainComponent::MainComponent() : license(licensePublicKey), machineCode(license.
     juce::PropertiesFile::Options performanceOptions;
     performanceSettings = std::make_unique<juce::PropertiesFile>(
         favoriteFile().getSiblingFile("performance-controls.xml"), performanceOptions);
+    const auto savedRecordingLocation = performanceSettings->getValue("recordingLocation");
+    fengyin::RecordingPaths::setRoot(juce::File::isAbsolutePath(savedRecordingLocation)
+        ? juce::File(savedRecordingLocation) : juce::File());
     globalReverb = unitControl(performanceSettings->getDoubleValue("reverb", .2), .2f);
     webVideoVolume = unitControl(performanceSettings->getDoubleValue("accompanimentVolume", .72), .72f);
     masterOutput.setGain(unitControl(performanceSettings->getDoubleValue("performanceVolume", .9), .9f));
@@ -1104,9 +1107,21 @@ void MainComponent::setupWebInterface()
             lastWebStateAtMs = 0;
         })
         .withEventListener("resumeScreenRecording", [this](juce::var) {resumeScreenRecording();})
-        .withEventListener("showRecordings", [](juce::var)
+        .withEventListener("chooseRecordingLocation", [this](juce::var) { chooseRecordingLocation(); })
+        .withEventListener("openPreviousRecordingLocation", [this](juce::var)
         {
-            if(fengyin::RecordingPaths::ensureFolders())fengyin::RecordingPaths::root().revealToUser();
+            const auto path = performanceSettings->getValue("previousRecordingLocation");
+            if (juce::File::isAbsolutePath(path) && juce::File(path).isDirectory())
+                juce::File(path).revealToUser();
+            else if (webInterface) webInterface->emitEventIfBrowserIsVisible(
+                "editorResult", utf8("找不到上次的保存位置，请检查磁盘是否已连接。"));
+        })
+        .withEventListener("showRecordings", [this](juce::var)
+        {
+            const auto folder = fengyin::RecordingPaths::root();
+            if (folder.isDirectory() || fengyin::RecordingPaths::ensureFolders()) folder.revealToUser();
+            else if (webInterface) webInterface->emitEventIfBrowserIsVisible(
+                "editorResult", utf8("无法打开录制保存位置，请检查磁盘是否已连接。"));
         })
         .withEventListener("activate", [this](juce::var payload)
         {
@@ -2308,6 +2323,9 @@ void MainComponent::timerCallback()
         state->setProperty("licenseMessage", currentLicenseStatus.message);
         state->setProperty("machineCode", machineCode);
         state->setProperty("recording", recorder.isRecording() || (windowRecorder.busy() && windowRecorder.isAudioOnly()));
+        state->setProperty("recordingLocation", fengyin::RecordingPaths::root().getFullPathName());
+        state->setProperty("previousRecordingLocation", performanceSettings->getValue("previousRecordingLocation"));
+        state->setProperty("checkingRecordingLocation", checkingRecordingLocation);
         state->setProperty("recordingPreparing",windowRecorder.preparing()||(windowRecorder.busy()&&!windowRecorder.recording()&&!windowRecorder.stopping()&&!windowRecorder.needsVideoGeneration()));
         state->setProperty("recordingSaving",windowRecorder.stopping() || windowRecorder.needsVideoGeneration());
         state->setProperty("recordingPerformancePaused",recordingPerformancePaused);
@@ -4802,6 +4820,65 @@ void MainComponent::showActivationDialog()
         }
         activationDialog.reset();
     }), false);
+}
+
+void MainComponent::chooseRecordingLocation()
+{
+    if (recordingLocationChooser || checkingRecordingLocation || windowRecorder.busy() || recorder.isRecording())
+        return;
+
+    auto start = fengyin::RecordingPaths::root();
+    if (!start.isDirectory()) start = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+    recordingLocationChooser = std::make_unique<juce::FileChooser>(utf8("选择录制保存文件夹"), start);
+    const auto safe = juce::Component::SafePointer<MainComponent>(this);
+    recordingLocationChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+        [safe](const juce::FileChooser& chooser)
+        {
+            if (!safe) return;
+            const auto selected = chooser.getResult();
+            juce::MessageManager::callAsync([safe] { if (safe) safe->recordingLocationChooser.reset(); });
+            if (selected == juce::File() || selected == fengyin::RecordingPaths::root()) return;
+            safe->checkingRecordingLocation = true;
+            safe->lastWebStateAtMs = 0;
+            juce::Thread::launch([safe, selected]
+            {
+                const auto writable = fengyin::RecordingPaths::canSaveTo(selected);
+                juce::MessageManager::callAsync([safe, selected, writable]
+                {
+                    if (!safe) return;
+                    safe->checkingRecordingLocation = false;
+                    safe->lastWebStateAtMs = 0;
+                    const auto notify = [safe](const juce::String& message)
+                    {
+                        if (safe->webInterface) safe->webInterface->emitEventIfBrowserIsVisible("editorResult", message);
+                    };
+                    if (safe->windowRecorder.busy() || safe->recorder.isRecording())
+                    {
+                        notify(utf8("请在录制保存完成后更改位置。"));
+                        return;
+                    }
+                    if (!writable)
+                    {
+                        notify(utf8("无法写入这个文件夹，请选择其他位置。"));
+                        return;
+                    }
+                    auto& settings = *safe->performanceSettings;
+                    const auto oldLocation = settings.getValue("recordingLocation");
+                    const auto oldPrevious = settings.getValue("previousRecordingLocation");
+                    settings.setValue("recordingLocation", selected.getFullPathName());
+                    settings.setValue("previousRecordingLocation", fengyin::RecordingPaths::root().getFullPathName());
+                    if (!settings.saveIfNeeded())
+                    {
+                        settings.setValue("recordingLocation", oldLocation);
+                        settings.setValue("previousRecordingLocation", oldPrevious);
+                        notify(utf8("未能保存录制位置，请重试。"));
+                        return;
+                    }
+                    fengyin::RecordingPaths::setRoot(selected);
+                    notify(utf8("录制保存位置已更新"));
+                });
+            });
+        });
 }
 
 void MainComponent::resumeScreenRecording()

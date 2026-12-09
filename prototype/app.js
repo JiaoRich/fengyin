@@ -2596,6 +2596,20 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')closeRecordi
 window.addEventListener('resize',()=>{closeRecordingMenu();$('#record-success').hidden=true;});
 window.__JUCE__?.backend?.addEventListener('screenRecordingMessage',message=>toast(String(message)));
 $('#recording-manager').addEventListener('click', () => nativeEvent('showRecordings'));
+$('#recording-location-change').addEventListener('click', () => nativeEvent('chooseRecordingLocation'));
+$('#recording-location-previous').addEventListener('click', () => nativeEvent('openPreviousRecordingLocation'));
+
+function renderRecordingLocation(state) {
+  const path = $('#recording-location-path');
+  if (state.recordingLocation) path.textContent = state.recordingLocation;
+  const previous = $('#recording-location-previous');
+  previous.hidden = !state.previousRecordingLocation;
+  previous.title = state.previousRecordingLocation || '';
+  const change = $('#recording-location-change');
+  change.disabled = !!(state.recording || state.screenRecordingBusy || state.checkingRecordingLocation);
+  change.textContent = state.checkingRecordingLocation ? '检查中…' : '更改';
+}
+
 window.__JUCE__?.backend?.addEventListener('recordingResult',result=>{
   const banner=$('#record-success');banner.hidden=!result?.success&&!result?.canRecover;if(banner.hidden)return;
   $('#record-recover').hidden=!result?.canRecover;
@@ -2933,6 +2947,7 @@ window.__JUCE__?.backend?.addEventListener('backendState', state => {
   renderBackendMeters(state,true);
   renderBreathSensitivity(state);
   if (!backendControlsChanged(state)) return;
+  renderRecordingLocation(state);
   renderBendRange(state);
   $$('#music-tempo [data-tempo]').forEach(button=>{const active=Number(button.dataset.tempo)===Number(state.musicTempoMode??1);button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
   $('#music-tempo').title='调整自动颤音介入和风吟混响预延迟；咬颤保持音色方案设置。';

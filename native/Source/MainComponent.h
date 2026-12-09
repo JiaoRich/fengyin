@@ -132,6 +132,7 @@ private:
     void toggleRecording();
     void toggleScreenRecording();
     void resumeScreenRecording();
+    void chooseRecordingLocation();
     void startRecordingPrompt();
     void advanceRecordingPrompt(int finishedToken);
     void updateRecordingPerformanceGate();
@@ -293,6 +294,8 @@ private:
     VideoFileChooser webVideoChooser { *this };
     std::unique_ptr<juce::FileChooser> pluginFolderChooser;
     std::unique_ptr<juce::FileChooser> recordingFolderChooser;
+    std::unique_ptr<juce::FileChooser> recordingLocationChooser;
+    bool checkingRecordingLocation = false;
     juce::File webVideoFile;
     int webVideoGeneration = 0;
     int lastVideoTimingGeneration = -1;

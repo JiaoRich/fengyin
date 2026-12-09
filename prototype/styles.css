@@ -270,6 +270,13 @@ body:is([data-current-page="settings"],[data-current-page="chain"]) main>header{
 #page-chain.active>.panel{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
 #page-chain .studio-toolbar{flex:none;margin-bottom:10px}
 .studio-form-scroll{min-height:0;overflow:auto;overscroll-behavior:contain}
+#page-settings .recording-location-card{margin-top:12px}
+.recording-location-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.recording-location-row>div{min-width:0}
+.recording-location-row p{margin:0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+#recording-location-change{flex:none;min-width:72px}
+#recording-location-previous{margin-top:6px;padding-left:0;border-color:transparent;background:none;color:var(--muted);font-size:12px}
+#recording-location-previous[hidden]{display:none}
 #page-settings .advanced-settings-shell{width:100%}
 #page-settings .advanced-main{background:transparent;border-radius:0}
 #page-settings .audio-summary,#page-settings .audio-summary>div,#page-settings #audio-latency-value{border:0;background:transparent!important;box-shadow:none;padding:0}
