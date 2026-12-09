@@ -22,7 +22,8 @@ public:
        #endif
     ~VideoFileChooser() override { stopTimer(); }
     bool isPending() const noexcept { return pending; }
-    void open(std::function<void(juce::File)> completion, std::function<void(juce::String)> error = {})
+    void open(std::function<void(juce::File)> completion, std::function<void(juce::String)> error = {},
+              const juce::File& initialFolder = {})
     {
         if (pending) {
            #if JUCE_WINDOWS
@@ -31,7 +32,8 @@ public:
             return;
         }
         pending = true;
-        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<VideoFileChooser>(this), completion = std::move(completion), error = std::move(error)]() mutable
+        directoryMode = initialFolder != juce::File();
+        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<VideoFileChooser>(this), initialFolder, completion = std::move(completion), error = std::move(error)]() mutable
         {
             if (safe == nullptr) return;
             if (safe->owner == nullptr) { safe->pending = false; return; }
@@ -41,16 +43,20 @@ public:
             safe->terminalAt = 0;
             RECT bounds {};
             if (auto* peer = safe->owner->getPeer()) GetWindowRect(static_cast<HWND>(peer->getNativeHandle()), &bounds);
-            if (!safe->native.start(bounds, safe->sf2Mode)) { safe->finish({}, true); return; }
+            if (!safe->native.start(bounds, safe->sf2Mode, initialFolder)) { safe->finish({}, true); return; }
             safe->startTimer(50);
            #else
             juce::ignoreUnused(error);
             // A non-null JUCE parent makes FileChooserDialogBox a painted
             // child with no desktop peer. WebView2's native child HWND then
             // covers the modal UI. Use a separate window, not IFileDialog.
-            safe->chooser = std::make_unique<juce::FileChooser>(juce::String::fromUTF8(safe->sf2Mode ? "选择 SF2 音源文件" : "选择伴奏视频"),
-                safe->lastFolder, safe->sf2Mode ? "*.sf2" : "*.mp4;*.mov;*.m4v;*.avi;*.mkv;*.webm", false, false, nullptr);
-            safe->chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+            const auto folderPicker = safe->directoryMode;
+            const auto* title = folderPicker ? "选择录制保存文件夹" : safe->sf2Mode ? "选择 SF2 音源文件" : "选择伴奏视频";
+            const auto* filter = folderPicker ? "" : safe->sf2Mode ? "*.sf2" : "*.mp4;*.mov;*.m4v;*.avi;*.mkv;*.webm";
+            safe->chooser = std::make_unique<juce::FileChooser>(juce::String::fromUTF8(title),
+                folderPicker ? initialFolder : safe->lastFolder, filter, folderPicker, false, nullptr);
+            const auto mode = folderPicker ? juce::FileBrowserComponent::canSelectDirectories : juce::FileBrowserComponent::canSelectFiles;
+            safe->chooser->launchAsync(juce::FileBrowserComponent::openMode | mode,
                 [safe, completion = std::move(completion)](const juce::FileChooser& picker) mutable
                 {
                     const auto result = picker.getResult();
@@ -95,7 +101,8 @@ private:
             const auto status = result["status"].toString();
             const auto path = result["value"].toString();
             const auto file = status == "selected" && juce::File::isAbsolutePath(path) ? juce::File(path) : juce::File();
-            finish(file, (status != "selected" && status != "cancelled") || (status == "selected" && !file.existsAsFile()));
+            const auto valid = directoryMode ? file.isDirectory() : file.existsAsFile();
+            finish(file, status != "cancelled" && !valid);
             return;
         }
         native.serviceForegroundRequest();
@@ -112,12 +119,14 @@ private:
         stopTimer(); native.close(); pending = false;
         auto callback = std::move(onComplete);
         auto error = std::move(onError);
-        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<VideoFileChooser>(this), callback = std::move(callback), error = std::move(error), file, failed]() mutable
+        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<VideoFileChooser>(this), callback = std::move(callback), error = std::move(error), file, failed, folderPicker = directoryMode]() mutable
         {
             if (!safe || !safe->owner) return;
             if (failed) {
-                juce::Logger::writeToLog("Native video selector failed; existing video retained");
-                if (error) error(juce::String::fromUTF8(safe->sf2Mode ? "无法打开音源选择窗口，请重试。原音源保持不变。" : "无法打开视频选择窗口，请重试。原视频保持不变。"));
+                juce::Logger::writeToLog(folderPicker ? "Native recording folder selector failed"
+                                                     : "Native video selector failed; existing video retained");
+                if (error) error(juce::String::fromUTF8(folderPicker ? "无法打开录制目录选择窗口，请重试。"
+                    : safe->sf2Mode ? "无法打开音源选择窗口，请重试。原音源保持不变。" : "无法打开视频选择窗口，请重试。原视频保持不变。"));
             } else if (callback) callback(file);
         });
     }
@@ -125,6 +134,7 @@ private:
     juce::Component::SafePointer<juce::Component> owner;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::File lastFolder;
+    bool directoryMode = false;
     bool pending = false;
     bool sf2Mode = false;
 };

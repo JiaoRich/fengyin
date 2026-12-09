@@ -294,7 +294,7 @@ private:
     VideoFileChooser webVideoChooser { *this };
     std::unique_ptr<juce::FileChooser> pluginFolderChooser;
     std::unique_ptr<juce::FileChooser> recordingFolderChooser;
-    std::unique_ptr<juce::FileChooser> recordingLocationChooser;
+    VideoFileChooser recordingLocationChooser { *this };
     bool checkingRecordingLocation = false;
     juce::File webVideoFile;
     int webVideoGeneration = 0;

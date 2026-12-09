@@ -100,7 +100,7 @@ public:
         redirectPending = false;
         searchSession = false;
         allowDouyinVerification = false;
-        watchInPagePlayback = false;
+        watchSearchPage = false;
         stopTimer();
         setVisible(false);
         stop();
@@ -111,6 +111,16 @@ public:
     {
         if (isOfficialPage(url))
         {
+            if (activeRequest != 0 && url != "about:blank")
+            {
+                juce::Logger::writeToLog("Online score navigation " + juce::String(activeRequest)
+                    + " host=" + juce::URL(url).getDomain());
+                if (navigationPending && !navigationStarted)
+                {
+                    navigationStarted = true;
+                    report("onlineScoreNavigation", object({{"request", activeRequest}}));
+                }
+            }
             const auto player = searchSession ? officialPlayerFor(url) : String();
             if (player.isEmpty()) return true;
             redirectPending = true;
@@ -146,7 +156,9 @@ public:
         const bool resultPage = url.startsWith("https://search.bilibili.com/video") || douyinSearch;
         playingPage = searchSession && (url.startsWith("https://player.bilibili.com/player.html")
             || url.startsWith("https://open.douyin.com/player/video"));
-        watchInPagePlayback = searchSession && douyinSearch;
+        watchSearchPage = searchSession && douyinSearch;
+        juce::Logger::writeToLog("Online score document " + juce::String(activeRequest)
+            + " host=" + juce::URL(url).getDomain());
         verificationPage = false;
         incompletePage = false;
         incompleteChecks = 0;
@@ -156,7 +168,10 @@ public:
         if (playingPage)
             startPlayerWhenReady(generation, 0);
         else if (searchSession && resultPage)
+        {
+            if (!douyinSearch) timerCallback();
             focusResults(generation, 0);
+        }
     }
 
     bool pageLoadHadNetworkError(const String& error) override
@@ -171,10 +186,10 @@ private:
     {
         navigationPending = false;
         failedToLoad = true;
-        watchInPagePlayback = false;
+        watchSearchPage = false;
         stopTimer();
         setVisible(false);
-        juce::Logger::writeToLog("Online score navigation failed: " + error);
+        juce::Logger::writeToLog("Online score failure " + juce::String(activeRequest) + " " + error);
         report("onlineScorePage", object({{"request", activeRequest}, {"ready", false}, {"message", message}}));
     }
 
@@ -186,7 +201,7 @@ private:
 
     void updatePlaybackTimer()
     {
-        if (watchInPagePlayback && isShowing()) startTimer(650);
+        if (watchSearchPage && isShowing()) startTimer(650);
         else stopTimer();
     }
 
@@ -196,12 +211,17 @@ private:
         playbackCheckInFlight = true;
         const auto token = generation;
         const auto safe = juce::Component::SafePointer<Browser>(this);
-        evaluateJavascript(
-            "location.hostname!=='www.douyin.com' ? '' : "
-            "(/\\u9a8c\\u8bc1\\u7801|\\u5b89\\u5168\\u9a8c\\u8bc1/.test(document.title) ? 'verification' : "
-            "(new URL(location.href).searchParams.has('modal_id') ? location.href : "
-            "(!document.title && !document.querySelector('a[href*=\"/video/\"], [data-e2e=\"search-result\"]')"
-            " ? 'incomplete' : '')))",
+        evaluateJavascript(R"JS(
+            (() => {
+                const douyin = location.hostname === 'www.douyin.com';
+                if (!douyin && location.hostname !== 'search.bilibili.com') return '';
+                if (/验证码|安全验证|captcha/iu.test(document.title)) return 'verification';
+                if (!douyin) return '';
+                if (new URL(location.href).searchParams.has('modal_id')) return location.href;
+                return !document.title && !document.querySelector('a[href*="/video/"], [data-e2e="search-result"]')
+                    ? 'incomplete' : '';
+            })()
+        )JS",
             [safe, token](EvaluationResult result)
             {
                 if (safe == nullptr) return;
@@ -222,6 +242,9 @@ private:
                 if (verification == safe->verificationPage && incomplete == safe->incompletePage) return;
                 safe->verificationPage = verification;
                 safe->incompletePage = incomplete;
+                if (verification || incomplete) juce::Logger::writeToLog(
+                    "Online score page " + juce::String(safe->activeRequest)
+                    + (verification ? " requires site verification" : " remains incomplete"));
                 safe->report("onlineScorePage", object({{"request", safe->activeRequest}, {"ready", true}, {"verification", verification},
                                                        {"incomplete", incomplete}}));
             });
@@ -249,16 +272,21 @@ private:
         const auto token = ++generation;
         redirectPending = false;
         navigationPending = true;
+        navigationStarted = false;
         failedToLoad = false;
         playbackCheckInFlight = false;
-        watchInPagePlayback = false;
+        watchSearchPage = false;
         verificationPage = false;
         stopTimer();
         const auto safe = juce::Component::SafePointer<Browser>(this);
         juce::Timer::callAfterDelay(16000, [safe, token]
         {
-            if (safe != nullptr && safe->generation == token && safe->navigationPending)
-                safe->fail("no navigation completion", String::fromUTF8("网页加载超时，请重试。"));
+            if (safe == nullptr || safe->generation != token || !safe->navigationPending) return;
+            if (safe->navigationStarted)
+                safe->fail("site navigation timed out", String::fromUTF8("网站加载超时，请重试。"));
+            else
+                safe->fail("embedded browser did not start navigation",
+                           String::fromUTF8("内嵌网页启动超时，请重试。"));
         });
        #if JUCE_MAC
         // JUCE's macOS request constructor escapes an already escaped URL.
@@ -357,11 +385,12 @@ private:
     int generation = 0;
     int activeRequest = 0;
     bool navigationPending = false;
+    bool navigationStarted = false;
     bool redirectPending = false;
     bool searchSession = false;
     bool allowDouyinVerification = false;
     bool playingPage = false;
-    bool watchInPagePlayback = false;
+    bool watchSearchPage = false;
     bool verificationPage = false;
     bool incompletePage = false;
     int incompleteChecks = 0;

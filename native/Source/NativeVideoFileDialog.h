@@ -69,7 +69,8 @@ inline LRESULT CALLBACK dialogSubclass(HWND window, UINT message, WPARAM wParam,
 class Events final : public IFileDialogEvents
 {
 public:
-    Events(juce::File directory, RECT bounds, DWORD host) : folder(std::move(directory)), ownerBounds(bounds), hostPid(host) {}
+    Events(juce::File directory, RECT bounds, DWORD host, bool selectFolder)
+        : folder(std::move(directory)), ownerBounds(bounds), hostPid(host), directoryMode(selectFolder) {}
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** result) override
     {
         if (result == nullptr) return E_POINTER;
@@ -86,12 +87,12 @@ public:
         if (FAILED(dialog->GetResult(&item)) || FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &text))) return S_FALSE;
         const juce::File selected {juce::String(text)};
         CoTaskMemFree(text);
-        if (!selected.existsAsFile()) return S_FALSE;
+        if (directoryMode ? !selected.isDirectory() : !selected.existsAsFile()) return S_FALSE;
         // GetResult is explicitly supported here by Microsoft. Publish before
         // Show/EndDialog reactivates other windows: that closing path stalled
         // in the Honor dump and must never gate the main process's callback.
         accepted = writePacket(folder.getChildFile("result.json"), packet("selected", selected.getFullPathName()));
-        if (!accepted) MessageBoxW(nullptr, L"无法返回所选文件，请重试或取消。", L"选择伴奏视频", MB_OK | MB_ICONWARNING);
+        if (!accepted) MessageBoxW(nullptr, L"无法返回所选文件，请重试或取消。", directoryMode ? L"选择录制保存文件夹" : L"选择伴奏视频", MB_OK | MB_ICONWARNING);
         return accepted ? S_OK : S_FALSE;
     }
     HRESULT STDMETHODCALLTYPE OnFolderChange(IFileDialog* dialog) override { return publishWindow(dialog); }
@@ -108,6 +109,7 @@ private:
     juce::File folder;
     RECT ownerBounds {};
     DWORD hostPid = 0;
+    bool directoryMode = false;
     bool published = false;
     HRESULT publishWindow(IFileDialog* dialog)
     {
@@ -150,22 +152,38 @@ inline int runNativeVideoFileDialog(const juce::File& folder)
         if (FAILED(hr)) return hr;
         FILEOPENDIALOGOPTIONS options {};
         if (FAILED(hr = dialog->GetOptions(&options))) return hr;
-        if (FAILED(hr = dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR))) return hr;
-        const bool sf2 = request["kind"].toString() == "sf2";
-        const COMDLG_FILTERSPEC videoFilters[] {{L"视频文件", L"*.mp4;*.mov;*.m4v;*.avi;*.mkv;*.webm"}, {L"所有文件", L"*.*"}};
-        const COMDLG_FILTERSPEC sf2Filters[] {{L"SF2 音源文件", L"*.sf2"}};
-        if (FAILED(hr = dialog->SetFileTypes(sf2 ? 1 : 2, sf2 ? sf2Filters : videoFilters))) return hr;
-        dialog->SetTitle(sf2 ? L"选择 SF2 音源文件" : L"选择伴奏视频");
-        // A stable client GUID lets Windows remember the actual last visited
-        // place across releases, including its localized Known Folder names.
+        const auto kind = request["kind"].toString();
+        const bool sf2 = kind == "sf2";
+        const bool directoryMode = kind == "recording-folder";
+        const auto mode = directoryMode ? FOS_PICKFOLDERS : FOS_FILEMUSTEXIST;
+        if (FAILED(hr = dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR | mode))) return hr;
+
+        if (!directoryMode)
+        {
+            const COMDLG_FILTERSPEC videoFilters[] {{L"视频文件", L"*.mp4;*.mov;*.m4v;*.avi;*.mkv;*.webm"}, {L"所有文件", L"*.*"}};
+            const COMDLG_FILTERSPEC sf2Filters[] {{L"SF2 音源文件", L"*.sf2"}};
+            if (FAILED(hr = dialog->SetFileTypes(sf2 ? 1 : 2, sf2 ? sf2Filters : videoFilters))) return hr;
+        }
+        dialog->SetTitle(directoryMode ? L"选择录制保存文件夹" : sf2 ? L"选择 SF2 音源文件" : L"选择伴奏视频");
+        // Separate Shell history for each picker.
         const GUID client {0x24dc16ba, 0xa5b8, 0x4c8b, {0xba,0xac,0x01,0x85,0x60,0x67,0x24,0x9f}};
         const GUID sf2Client {0x2c69b1d8, 0x4826, 0x47fd, {0xa2,0x11,0x43,0x76,0x54,0x11,0x07,0x69}};
-        dialog->SetClientGuid(sf2 ? sf2Client : client);
-        Microsoft::WRL::ComPtr<IShellItem> movies;
-        if (SUCCEEDED(SHCreateItemInKnownFolder(sf2 ? FOLDERID_Documents : FOLDERID_Videos, 0, nullptr, IID_PPV_ARGS(&movies)))) dialog->SetDefaultFolder(movies.Get());
+        const GUID recordingClient {0xecae7bac, 0x197f, 0x4c38, {0x8c,0xa5,0x88,0x49,0xd7,0xef,0x2e,0x54}};
+        dialog->SetClientGuid(directoryMode ? recordingClient : sf2 ? sf2Client : client);
+        Microsoft::WRL::ComPtr<IShellItem> defaultFolder;
+        const auto& knownFolder = sf2 || directoryMode ? FOLDERID_Documents : FOLDERID_Videos;
+        if (SUCCEEDED(SHCreateItemInKnownFolder(knownFolder, 0, nullptr, IID_PPV_ARGS(&defaultFolder))))
+            dialog->SetDefaultFolder(defaultFolder.Get());
+        if (directoryMode)
+        {
+            Microsoft::WRL::ComPtr<IShellItem> initialFolder;
+            const auto path = request["initial"].toString();
+            if (path.isNotEmpty() && SUCCEEDED(SHCreateItemFromParsingName(path.toWideCharPointer(), nullptr, IID_PPV_ARGS(&initialFolder))))
+                dialog->SetFolder(initialFolder.Get());
+        }
         RECT bounds {int(request["left"]), int(request["top"]), int(request["right"]), int(request["bottom"])};
         Microsoft::WRL::ComPtr<videoDialog::Events> events;
-        events.Attach(new videoDialog::Events(folder, bounds, static_cast<DWORD>(static_cast<juce::int64>(request["hostPid"]))));
+        events.Attach(new videoDialog::Events(folder, bounds, static_cast<DWORD>(static_cast<juce::int64>(request["hostPid"])), directoryMode));
         DWORD cookie = 0;
         if (FAILED(hr = dialog->Advise(events.Get(), &cookie))) return hr;
         // NULL is intentional, not GetActiveWindow or the host HWND. There is
@@ -186,7 +204,7 @@ class NativeVideoDialogSession final
 public:
     explicit NativeVideoDialogSession(juce::File helper = {}) : helperExecutable(std::move(helper)) {}
     ~NativeVideoDialogSession() { close(); }
-    bool start(RECT bounds, bool sf2 = false)
+    bool start(RECT bounds, bool sf2 = false, const juce::File& initialFolder = {})
     {
         close();
         directory = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("FengYin-video-picker-" + juce::Uuid().toString());
@@ -195,7 +213,13 @@ public:
         request->setProperty("left", int(bounds.left)); request->setProperty("top", int(bounds.top));
         request->setProperty("right", int(bounds.right)); request->setProperty("bottom", int(bounds.bottom));
         request->setProperty("hostPid", static_cast<juce::int64>(GetCurrentProcessId()));
-        if (sf2) request->setProperty("kind", "sf2");
+        if (initialFolder != juce::File())
+        {
+            request->setProperty("kind", "recording-folder");
+            request->setProperty("initial", initialFolder.getFullPathName());
+        }
+        else if (sf2)
+            request->setProperty("kind", "sf2");
         if (!videoDialog::writePacket(directory.getChildFile("request.json"), juce::var(request.release()))) { close(); return false; }
         job = CreateJobObjectW(nullptr, nullptr);
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits {};

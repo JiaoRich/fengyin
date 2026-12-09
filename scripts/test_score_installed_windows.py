@@ -1,126 +1,251 @@
-"""Drive the installed app and its isolated Windows WebView2 through score search."""
+"""Check the installed Windows accompaniment and recording location workflows."""
 import json
 import os
 from pathlib import Path
-import subprocess
+import re
 import sys
-from urllib.request import urlopen
+from xml.etree import ElementTree
 
 from playwright.sync_api import sync_playwright
-from test_release_catalogue_windows import until
+from pywinauto.keyboard import send_keys
+
+from test_release_catalogue_windows import AppWindow, until
 
 
-def browser_endpoint(profile):
-    for port_file in (profile / "EBWebView" / "DevToolsActivePort", profile / "DevToolsActivePort"):
+SONGS = [
+    "我爱你中国", "中国人", "爱我中华", "暗香 [♭E调]", "长音 1＝♭E",
+    "红河谷 调性为D", "橄榄树 F#m调", "绒花 KEY: Bb major",
+    "茉莉花（降B调）", "未命名练习", "A股之歌", "AB调音演示",
+]
+
+
+class ScoreAppWindow(AppWindow):
+    def document(self):
+        if self.process.poll() is not None:
+            raise AssertionError(f"Application exited with {self.process.returncode}")
+        for window in self.desktop.windows(process=self.process.pid, visible_only=True):
+            for node in window.descendants(control_type="Document"):
+                if (node.element_info.automation_id == "RootWebArea"
+                        and "电吹管演奏工作站" in node.window_text()):
+                    return node
+        return super().document()
+
+
+def show_performance(app):
+    def play_button():
+        return next((button for button in app.document().descendants(control_type="Button")
+                     if button.window_text().replace("◉", "").strip() == "开始演奏"), None)
+    app.press(until("left navigation to performance", play_button))
+    app.control("在线伴奏")
+
+
+def open_performance(app):
+    app.open_catalogue()
+    normal = app.matching("普通模式")
+    if normal:
+        app.press(normal[0])
+    show_performance(app)
+
+
+def check_live_navigation(app, log_file):
+    # Inspect the shipping native browser through the real GUI. A cloud
+    # runner can be challenged by the site. In either case require proof the
+    # browser started navigating plus an explicit terminal result.
+    start_at = log_file.stat().st_size
+    query = app.control(auto_id="score-query", role="Edit")
+    query.set_focus()
+    send_keys("暗香{ENTER}", pause=.1)
+    states = {}
+    for source, text, host in [("douyin", "抖音", "www.douyin.com"),
+                               ("bili", "B站", "search.bilibili.com")]:
+        if source == "bili":
+            app.click(text)
+        def navigate():
+            with log_file.open("rb") as stream:
+                stream.seek(start_at)
+                log = stream.read().decode("utf-8", errors="replace")
+            request_ids = re.findall(rf"Online score request (\d+) kind=siteSearch site={source}\b", log)
+            if not request_ids:
+                return None
+            request = request_ids[-1]
+            if f"Online score navigation {request} host={host}" not in log:
+                return None
+            document = re.search(rf"Online score document {request} host=([^\s]+)", log)
+            failure = re.search(rf"Online score failure {request} ([^\r\n]+)", log)
+            if document:
+                return {"navigationStarted": True, "documentHost": document.group(1)}
+            if failure:
+                return {"navigationStarted": True, "networkOrSiteFailure": failure.group(1)}
+            return None
+        # The page has its own timeout. Missing native navigation is a failure.
+        states[source] = until("official navigation and outcome for " + text, navigate, 45)
+    until("search loading status cleared", lambda: not app.matching("正在打开站内搜索…", role="Text"), 10)
+    return states
+
+
+def choose_recording_location(app, location, settings, require_top=True):
+    app.click("高级设置")
+    change = app.control("更改录制保存位置")
+    if require_top:
+        assert change.rectangle().top < app.document().rectangle().bottom, "Location must be visible on opening settings"
+    change.click_input()
+
+    def chooser():
+        return next((window for window in app.desktop.windows(visible_only=True)
+                     if window.window_text() == "选择录制保存文件夹"), None)
+
+    dialog = until("native folder chooser", chooser)
+    dialog.set_focus()
+    send_keys("%d", pause=.1)
+    send_keys("^a" + str(location) + "{ENTER}", with_spaces=True, pause=.02)
+    def accept_button():
+        return next((button for button in dialog.descendants(control_type="Button")
+                     if button.element_info.automation_id == "1"
+                     or button.window_text() in ("Select Folder", "选择文件夹")), None)
+    app.press(until("select folder button", accept_button))
+
+    def saved_path():
+        if settings.exists():
+            try:
+                return ElementTree.parse(settings).find("./VALUE[@name='recordingLocation']").attrib.get("val")
+            except (ElementTree.ParseError, AttributeError):
+                pass
+        return None
+
+    until("persistent selected recording location", lambda: saved_path() == str(location), 25)
+    for folder in ("录音文件", "录屏文件", "临时文件"):
+        assert (location / folder).is_dir()
+    app.control(str(location), role="Text")
+
+
+def installed_web_assets(profile):
+    # Browser checks run on the exact UI files extracted by the newly
+    # installed executable. Simulated callbacks cover otherwise unreliable
+    # networking paths without reporting public-site playback as a pass.
+    file = profile / "web-runtime" / "prototype" / "index.html"
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="msedge", headless=True)
         try:
-            port = int(port_file.read_text().splitlines()[0])
-            with urlopen(f"http://127.0.0.1:{port}/json/version", timeout=1) as response:
-                return json.load(response)["webSocketDebuggerUrl"]
-        except (IndexError, OSError, ValueError):
-            pass
-    return None
-
-
-def app_page(browser, selector):
-    for context in browser.contexts:
-        for page in context.pages:
-            if page.locator(selector).count():
-                return page
-    return None
+            page = browser.new_page(viewport={"width": 800, "height": 600})
+            page.add_init_script("""
+              const listeners = new Map();
+              window.fixtureEvents = [];
+              window.fixtureReply = (event, data) => {
+                for (const listener of listeners.get(event) || []) listener(data);
+              };
+              window.__JUCE__ = {
+                initialisationData: {onlineScoreDemo:[true],scoreVoiceInput:[true]},
+                backend: {
+                  addEventListener(event, f) {
+                    if (!listeners.has(event)) listeners.set(event, []);
+                    listeners.get(event).push(f);
+                  },
+                  removeEventListener() {},
+                  emitEvent(event, data) { window.fixtureEvents.push({event, data}); }
+                }
+              };
+            """)
+            page.goto(file.as_uri())
+            field = page.locator("#score-query")
+            page.locator("#score-local-tab").click()
+            page.evaluate("""songs=>window.fixtureReply('scoreLibraryState',{
+              status:'ready',revision:1,directory:'D:/score-test',
+              entries:songs.map((name,id)=>({name,id:String(id),favorite:false}))
+            })""", SONGS)
+            page.locator('#score-local-start-actions [data-library-view="library"]').click()
+            titles = page.locator(".score-track-title")
+            letters = page.locator("#score-letter-picker")
+            prefix = ""
+            for letter in "AWANZG":
+                letters.get_by_role("button", name=letter, exact=True).click()
+                prefix += letter
+                assert field.input_value() == prefix
+            assert titles.all_text_contents() == ["我爱你中国"]
+            for initials in ("wAnZg", "nzg"):
+                field.fill(initials)
+                assert titles.all_text_contents() == ["我爱你中国"]
+            field.fill("")
+            key = page.locator("#score-library-key")
+            for value, expected in [
+                ("E♭", {"暗香 [♭E调]", "长音 1＝♭E"}), ("D", {"红河谷 调性为D"}),
+                ("F♯m", {"橄榄树 F#m调"}), ("B♭", {"绒花 KEY: Bb major", "茉莉花（降B调）"}),
+            ]:
+                key.select_option(value)
+                assert set(titles.all_text_contents()) == expected
+            key.select_option("unmarked")
+            assert set(titles.all_text_contents()) == {"我爱你中国", "中国人", "爱我中华", "未命名练习", "A股之歌", "AB调音演示"}
+            page.locator("#score-online-tab").click()
+            page.evaluate("""() => {
+              const later = window.setTimeout;
+              window.setTimeout=(callback,delay,...args)=>{
+                if(delay===20000) window.forceScoreTimeout=callback;
+                return later(callback,delay,...args);
+              };
+            }""")
+            field.fill("暗香")
+            field.press("Enter")
+            request = page.evaluate("window.fixtureEvents.findLast(x=>x.event==='onlineScoreRequest').data")
+            assert request["viewport"]["height"] >= 100
+            page.evaluate("() => window.forceScoreTimeout()")
+            assert page.locator("#score-site-notice-text").inner_text() == "内嵌网页启动超时，请重试。"
+            page.locator("#score-site-retry").click()
+            request = page.evaluate("window.fixtureEvents.findLast(x=>x.event==='onlineScoreRequest').data.request")
+            page.evaluate("id=>window.fixtureReply('onlineScoreNavigation',{request:id})", request)
+            page.evaluate("() => window.forceScoreTimeout()")
+            assert page.locator("#score-site-notice-text").inner_text() == "网站加载超时，请重试。"
+            page.evaluate("id=>window.fixtureReply('onlineScorePage',{request:id,ready:true})", request)
+            assert page.locator("#score-site-status").inner_text() == ""
+            assert not page.locator("#score-site-notice").is_visible()
+            ready = page.locator("#score-site-surface").get_attribute("aria-busy")
+            assert ready is None
+        finally:
+            browser.close()
 
 
 def run(exe, dest):
     assert os.environ.get("GITHUB_ACTIONS") == "true"
     dest.mkdir(parents=True, exist_ok=True)
     profile = Path(os.environ["APPDATA"]) / "FengYin"
-    catalogue = profile / "score-library-demo.json"
-    saved_settings = catalogue.read_bytes() if catalogue.exists() else None
-    folder = dest / "fixture"
-    folder.mkdir(exist_ok=True)
-    names = ["我爱你中国", "中国人", "爱我中华", "暗香", "茉莉花"]
-    for name in names:
-        (folder / f"{name}.mp4").touch()
-    catalogue.write_text(json.dumps({"directory": str(folder), "favorites": []}), encoding="utf-8")
-    env = dict(os.environ, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=0")
-    process = subprocess.Popen([str(exe)], cwd=exe.parent, env=env)
+    log = profile / "plugin-host.log"
+    settings = profile / "performance-controls.xml"
+    saved_settings = settings.read_bytes() if settings.exists() else None
+    location = dest / "recording-path-check"
+    location.mkdir(exist_ok=True)
     try:
-        with sync_playwright() as playwright:
-            main = playwright.chromium.connect_over_cdp(until(
-                "main WebView2 endpoint", lambda: browser_endpoint(profile / "WebView2"), 60))
-            page = until("FengYin accompaniment controls", lambda: app_page(main, "#score-query"))
-            query = page.locator("#score-query")
-            for prompt in ("暂不引导", "开始1小时完整试用"):
-                button = page.get_by_role("button", name=prompt, exact=True)
-                if button.is_visible():
-                    button.click()
-            page.locator("#score-local-tab").click()
-            page.locator('#score-local-start-actions [data-library-view="library"]').click()
-            titles = page.locator(".score-track-title")
-            titles.filter(has_text="我爱你中国").wait_for()
-            letters = page.locator("#score-letter-picker")
-            prefix = ""
-            for letter in "AWANZG":
-                letters.get_by_role("button", name=letter, exact=True).click()
-                prefix += letter
-                assert query.input_value() == prefix
-            assert titles.all_text_contents() == ["我爱你中国"]
-            query.fill("wAnZg")
-            assert titles.all_text_contents() == ["我爱你中国"]
-            query.fill("nzg")
-            assert titles.all_text_contents() == ["我爱你中国"]
+        app = ScoreAppWindow(exe, exe.parent)
+        try:
+            open_performance(app)
+            choose_recording_location(app, location, settings)
+            show_performance(app)
+            navigation = check_live_navigation(app, log)
+            app.close()
+        finally:
+            app.cleanup()
 
-            page.locator("#score-online-tab").click()
-            query.fill("暗香")
-            query.press("Enter")
-            score = playwright.chromium.connect_over_cdp(until(
-                "separate online WebView2 endpoint",
-                lambda: browser_endpoint(profile / "online-score-demo-profile"), 60))
-            score_page = until("online WebView2 page", lambda: next(
-                (tab for ctx in score.contexts for tab in ctx.pages), None))
+        app = ScoreAppWindow(exe, exe.parent)
+        try:
+            open_performance(app)
+            app.click("高级设置")
+            app.control(str(location), role="Text")
+            app.close()
+        finally:
+            app.cleanup()
 
-            # The official hosts can challenge datacenter IPs. Intercept the
-            # next two ordinary navigations to test the actual WebView, native
-            # viewport and navigation bridge deterministically.
-            score_context = score_page.context
-            hits = []
-            def official_fixture(route):
-                url = route.request.url
-                hits.append(url)
-                if "player.bilibili.com/" in url or "open.douyin.com/" in url:
-                    html = "<title>Score Player Fixture</title><main>Score Player Fixture</main>"
-                else:
-                    target = ("https://www.bilibili.com/video/BV1xx411c7H3" if "bilibili.com/" in url
-                              else "https://www.douyin.com/video/7480000000000000000")
-                    html = ('<title>Online Score Fixture</title><main>Online Score Fixture</main>'
-                            f'<a href="{target}" style="display:block;width:140px;height:64px">Play dynamic score</a>')
-                route.fulfill(status=200, content_type="text/html; charset=utf-8", body=html)
-
-            for origin in ("https://search.bilibili.com/**", "https://www.douyin.com/**",
-                           "https://player.bilibili.com/**", "https://open.douyin.com/**"):
-                score_context.route(origin, official_fixture)
-            for site, domain in (("bili", "search.bilibili.com"), ("douyin", "www.douyin.com")):
-                page.locator(f'[data-score-site="{site}"]').click()
-                until(f"{site} search navigation", lambda: any(f"https://{domain}/" in url for url in hits))
-                score_page.get_by_text("Online Score Fixture", exact=True).wait_for()
-                page.wait_for_function("document.querySelector('#score-site-surface').getBoundingClientRect().height >= 100")
-                assert not score_page.evaluate("typeof window.__JUCE__?.backend?.emitEvent === 'function'")
-                score_page.get_by_role("link", name="Play dynamic score").click()
-                score_page.get_by_text("Score Player Fixture", exact=True).wait_for()
-                page.locator("#score-site-return").click()
-                score_page.get_by_text("Online Score Fixture", exact=True).wait_for()
-
-            (dest / "result.json").write_text(json.dumps({
-                "continuousInitials": True, "twoSiteWebView2NavigationWithFixtures": True,
-                "nativeBridgeIsolated": True, "realSitePlaybackAccepted": False, "microphoneAccepted": False,
-            }, indent=2), encoding="utf-8")
+        installed_web_assets(profile)
+        result = {
+            "recordingFolderChooserAndRestart": True, "continuousInitials": True,
+            "musicalKeyFiltering": True, "onlineLoadingStates": True, "liveNavigation": navigation,
+            "realSitePlaybackAccepted": False, "microphoneAccepted": False,
+        }
+        (dest / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(result, flush=True)
     finally:
-        if process.poll() is None:
-            process.terminate()
-            process.wait(timeout=20)
+        # This is a disposable test account. Restore the initial preferences so
+        # the extra installed-app check does not affect other release checks.
         if saved_settings is None:
-            catalogue.unlink(missing_ok=True)
+            settings.unlink(missing_ok=True)
         else:
-            catalogue.write_bytes(saved_settings)
+            settings.write_bytes(saved_settings)
 
 
 if __name__ == "__main__":

@@ -1218,7 +1218,16 @@ void MainComponent::handleOnlineScoreRequest(juce::var payload)
     const auto url = kind == "login" ? fengyin::score_demo::loginUrl(source)
                       : kind == "siteSearch" ? fengyin::score_demo::siteSearchUrl(source, payload.getProperty("query", "").toString())
                       : juce::String();
-    if (url.isEmpty()) return;
+    const auto request = static_cast<int>(payload.getProperty("request", 0));
+    if (request <= 0) return;
+    if (url.isEmpty())
+    {
+        if (webInterface) webInterface->emitEventIfBrowserIsVisible("onlineScorePage",
+            fengyin::score_demo::object({{"request", request}, {"ready", false}, {"message", utf8("搜索内容无效，请重新输入。")}}));
+        return;
+    }
+    juce::Logger::writeToLog("Online score request " + juce::String(request)
+        + " kind=" + kind + " site=" + source);
     if (!onlineScoreBrowser)
     {
         onlineScoreBrowser = std::make_unique<fengyin::score_demo::Browser>(
@@ -1230,7 +1239,7 @@ void MainComponent::handleOnlineScoreRequest(juce::var payload)
     }
     onlineScoreRequested = true;
     updateOnlineScoreViewport(payload.getProperty("viewport", {}), true);
-    onlineScoreBrowser->open(url, kind == "siteSearch", static_cast<int>(payload.getProperty("request", 0)));
+    onlineScoreBrowser->open(url, kind == "siteSearch", request);
 }
 
 void MainComponent::sendScoreLibrary(const juce::String& status, const juce::String& message)
@@ -2447,6 +2456,7 @@ void MainComponent::timerCallback()
         state->setProperty("activePresetCustom", currentPresetIsCustom);
         state->setProperty("activePresetId", currentPresetId);
         state->setProperty("appVersion", JUCE_APPLICATION_VERSION_STRING);
+        state->setProperty("appBuild", FENGYIN_BUILD_REVISION);
         juce::String activeVariant;
         if (currentPresetIsCustom && currentPresetId.isNotEmpty()) activeVariant = "custom:" + currentPresetId;
         else
@@ -4828,20 +4838,16 @@ void MainComponent::showActivationDialog()
 
 void MainComponent::chooseRecordingLocation()
 {
-    if (recordingLocationChooser || checkingRecordingLocation || windowRecorder.busy() || recorder.isRecording())
+    if (recordingLocationChooser.isPending() || checkingRecordingLocation || windowRecorder.busy() || recorder.isRecording())
         return;
 
     auto start = fengyin::RecordingPaths::root();
     if (!start.isDirectory()) start = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
-    recordingLocationChooser = std::make_unique<juce::FileChooser>(utf8("选择录制保存文件夹"), start);
     const auto safe = juce::Component::SafePointer<MainComponent>(this);
-    recordingLocationChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
-        [safe](const juce::FileChooser& chooser)
+    recordingLocationChooser.open(
+        [safe](juce::File selected)
         {
-            if (!safe) return;
-            const auto selected = chooser.getResult();
-            juce::MessageManager::callAsync([safe] { if (safe) safe->recordingLocationChooser.reset(); });
-            if (selected == juce::File() || selected == fengyin::RecordingPaths::root()) return;
+            if (!safe || selected == juce::File() || selected == fengyin::RecordingPaths::root()) return;
             safe->checkingRecordingLocation = true;
             safe->lastWebStateAtMs = 0;
             juce::Thread::launch([safe, selected]
@@ -4882,7 +4888,11 @@ void MainComponent::chooseRecordingLocation()
                     notify(utf8("录制保存位置已更新"));
                 });
             });
-        });
+        },
+        [safe](const juce::String& message)
+        {
+            if (safe && safe->webInterface) safe->webInterface->emitEventIfBrowserIsVisible("editorResult", message);
+        }, start);
 }
 
 void MainComponent::resumeScreenRecording()

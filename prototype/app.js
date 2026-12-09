@@ -3132,7 +3132,10 @@ window.__JUCE__?.backend?.addEventListener('backendState', state => {
   if (state.machineCode) $('#machine-code').textContent = `本机识别码：${state.machineCode}`;
   if (state.appVersion) {
     const versionNode = document.querySelector('.prototype-note');
-    if (versionNode) versionNode.textContent = `风吟 ${state.appVersion} · 本地运行，不会保存或上传个人资料。`;
+    if (versionNode) {
+      const revision = /^[0-9a-f]{7,40}$/i.test(state.appBuild || '') ? ` · 构建 ${state.appBuild.slice(0,7)}` : '';
+      versionNode.textContent = `风吟 ${state.appVersion}${revision} · 本地运行，不会保存或上传个人资料。`;
+    }
   }
   recording = !!state.recording;
   recordingRequestPending=false;
@@ -4064,6 +4067,7 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
     let libraryScroll = 0;
     let requestCounter = 0;
     let onlineRequestCounter = 0;
+    let onlineWatchdog = 0;
     let pendingLocalPlay = 0;
     let autoplayGeneration = null;
     let manualSelection = false;
@@ -4204,15 +4208,29 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
       return window.pinyinPro.pinyin(title,{toneType:'none',type:'array',nonZh:'consecutive'}).join(' ');
     }
 
+    const keyNote = String.raw`([升降#♯♭]|b(?=[A-G]))?\s*([A-Ga-g])(?:\s*([升降#♯♭bB]))?`;
+    const keyQuality = String.raw`((?:自然|和声|旋律)?小调|大调|[mM]in(?:or)?|[mM]aj(?:or)?|m(?:调)?|调(?!音|节|整|试|制))`;
+    const keyEnd = String.raw`(?=$|[^A-Za-z0-9#♯♭])`;
+    const keyPatterns = [
+      new RegExp(String.raw`(?:调号|调性|原调|简谱调|伴奏调|演奏调|[Kk][Ee][Yy]\b)\s*(?:[:=]|为|是)?\s*${keyNote}\s*${keyQuality}?${keyEnd}`, 'u'),
+      new RegExp(String.raw`(?:\b1|\b[Dd][Oo])\s*[:=]\s*${keyNote}\s*${keyQuality}?${keyEnd}`, 'u'),
+      new RegExp(String.raw`(?<![A-Za-z0-9#♯♭])${keyNote}\s*${keyQuality}${keyEnd}`, 'u'),
+      new RegExp(String.raw`[[(【〔]\s*${keyNote}\s*${keyQuality}?\s*[\])】〕]`, 'u'),
+    ];
+
     function keyFor(name) {
-      const normalized = name.normalize('NFKC');
-      const marks = /([升降]?)\s*([A-G])\s*([#♯b♭]?)\s*(大调|小调|调)/iu.exec(normalized)
-        || /(?:1\s*=|[[(【])\s*([升降]?)\s*([A-G])\s*([#♯b♭]?)\s*(m)?(?=$|[\s)\]】·_-])/iu.exec(normalized);
-      if (!marks) return '';
-      const [,prefix,pitch,accidental,quality] = marks;
-      const sign = (prefix === '降' || /[b♭]/u.test(accidental)) ? '♭'
-        : (prefix === '升' || /[#♯]/u.test(accidental)) ? '♯' : '';
-      return `${pitch.toUpperCase()}${sign}${quality === '小调' || quality === 'm' ? 'm' : ''}`;
+      const normalized = name.normalize('NFKC').replace(/\p{Cf}/gu,'');
+      for (const pattern of keyPatterns) {
+        const match = pattern.exec(normalized);
+        if (!match) continue;
+        const [,prefix,pitch,suffix,mode=''] = match;
+        const signFor = mark => /[降♭bB]/u.test(mark || '') ? '♭' : /[升♯#]/u.test(mark || '') ? '♯' : '';
+        const before = signFor(prefix);
+        const after = signFor(suffix);
+        if (before && after && before !== after) continue;
+        return pitch.toUpperCase() + (before || after) + (/小调|^m(?:调|in(?:or)?)?$/i.test(mode) ? 'm' : '');
+      }
+      return '';
     }
 
     const normalizeName = name=>name.normalize('NFKC').toLocaleLowerCase('zh').replace(/[\p{P}\s]/gu,'');
@@ -4290,6 +4308,7 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
     }
 
     function stopOnline() {
+      clearTimeout(onlineWatchdog);
       setPlayerSize('small');
       setLoginMenu(false);
       playingSite = '';
@@ -4394,7 +4413,14 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
 
     function openOnlineViewport() {
       const viewport = onlineViewport();
+      const request = playerRequest.request;
       viewportKey = JSON.stringify(viewport);
+      clearTimeout(onlineWatchdog);
+      onlineWatchdog = setTimeout(()=>{
+        if (playerRequest?.request !== request) return;
+        const message = playerRequest.navigationStarted ? '网站加载超时，请重试。' : '内嵌网页启动超时，请重试。';
+        reportOnlinePage({request,ready:false,message});
+      },20000);
       nativeEvent('onlineScoreRequest',{...playerRequest,viewport});
     }
 
@@ -4679,10 +4705,15 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
     });
     libraryList.addEventListener('scroll',()=>{libraryScroll=libraryList.scrollTop;});
 
-    backend.addEventListener('onlineScorePage',result=>{
+    backend.addEventListener('onlineScoreNavigation',result=>{
+      if (playerRequest && result?.request === playerRequest.request) playerRequest.navigationStarted = true;
+    });
+    function reportOnlinePage(result) {
       if (!playerRequest || mode !== 'online' || result?.request !== playerRequest.request) return;
+      clearTimeout(onlineWatchdog);
       if (onlineView === 'results' && playerRequest.kind === 'siteSearch') {
         siteSurface.removeAttribute('aria-busy');
+        siteStatus.textContent = '';
         if (result?.playing === true) {
           const video = result.playerUrl || playingSite || 'current';
           if (video !== playingSite) setPlayerSize('small');
@@ -4695,9 +4726,8 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
         siteNotice.hidden = result?.ready && !result?.verification && !result?.incomplete;
         $('#score-site-notice-text').textContent = !result?.ready
           ? (result?.message || '页面暂时打不开，请重试。')
-          : result?.verification ? '抖音要求安全验证，可完成验证后重试。' : '结果暂未加载，可以重试。';
+          : result?.verification ? `${platform[playerRequest.source]}要求安全验证，请在网页内完成后重试。` : '结果暂未加载，可以重试。';
         if (!result?.ready) {
-          siteStatus.textContent = '';
           playerRequest.retry = true;
         } else if (playerRequest.retry) {
           playerRequest.retry = false;
@@ -4708,11 +4738,13 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
       }
       if (onlineView !== 'login') return;
       surface.removeAttribute('aria-busy');
+      playerStatus.textContent = '';
       if (!result?.ready) {
         stopOnline();
         playerStatus.textContent = result?.message || '这个页面暂时打不开，请返回重试。';
       }
-    });
+    }
+    backend.addEventListener('onlineScorePage',reportOnlinePage);
 
     backend.addEventListener('scoreLibraryState',state=>{
       const previousDirectory = library.directory;
