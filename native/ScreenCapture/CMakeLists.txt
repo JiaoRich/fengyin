@@ -14,7 +14,7 @@ if(WIN32)
     add_executable(FengYinScreenCaptureProbe main.cpp)
     target_compile_definitions(FengYinScreenCaptureProbe PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN WINVER=0x0A00 _WIN32_WINNT=0x0A00)
     target_compile_options(FengYinScreenCaptureProbe PRIVATE /utf-8 /EHsc /W4)
-    target_link_libraries(FengYinScreenCaptureProbe PRIVATE windowsapp d3d11 dxgi dxguid mfplat mfreadwrite mfuuid evr ole32 uuid avrt)
+    target_link_libraries(FengYinScreenCaptureProbe PRIVATE windowsapp d3d11 dxgi dxguid mfplat mfreadwrite mfuuid evr ole32 uuid avrt gdi32 user32)
     # Separate diagnostic target: neither installed nor linked to FengYin.
     add_test(NAME screen_capture_gpu_conversion COMMAND FengYinScreenCaptureProbe --gpu-selftest)
 endif()

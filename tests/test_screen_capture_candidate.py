@@ -14,7 +14,7 @@ class ScreenCaptureCandidate(unittest.TestCase):
         service = (ROOT / 'native/Source/WindowRecordingService.cpp').read_text(encoding='utf-8')
         self.assertNotIn('FengYinScreenCaptureProbe', service)
 
-    def test_no_full_frame_readback_or_software_fallback(self):
+    def test_hardware_path_preserves_gpu_surfaces_and_hardware_encoder(self):
         gpu = (ROOT / 'native/ScreenCapture/GpuVideo.h').read_text(encoding='utf-8')
         self.assertNotIn('D3D11_USAGE_STAGING', gpu)
         self.assertNotIn('context->Map(', gpu)

@@ -62,9 +62,9 @@ public:
         ComPtr<IMF2DBuffer> plane;checked(buffer.As(&plane));DWORD length=0;
         checked(plane->GetContiguousLength(&length));checked(buffer->SetCurrentLength(length));return buffer;
     }
-    void initialise(int w,int h,bool allowWarpForConversionTest=false){
+    void initialise(int w,int h,bool allowWarpForConversionTest=false,IDXGIAdapter* adapter=nullptr){
         sourceW=w;sourceH=h;output=canvas(w,h);
-        auto hr=D3D11CreateDevice(nullptr,D3D_DRIVER_TYPE_HARDWARE,nullptr,
+        auto hr=D3D11CreateDevice(adapter,adapter?D3D_DRIVER_TYPE_UNKNOWN:D3D_DRIVER_TYPE_HARDWARE,nullptr,
             D3D11_CREATE_DEVICE_BGRA_SUPPORT|D3D11_CREATE_DEVICE_VIDEO_SUPPORT,nullptr,0,D3D11_SDK_VERSION,&device,nullptr,&context);
         if(FAILED(hr)&&allowWarpForConversionTest)hr=D3D11CreateDevice(nullptr,D3D_DRIVER_TYPE_WARP,nullptr,
             D3D11_CREATE_DEVICE_BGRA_SUPPORT|D3D11_CREATE_DEVICE_VIDEO_SUPPORT,nullptr,0,D3D11_SDK_VERSION,&device,nullptr,&context);
@@ -133,7 +133,7 @@ public:
             encoder=SUCCEEDED(a->GetString(MFT_FRIENDLY_NAME_Attribute,name,256,&length))?winrt::to_string(name):"hardware encoder";
             break;
         }
-        if(!proven){writer.Reset();throw std::runtime_error("No confirmed GPU hardware H264 encoder; software fallback prohibited");}
+        if(!proven){writer.Reset();throw std::runtime_error("No confirmed GPU hardware H264 encoder");}
         checked(writer->BeginWriting());
     }
     void convert(ID3D11Texture2D* source,std::size_t slot){
@@ -150,16 +150,17 @@ public:
         if(slot==textures.size())throw std::runtime_error("Encoder retained all four GPU surfaces; recording stopped, not silently degraded");
         bool tracked=false;
         try{
-            health.observe(time);convert(source,slot);
+            convert(source,slot);
             ComPtr<IMFSample> sample;checked(MFCreateVideoSampleFromSurface(nullptr,&sample));
             auto buffer=surfaceBuffer(textures[slot].Get());
             checked(sample->AddBuffer(buffer.Get()));checked(sample->SetSampleTime(time));checked(sample->SetSampleDuration(second/fps));
             ComPtr<IMFTrackedSample> tracking;checked(sample.As(&tracking));
             ComPtr<IMFAsyncCallback> callback;callback.Attach(new Recycle(slots,slot));checked(tracking->SetAllocator(callback.Get(),nullptr));tracked=true;
             checked(writer->WriteSample(stream,sample.Get()));
+            health.observe(time);
         }catch(...){if(!tracked)slots->busy[slot].store(false);throw;}
     }
-    void close(){if(writer){auto hr=writer->Finalize();writer.Reset();checked(hr);}}
+    void close(){if(writer){auto hr=health.frames?writer->Finalize():S_OK;writer.Reset();checked(hr);}}
     ~GpuVideo(){try{close();}catch(...){}}
 };
 }

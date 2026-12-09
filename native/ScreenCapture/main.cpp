@@ -1,22 +1,13 @@
-#include "GpuVideo.h"
+#include "VideoCapture.h"
 #include "TimedAudio.h"
 #include "OfflineMux.h"
 #include "ExportWave.h"
 #include "../Source/RecordingLimits.h"
-#include <windows.graphics.capture.interop.h>
-#include <windows.graphics.directx.direct3d11.interop.h>
-#include <winrt/Windows.Foundation.h>
-#include <winrt/Windows.Graphics.Capture.h>
-#include <winrt/Windows.Graphics.DirectX.h>
-#include <winrt/Windows.Graphics.DirectX.Direct3D11.h>
 #include <fstream>
 #include <iostream>
 #include <vector>
 #include <cmath>
 using namespace fengyin::screen;
-using namespace winrt::Windows::Graphics::Capture;
-using namespace winrt::Windows::Graphics::DirectX;
-using namespace winrt::Windows::Graphics::DirectX::Direct3D11;
 
 static void status(const std::filesystem::path& folder,const std::string& value){
     const auto temporary=folder/L"state.tmp",target=folder/L"state.txt";
@@ -35,46 +26,62 @@ static void record(HWND hwnd,const std::filesystem::path& folder,HANDLE parent,i
     if(!IsWindow(hwnd))throw std::runtime_error("FengYin window is unavailable");
     const auto monitor=MonitorFromWindow(hwnd,MONITOR_DEFAULTTONEAREST);MONITORINFO info{};info.cbSize=sizeof(info);
     if(!GetMonitorInfoW(monitor,&info))throw std::runtime_error("Cannot find target monitor");
-    const int width=info.rcMonitor.right-info.rcMonitor.left,height=info.rcMonitor.bottom-info.rcMonitor.top;
-    // Deliberately full monitor, including taskbar: no taskbar special path.
-    GpuVideo gpu;gpu.initialise(width,height);gpu.open((folder/L"video.partial.mp4").wstring());
-    ComPtr<IDXGIDevice> dxgi;checked(gpu.getDevice()->QueryInterface(IID_PPV_ARGS(&dxgi)));
-    ComPtr<::IInspectable> inspect;checked(CreateDirect3D11DeviceFromDXGIDevice(dxgi.Get(),&inspect));
-    auto projected=winrt::com_ptr<::IInspectable>(inspect.Detach(),winrt::take_ownership_from_abi).as<IDirect3DDevice>();
-    auto factory=winrt::get_activation_factory<GraphicsCaptureItem,IGraphicsCaptureItemInterop>();GraphicsCaptureItem item{nullptr};
-    checked(factory->CreateForMonitor(monitor,winrt::guid_of<GraphicsCaptureItem>(),winrt::put_abi(item)));
-    auto pool=Direct3D11CaptureFramePool::CreateFreeThreaded(projected,DirectXPixelFormat::B8G8R8A8UIntNormalized,2,item.Size());
-    auto session=pool.CreateCaptureSession(item);
+    // Both backends record the physical or virtual monitor containing the window.
+    const auto cancelled=[&]{return std::filesystem::exists(folder/L"stop")||WaitForSingleObject(parent,0)!=WAIT_TIMEOUT;};
+    status(folder,"starting");
+    std::int64_t heldStamp=0;
+    const auto videoPath=folder/L"video.partial.mp4";
+    auto video=prepareVideo(monitor,info.rcMonitor,videoPath,cancelled,heldStamp);
+    if(!video){status(folder,"cancelled");return;}
+    const auto startCompatibilityAfterFailure=[&](const std::string& error){
+        auto failures=video->hardwareFailures+video->adapterName+": "+error;
+        // No submitted frame yet. Drop only this session's empty video and
+        // leave the timestamped audio running for the eventual alignment.
+        video.reset();
+        std::filesystem::remove(videoPath);
+        video=prepareCompatibility(info.rcMonitor,videoPath,std::move(failures));
+        heldStamp=qpc();
+    };
+
     auto audio=std::make_unique<TimedAudio>();audio->start(folder/L"audio.wav");
     auto deadline=qpc()+5*second;
-    while(!audio->firstQpc()){audio->checkError();if(qpc()>deadline)throw std::runtime_error("No timestamped speaker samples");Sleep(5);}
-    session.StartCapture();
-    Direct3D11CaptureFrame held{nullptr};std::int64_t heldStamp=0;std::uint64_t reusedFrames=0;
+    while(!audio->firstQpc()){
+        if(cancelled()){audio->stop();status(folder,"cancelled");return;}
+        audio->checkError();
+        if(qpc()>deadline)throw std::runtime_error("No timestamped speaker samples");
+        Sleep(5);
+    }
     std::int64_t beginQpc=0;
     if(armed){
-        // Only the control handshake changes: prepare existing resources while
-        // the announcement plays; retain at most one screen surface, keep PCM for
-        // the existing timestamp trim. No encoder/capture format changes.
-        status(folder,"starting");const auto limit=GetTickCount64()+30000;const auto firstFrameLimit=qpc()+8*second;bool announced=false;
+        // Preview already has a usable frame. Keep it fresh without encoding
+        // the announcement or performing compatibility readbacks during it.
+        status(folder,"ready");const auto limit=GetTickCount64()+30000;
         while(!std::filesystem::exists(folder/L"begin")){
-            audio->checkError();auto preparedFrame=pool.TryGetNextFrame();
-            if(preparedFrame){const auto size=preparedFrame.ContentSize();if(size.Width!=width||size.Height!=height)throw std::runtime_error("Display geometry changed while preparing");if(held)held.Close();held=std::move(preparedFrame);heldStamp=held.SystemRelativeTime().count();}
-            if(held&&!announced){status(folder,"ready");announced=true;}
-            if(!held&&qpc()>firstFrameLimit)throw std::runtime_error("No screen frames while preparing");
-            if(std::filesystem::exists(folder/L"stop")||WaitForSingleObject(parent,0)!=WAIT_TIMEOUT){if(held){held.Close();held=nullptr;}session.Close();pool.Close();audio->stop();gpu.close();status(folder,"cancelled");return;}
-            if(GetTickCount64()>limit)throw std::runtime_error("Recording preparation timed out");Sleep(5);
+            audio->checkError();
+            if(cancelled()){video->stopFrames();audio->stop();video->close();status(folder,"cancelled");return;}
+            if(video->isHardware()){
+                try {if(const auto frame=video->nextFrame())heldStamp=*frame;}
+                catch(const winrt::hresult_error& error){startCompatibilityAfterFailure(winrt::to_string(error.message()));}
+                catch(const std::exception& error){startCompatibilityAfterFailure(error.what());}
+            }
+            if(GetTickCount64()>limit)throw std::runtime_error("Recording preparation timed out");
+            Sleep(5);
         }
         beginQpc=qpc();
     }
     std::int64_t origin=0,lastFrame=0,next=0;auto checkAt=GetTickCount64()+1000;
-    std::int64_t maxNewFrameAge=0;bool newSurface=false;
+    std::int64_t maxNewFrameAge=0;
+    std::uint64_t reusedFrames=0;
     std::int64_t maxAcquire=0,maxSubmit=0;
     const auto writeMetrics=[&]{
         std::ofstream report(folder/L"metrics.txt");
-        report<<"encoder="<<gpu.encoder<<"\nframes="<<gpu.health.frames<<"\nlateIntervals="<<gpu.health.late
-              <<"\nmaxFrameGap100ns="<<gpu.health.maxGap<<"\nreusedSurfaceFrames="<<reusedFrames
+        report<<"backend="<<(video->isHardware()?"hardware":"compatibility")
+              <<"\nadapter="<<video->adapterName<<"\nframeRate="<<video->frameRate()
+              <<"\nhardwareAttempts="<<video->hardwareFailures
+              <<"\nencoder="<<video->encoder()<<"\nframes="<<video->health().frames<<"\nlateIntervals="<<video->health().late
+              <<"\nmaxFrameGap100ns="<<video->health().maxGap<<"\nreusedSurfaceFrames="<<reusedFrames
               <<"\nmaxNewFrameAge100ns="<<maxNewFrameAge<<"\nmaxAcquire100ns="<<maxAcquire
-              <<"\nmaxSubmit100ns="<<maxSubmit<<"\nqualityWarning="<<gpu.health.degraded()
+              <<"\nmaxSubmit100ns="<<maxSubmit<<"\nqualityWarning="<<video->health().degraded()
               <<"\nvideoFirstQpc="<<origin<<"\naudioFirstQpc="<<audio->firstQpc()
               <<"\naudioEndQpc="<<audio->endQpc()<<"\naudioFrames="<<audio->frames()<<"\n";
         report.flush();if(!report)throw std::runtime_error("Cannot save session metrics");
@@ -87,37 +94,37 @@ static void record(HWND hwnd,const std::filesystem::path& folder,HANDLE parent,i
     };
     status(folder,"starting");
     try{
-        deadline=qpc()+8*second;
         while(!stop()){
             audio->checkError();
             if(origin && qpc()<next){Sleep(1);continue;}
-            const auto acquireStarted=qpc();auto frame=pool.TryGetNextFrame();
-            if(frame){
-                for(int n=0;n<2;++n){auto newer=pool.TryGetNextFrame();if(!newer)break;frame.Close();frame=std::move(newer);}
-                const auto size=frame.ContentSize();
-                if(size.Width!=width||size.Height!=height)throw std::runtime_error("Display geometry changed; recording stopped");
-                const auto time=frame.SystemRelativeTime().count();
-                if(held)held.Close();held=std::move(frame);heldStamp=time;newSurface=true;
+            std::int64_t time=0,submitted=0;
+            try{
+                const auto acquireStarted=qpc();
+                const auto frame=video->nextFrame();
+                const auto now=qpc();
+                maxAcquire=std::max(maxAcquire,now-acquireStarted);
+                // WGC only updates on desktop changes. Reuse its last
+                // surface at the common pacing rate when the screen is still.
+                if(frame){
+                    heldStamp=*frame;
+                    maxNewFrameAge=std::max(maxNewFrameAge,now-heldStamp);
+                }else ++reusedFrames;
+                time=origin?now:std::max({heldStamp,beginQpc,audio->firstQpc()});
+                const auto submitStarted=qpc();
+                video->submit(origin?time-origin:0);
+                submitted=qpc();
+                maxSubmit=std::max(maxSubmit,submitted-submitStarted);
+            }catch(const winrt::hresult_error& error){
+                if(origin||!video->isHardware())throw;
+                startCompatibilityAfterFailure(winrt::to_string(error.message()));
+                continue;
+            }catch(const std::exception& error){
+                if(origin||!video->isHardware())throw;
+                startCompatibilityAfterFailure(error.what());
+                continue;
             }
-            const auto now=qpc();maxAcquire=std::max(maxAcquire,now-acquireStarted);
-            if(held&&now>=next){
-                    // WGC need not send unchanged desktop frames. Hold one
-                    // frame-pool lease. Report every reuse separately: lack of
-                    // a new surface alone does not prove the desktop was static.
-                    // The desktop may be static throughout the cue. Reuse its
-                    // one prepared surface at the actual start time, rather
-                    // than waiting forever for a post-cue desktop change.
-                    const auto time=origin?now:std::max(heldStamp,beginQpc);
-                    if(newSurface){maxNewFrameAge=std::max(maxNewFrameAge,now-heldStamp);}
-                    else ++reusedFrames;
-                    auto access=held.Surface().as<::Windows::Graphics::DirectX::Direct3D11::IDirect3DDxgiInterfaceAccess>();
-                    ComPtr<ID3D11Texture2D> texture;checked(access->GetInterface(IID_PPV_ARGS(&texture)));
-                    if(!origin){origin=time;status(folder,"recording");}
-                    const auto submitStarted=qpc();gpu.submit(texture.Get(),time-origin);
-                    const auto submitted=qpc();maxSubmit=std::max(maxSubmit,submitted-submitStarted);
-                    lastFrame=time;next=nextFrameDeadline(origin,submitted);newSurface=false;
-            }else Sleep(1);
-            if(!origin&&qpc()>deadline)throw std::runtime_error("No screen frames");
+            if(!origin){origin=time;status(folder,"recording");}
+            lastFrame=time;next=nextFrameDeadline(origin,submitted,video->frameRate());
             // WriteSample is documented to throttle/block its calling thread.
             // Time spent submitting a successful frame is not evidence that
             // WGC stopped. Pacing degradation is measured in FrameHealth and
@@ -128,11 +135,11 @@ static void record(HWND hwnd,const std::filesystem::path& folder,HANDLE parent,i
                 checkAt=GetTickCount64()+1000;
             }
         }
-        if(held){held.Close();held=nullptr;}session.Close();pool.Close();
+        video->stopFrames();
         // Capture the final audio block covering the last video frame.
-        const auto end=std::min(lastFrame+second/fps,origin+std::int64_t(maxSeconds)*second),waitUntil=qpc()+second;
+        const auto end=std::min(lastFrame+second/video->frameRate(),origin+std::int64_t(maxSeconds)*second),waitUntil=qpc()+second;
         while(audio->endQpc()<end&&qpc()<waitUntil){audio->checkError();Sleep(3);}
-        audio->stop();audio->checkError();gpu.close();
+        audio->stop();audio->checkError();video->close();
         writeMetrics();
         if(!origin)throw std::runtime_error("Recording cancelled before first frame");
         const auto duration=end-origin;
@@ -145,12 +152,12 @@ static void record(HWND hwnd,const std::filesystem::path& folder,HANDLE parent,i
         alignment.flush();if(!alignment)throw std::runtime_error("Cannot save alignment");
     }catch(...){
         // Cleanup must not replace the original capture/encoder error.
-        try{if(held)held.Close();}catch(...){}
-        try{session.Close();}catch(...){}
-        try{pool.Close();}catch(...){}
         try{audio->stop();}catch(...){}
-        try{gpu.close();}catch(...){}
-        try{writeMetrics();}catch(...){}
+        if(video){
+            try{video->stopFrames();}catch(...){}
+            try{video->close();}catch(...){}
+            try{writeMetrics();}catch(...){}
+        }
         throw;
     }
 }
@@ -187,6 +194,17 @@ int wmain(int argc,wchar_t** argv){
             const auto start=GetTickCount64();
             for(int n=0;n<60;++n){while(GetTickCount64()-start<std::uint64_t(n*1000/30))Sleep(1);gpu.submit(texture.Get(),n*second/fps);}
             gpu.close();std::cout<<"Confirmed encoder: "<<gpu.encoder<<"\n";return 0;
+        }
+        if(argc==3&&std::wstring(argv[1])==L"--compatibility-selftest"){
+            if(std::filesystem::exists(argv[2]))throw std::runtime_error("Output exists");
+            const Size size{1280,720};
+            std::vector<std::uint32_t> pixels(std::size_t(size.width)*size.height,0xffff0000);
+            std::fill(pixels.begin()+pixels.size()/2,pixels.end(),0xff0000ff);
+            CompatibilityVideo video;
+            video.open(argv[2],size);
+            for(int n=0;n<2*compatibilityFps;++n)video.submit(pixels.data(),n*second/compatibilityFps);
+            video.close();
+            return 0;
         }
         if(argc==7&&std::wstring(argv[1])==L"--mux-existing"){
             // CI/diagnostics only: independently generated fixtures, including

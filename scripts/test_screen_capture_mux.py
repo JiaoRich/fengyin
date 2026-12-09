@@ -7,7 +7,6 @@ from pathlib import Path
 import subprocess
 import sys
 import wave
-import shutil
 
 
 def check(helper, ffmpeg_dir, directory):
@@ -67,7 +66,20 @@ def check(helper, ffmpeg_dir, directory):
     assert short.returncode != 0, 'Missing audio was silently padded'
     session = directory / 'dual-output-session'
     session.mkdir()
-    shutil.copyfile(video, session / 'video.partial.mp4')
+    software_video = session / 'video.partial.mp4'
+    run([helper, '--compatibility-selftest', software_video])
+    software_hashes = hashes(software_video)
+    assert len(software_hashes) == 40, 'Compatibility encoder lost frames'
+    soft_stream = json.loads(run([ffprobe, '-v', 'error', '-select_streams', 'v:0',
+                                  '-show_streams', '-of', 'json', software_video]))['streams'][0]
+    assert (soft_stream['codec_name'], soft_stream['width'], soft_stream['height'],
+            soft_stream['avg_frame_rate']) == ('h264', 1280, 720, '20/1')
+    rgb = run([ffmpeg, '-v', 'error', '-i', software_video, '-frames:v', '1', '-pix_fmt',
+               'rgb24', '-f', 'rawvideo', '-'])
+    top = (180*1280+640)*3
+    bottom = (540*1280+640)*3
+    assert rgb[top] > 215 and max(rgb[top+1:top+3]) < 40, 'Red probe did not survive encoding'
+    assert rgb[bottom+2] > 215 and max(rgb[bottom:bottom+2]) < 40, 'Blue probe did not survive encoding'
     source_pcm = run([ffmpeg, '-v', 'error', '-i', audio, '-f', 's16le', '-ac', '2', '-ar', '48000', '-'])
     with wave.open(str(session / 'audio.wav'), 'wb') as wav:
         wav.setparams((2, 2, 48000, 0, 'NONE', 'not compressed'))
@@ -75,12 +87,13 @@ def check(helper, ffmpeg_dir, directory):
     (session / 'alignment.txt').write_text('1250000 20000000\n')
     run([helper, '--mux-session', session])
     assert (session / 'state.txt').read_text().strip() == 'saved'
-    assert hashes(session / 'recording.mp4') == source_hashes
+    assert hashes(session / 'recording.mp4') == software_hashes
     with wave.open(str(session / 'recording.wav'), 'rb') as wav:
         assert wav.getnframes() == 96000 and wav.getframerate() == 48000
         assert wav.readframes(96000) == source_pcm[6000*4:102000*4], 'WAV altered samples or included cue'
     result = dict(fixtureEncoder=fixture_encoder, videoPackets=60, compressedVideoUnchanged=True, audioDecodedFrames=len(samples)//2,
                   audioSnrDb=snr, overwriteRefused=True, insufficientAudioRefused=True,
+                  compatibilityVideoPackets=len(software_hashes), compatibilityColorVerified=True,
                   defaultWaveSampleExact=True, targetPerformanceAccepted=False, hardwareCaptureAccepted=False)
     (directory / 'mux-verification.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(result))
