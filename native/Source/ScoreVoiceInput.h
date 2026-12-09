@@ -15,6 +15,9 @@ public:
     explicit VoiceInput(Report);
     ~VoiceInput();
 
+   #if JUCE_WINDOWS
+    void prepare();
+   #endif
     void start(juce::String id);
     void release(const juce::String& id);
     void cancel(const juce::String& id);

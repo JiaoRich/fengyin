@@ -4058,11 +4058,12 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
     let viewportKey = '';
     let library = {status:'unconfigured',revision:0,directory:'',entries:[]};
     let libraryRequested = false;
-    let initial = '';
     let key = '';
+    let localVoiceQuery = '';
     let visibleRows = 80;
     let libraryScroll = 0;
     let requestCounter = 0;
+    let onlineRequestCounter = 0;
     let pendingLocalPlay = 0;
     let autoplayGeneration = null;
     let manualSelection = false;
@@ -4096,7 +4097,8 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
       clearVoice(false);
       if (document.activeElement === queryField) queryField.blur();
       const id = `${Date.now()}-${++voiceSequence}`;
-      voiceSession = {id, control, previous:queryField.value, held:true};
+      voiceSession = {id, control, previous:queryField.value, held:true, text:''};
+      queryField.value = '';
       voiceButton.setAttribute('data-active','');
       voiceNotice('正在打开麦克风…');
       nativeEvent('scoreVoiceInput',{action:'start',id});
@@ -4113,15 +4115,23 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
       clearTimeout(voiceFinishTimer);
       voiceFinishTimer = setTimeout(()=>{
         if (voiceSession?.id === id) {
-          const hasText = queryField.value.trim().length > 0;
+          const hasText = voiceSession.text.length > 0;
           clearVoice(!hasText);
           if (!hasText) voiceNotice('没听清，请再说一次',true);
         }
-      },3200);
+      },8000);
     }
 
     if (window.__JUCE__.initialisationData.scoreVoiceInput?.[0] === true) {
       voiceButton.hidden = false;
+      let voicePreparationSent = false;
+      const prepareVoice = () => {
+        if (voicePreparationSent) return;
+        voicePreparationSent = true;
+        nativeEvent('scoreVoiceInput',{action:'prepare'});
+      };
+      voiceButton.addEventListener('pointerenter',prepareVoice);
+      voiceButton.addEventListener('focus',prepareVoice);
       queryField.parentElement.classList.add('score-query-voice-enabled');
       voiceButton.addEventListener('pointerdown',event=>{
         if (!event.isPrimary || event.button !== 0) return;
@@ -4157,10 +4167,9 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
         if (!voiceSession || result?.id !== voiceSession.id) return;
         const text = String(result.text || '').trim().slice(0,queryField.maxLength);
         if (result.phase === 'started') {
-          queryField.value = '';
           if (voiceSession.held) voiceNotice('正在听，松手完成');
         } else if (result.phase === 'partial') {
-          if (text) queryField.value = text;
+          if (text) { voiceSession.text = text; queryField.value = text; }
         } else if (result.phase === 'finishing') {
           voiceSession.held = false;
           voiceButton.removeAttribute('data-active');
@@ -4168,6 +4177,7 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
         } else {
           if (result.phase === 'done' && text) {
             queryField.value = text.replace(/[。！？]+$/u,'').trim() || text;
+            localVoiceQuery = mode === 'local' ? queryField.value : '';
             clearVoice(false,false);
           } else {
             clearVoice(true,false);
@@ -4178,10 +4188,20 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
     }
 
     const collator = new Intl.Collator('zh-Hans-u-co-pinyin',{numeric:true,sensitivity:'base'});
+    function titleForPinyin(name) {
+      return name.normalize('NFKC').replace(/^\s*\d+[\p{P}\s]+/u,'');
+    }
+
     function initialsFor(name) {
-      const title = name.normalize('NFKC').replace(/^\s*\d+[\p{P}\s]+/u,'');
+      const title = titleForPinyin(name);
       return (window.pinyinPro?.pinyin(title,{pattern:'first',toneType:'none',type:'array',nonZh:'consecutive'}) || [title])
         .join('').toLowerCase().replace(/[^a-z0-9]/g,'');
+    }
+
+    function phoneticTitle(name) {
+      if (!window.pinyinPro || !/\p{Script=Han}/u.test(name)) return '';
+      const title = normalizeName(titleForPinyin(name));
+      return window.pinyinPro.pinyin(title,{toneType:'none',type:'array',nonZh:'consecutive'}).join(' ');
     }
 
     function keyFor(name) {
@@ -4239,6 +4259,7 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
     function render() {
       const isOnline = mode === 'online';
       const starting = (isOnline ? onlineView : localView) === 'initial';
+      document.body.classList.toggle('score-web-open',isOnline && !starting);
       const anchor = starting ? $('#score-start-search') : $('#score-header-search');
       if (searchForm.parentElement !== anchor) {
         clearVoice(true);
@@ -4321,16 +4342,14 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
       setPlayerSize('small');
       playingSite = '';
       loginReturn = onlineView === 'results' ? 'results' : 'initial';
-      playerRequest = {kind:'login',source};
+      playerRequest = {kind:'login',source,request:++onlineRequestCounter};
       $('#score-player-source').textContent = platform[source];
       $('#score-player-title').textContent = `登录${platform[source]}`;
       playerStatus.textContent = '正在打开原站…';
       surface.setAttribute('aria-busy','true');
       onlineView = 'login';
       render();
-      nativeEvent('onlineScoreRequest',playerRequest);
-      viewportKey = '';
-      sendViewport();
+      openOnlineViewport();
     }
 
     function openSite(source, reload=false) {
@@ -4340,63 +4359,106 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
       setPlayerSize('small');
       playingSite = '';
       selectedSite = source;
-      playerRequest = {kind:'siteSearch',source,query:activeQuery.online};
+      playerRequest = {kind:'siteSearch',source,query:activeQuery.online,request:++onlineRequestCounter};
       onlineView = 'results';
       siteNotice.hidden = true;
       siteSurface.setAttribute('aria-label',`${platform[source]}搜索结果`);
       siteStatus.textContent = '正在打开站内搜索…';
       siteSurface.setAttribute('aria-busy','true');
       render();
-      nativeEvent('onlineScoreRequest',playerRequest);
-      viewportKey = '';
-      sendViewport();
+      openOnlineViewport();
     }
 
     function scheduleViewport() {
       if (!viewportFrame) viewportFrame = requestAnimationFrame(sendViewport);
     }
 
-    function sendViewport() {
-      viewportFrame = 0;
+    function onlineViewport() {
       const readingSite = playerRequest?.kind === 'siteSearch';
       const rect = (readingSite ? siteSurface : surface).getBoundingClientRect();
+      const page = $('#page-play');
+      const pageRect = page.getBoundingClientRect();
+      const fullscreen = document.body.classList.contains('score-screen');
+      const x = Math.max(0,rect.left);
+      const y = Math.max(0,rect.top,fullscreen ? 0 : pageRect.top);
+      const width = Math.max(0,Math.min(innerWidth,rect.right)-x);
+      const height = Math.max(0,Math.min(innerHeight,rect.bottom,fullscreen ? innerHeight : pageRect.bottom)-y);
       const covered = [...document.querySelectorAll('.dialog-backdrop,[role="dialog"],[aria-modal="true"],.guide-overlay,.onboarding-overlay')]
         .some(node=>!node.hidden && node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden');
       const visible = mode === 'online' && (readingSite ? onlineView === 'results' : onlineView === 'login')
-        && !compactMode && Boolean(playerRequest) && rect.width>0 && rect.height>0
-        && $('#page-play').classList.contains('active') && !covered
+        && !compactMode && Boolean(playerRequest) && width>0 && height>0
+        && page.classList.contains('active') && !covered
         && !document.body.classList.contains('presentation-hidden') && !document.body.classList.contains('quick-tones-open');
-      const payload = visible ? {visible,x:Math.round(rect.left),y:Math.round(rect.top),width:Math.round(rect.width),height:Math.round(rect.height)} : {visible:false};
+      return visible ? {visible,x:Math.round(x),y:Math.round(y),width:Math.round(width),height:Math.round(height)} : {visible:false};
+    }
+
+    function openOnlineViewport() {
+      const viewport = onlineViewport();
+      viewportKey = JSON.stringify(viewport);
+      nativeEvent('onlineScoreRequest',{...playerRequest,viewport});
+    }
+
+    function sendViewport() {
+      viewportFrame = 0;
+      const payload = onlineViewport();
       const stamp = JSON.stringify(payload);
       if (stamp === viewportKey) return;
       viewportKey = stamp;
       nativeEvent('onlineScoreViewport',payload);
     }
 
-    function drawFilters(entries) {
-      const initials = new Set(entries.map(entry=>entry.initial));
-      const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ','#'].filter(letter=>initials.has(letter));
-      const keyValues = [...new Set(entries.map(entry=>entry.key || 'unmarked'))]
-        .sort((a,b)=>a === 'unmarked' ? 1 : b === 'unmarked' ? -1 : collator.compare(a,b));
-      if (!initials.has(initial)) initial = '';
-      if (!keyValues.includes(key)) key = '';
-      const letterButtons = ['',...letters].map(letter=>{
+    function searchLocal(query) {
+      activeQuery.local = query;
+      if (localView === 'initial' || localView === 'player') showLibrary('search',true);
+      else {
+        if (localView !== 'favorites') {
+          const next = query ? 'search' : 'library';
+          if (localView !== next) {
+            localView = next;
+            render();
+          }
+        }
+        paintLibrary(true);
+      }
+    }
+
+    function buildLetterKeys() {
+      // Keep every letter available. A letter can occur anywhere in a song's
+      // initials even if there are no titles that start with that letter.
+      for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
         const button = document.createElement('button');
         button.type = 'button';
-        button.textContent = letter || '全部';
-        button.dataset.letter = letter;
-        button.setAttribute('aria-pressed',String(letter === initial));
+        button.textContent = letter;
         button.addEventListener('click',()=>{
-          initial = letter;
-          paintLibrary(true);
-          [...letterPicker.children].find(node=>node.dataset.letter === letter)?.focus();
+          clearVoice(true);
+          localVoiceQuery = '';
+          const previous = queryField.value.trim();
+          const prefix = /^[a-z]+$/i.test(previous) ? previous : '';
+          queryField.value = (prefix + letter).slice(0,queryField.maxLength);
+          searchLocal(queryField.value);
         });
-        return button;
+        letterPicker.append(button);
+      }
+      const erase = document.createElement('button');
+      erase.type = 'button';
+      erase.textContent = '⌫';
+      erase.setAttribute('aria-label','删除最后一个字母');
+      erase.addEventListener('click',()=>{
+        clearVoice(true);
+        localVoiceQuery = '';
+        queryField.value = queryField.value.trim().slice(0,-1);
+        searchLocal(queryField.value);
       });
-      letterPicker.replaceChildren(...letterButtons);
+      letterPicker.append(erase);
+    }
+    buildLetterKeys();
+
+    function drawFilters(entries) {
+      const keyValues = [...new Set(entries.map(entry=>entry.key || 'unmarked'))]
+        .sort((a,b)=>a === 'unmarked' ? 1 : b === 'unmarked' ? -1 : collator.compare(a,b));
       keyPicker.replaceChildren(new Option('全部',''),...keyValues.map(value=>new Option(value === 'unmarked' ? '未标调' : value,value)));
       keyPicker.value = key;
-      $('#score-library-filters').hidden = entries.length === 0 || library.status !== 'ready';
+      $('#score-library-filters').hidden = library.entries.length === 0 || library.status !== 'ready';
     }
 
     function favoriteLabel(button, entry) {
@@ -4457,19 +4519,25 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
       path.textContent = library.directory || '设置曲库路径';
       editPath.title = library.directory || '设置曲库路径';
       editPath.setAttribute('aria-label',library.directory ? '修改曲库路径' : '设置曲库路径');
-      const term = normalizeName(activeQuery.local);
-      let entries = library.entries;
-      if (localView === 'favorites') entries = entries.filter(entry=>entry.favorite);
-      if (localView === 'search') {
+      const query = activeQuery.local;
+      const term = normalizeName(query);
+      const catalogue = localView === 'favorites' ? library.entries.filter(entry=>entry.favorite) : library.entries;
+      drawFilters(catalogue);
+      let entries = catalogue;
+      if (term) {
         const abbreviation = /^[a-z0-9]+$/.test(term) ? term : '';
-        entries = entries.filter(entry=>entry.normalized.includes(term)
-          || (abbreviation && entry.initials.includes(abbreviation)));
-        // Recover an extra leading keystroke only after a long abbreviation had no exact matches.
+        entries = catalogue.filter(entry=>entry.normalized.includes(term)
+          || (abbreviation && (abbreviation.length === 1 ? entry.initials.startsWith(abbreviation)
+            : entry.initials.includes(abbreviation))));
+        // Retain the accepted extra-initial spelling, after a literal match.
         if (entries.length === 0 && /^[a-z]{6,}$/.test(abbreviation))
-          entries = library.entries.filter(entry=>entry.initials.startsWith(abbreviation.slice(1)));
+          entries = catalogue.filter(entry=>entry.initials.startsWith(abbreviation.slice(1)));
+        if (entries.length === 0 && query === localVoiceQuery) {
+          const spoken = phoneticTitle(query);
+          if (spoken) entries = catalogue.filter(entry=>(entry.phonetics ??= phoneticTitle(entry.name)) === spoken);
+        }
       }
-      drawFilters(entries);
-      const matches = entries.filter(entry=>(!initial || entry.initial === initial) && (!key || (entry.key || 'unmarked') === key));
+      const matches = entries.filter(entry=>!key || (entry.key || 'unmarked') === key);
       const content = matches.slice(0,visibleRows).map(trackRow);
       if (matches.length > visibleRows) {
         const more = document.createElement('button');
@@ -4502,7 +4570,6 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
       }
       localView = nextView;
       if (!preserve) {
-        initial = '';
         key = '';
         if (nextView !== 'search') {
           activeQuery.local = '';
@@ -4534,8 +4601,16 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
       if (!query) return queryField.focus();
       activeQuery[mode] = query;
       if (mode === 'online') openSite(selectedSite,true);
-      else showLibrary('search');
+      else searchLocal(query);
     });
+
+    function updateLocalQuery(event) {
+      if (event.isComposing || mode !== 'local') return;
+      localVoiceQuery = '';
+      if (!libraryPanel.hidden) searchLocal(queryField.value.trim());
+    }
+    queryField.addEventListener('input',updateLocalQuery);
+    queryField.addEventListener('compositionend',updateLocalQuery);
 
     onlineTab.addEventListener('click',()=>setMode('online'));
     localTab.addEventListener('click',()=>setMode('local'));
@@ -4605,7 +4680,7 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
     libraryList.addEventListener('scroll',()=>{libraryScroll=libraryList.scrollTop;});
 
     backend.addEventListener('onlineScorePage',result=>{
-      if (!playerRequest || mode !== 'online') return;
+      if (!playerRequest || mode !== 'online' || result?.request !== playerRequest.request) return;
       if (onlineView === 'results' && playerRequest.kind === 'siteSearch') {
         siteSurface.removeAttribute('aria-busy');
         if (result?.playing === true) {
@@ -4617,11 +4692,12 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
           setPlayerSize('small');
         }
         placePlaybackTools();
-        siteNotice.hidden = !result?.verification && !result?.incomplete;
-        $('#score-site-notice-text').textContent = result?.verification
-          ? '抖音要求安全验证，可完成验证后重试。' : '抖音结果暂未加载，可以重试。';
+        siteNotice.hidden = result?.ready && !result?.verification && !result?.incomplete;
+        $('#score-site-notice-text').textContent = !result?.ready
+          ? (result?.message || '页面暂时打不开，请重试。')
+          : result?.verification ? '抖音要求安全验证，可完成验证后重试。' : '结果暂未加载，可以重试。';
         if (!result?.ready) {
-          siteStatus.textContent = '页面加载失败，点上方平台名称重试。';
+          siteStatus.textContent = '';
           playerRequest.retry = true;
         } else if (playerRequest.retry) {
           playerRequest.retry = false;
@@ -4634,7 +4710,7 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
       surface.removeAttribute('aria-busy');
       if (!result?.ready) {
         stopOnline();
-        playerStatus.textContent = '这个页面暂时打不开，请返回重试。';
+        playerStatus.textContent = result?.message || '这个页面暂时打不开，请返回重试。';
       }
     });
 
@@ -4642,15 +4718,12 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
       const previousDirectory = library.directory;
       const entries = (state?.entries || []).map(entry=>{
         const initials = initialsFor(entry.name);
-        const first = initials.charAt(0);
-        return {...entry,key:keyFor(entry.name),initial:/^[a-z]$/.test(first) ? first.toUpperCase() : '#',
-          initials,normalized:normalizeName(entry.name)};
+        return {...entry,key:keyFor(entry.name),initials,normalized:normalizeName(entry.name)};
       })
         .sort((a,b)=>collator.compare(a.name,b.name)||collator.compare(a.id,b.id));
       library = {...state,entries};
       const changedDirectory = previousDirectory !== library.directory;
       if (changedDirectory) {
-        initial = '';
         key = '';
       }
       if (state.message) toast(state.message);

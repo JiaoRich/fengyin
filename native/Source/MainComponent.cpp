@@ -412,10 +412,10 @@ void MainComponent::setupWebInterface()
         {
             const auto id = payload.getProperty("id", {}).toString();
             const auto action = payload.getProperty("action", {}).toString();
-            if (id.isEmpty() || id.length() > 40)
-                return;
-            if (action == "start")
+            if (action == "start" || action == "prepare")
             {
+                if (action == "start" && (id.isEmpty() || id.length() > 40))
+                    return;
                 if (!scoreVoiceInput)
                     scoreVoiceInput = std::make_unique<fengyin::score_demo::VoiceInput>(
                         [this](juce::String id, juce::String phase, juce::String text, juce::String notice)
@@ -425,7 +425,10 @@ void MainComponent::setupWebInterface()
                                     fengyin::score_demo::object({{"id", id}, {"phase", phase},
                                                                  {"text", text}, {"notice", notice}}));
                         });
-                scoreVoiceInput->start(id);
+                if (action == "start") scoreVoiceInput->start(id);
+               #if JUCE_WINDOWS
+                else scoreVoiceInput->prepare();
+               #endif
             }
             else if (scoreVoiceInput)
             {
@@ -1182,7 +1185,7 @@ bool MainComponent::dismissOnlineScoreExpansion()
     return true;
 }
 
-void MainComponent::updateOnlineScoreViewport(juce::var payload)
+void MainComponent::updateOnlineScoreViewport(juce::var payload, bool opening)
 {
     if (!onlineScoreBrowser) return;
     const auto visible = webPresentationVisible && onlineScoreRequested
@@ -1195,7 +1198,7 @@ void MainComponent::updateOnlineScoreViewport(juce::var payload)
             juce::jlimit(0, getHeight(), static_cast<int>(payload.getProperty("height", 0))))
             .getIntersection(getLocalBounds());
         onlineScoreBrowser->setBounds(bounds);
-        onlineScoreBrowser->setVisible(!bounds.isEmpty() && !onlineScoreBrowser->hasLoadError());
+        onlineScoreBrowser->setVisible(!bounds.isEmpty() && (opening || !onlineScoreBrowser->hasLoadError()));
         onlineScoreBrowser->toFront(false);
     }
     else onlineScoreBrowser->setVisible(false);
@@ -1226,7 +1229,8 @@ void MainComponent::handleOnlineScoreRequest(juce::var payload)
         addChildComponent(*onlineScoreBrowser);
     }
     onlineScoreRequested = true;
-    onlineScoreBrowser->open(url, kind == "siteSearch");
+    updateOnlineScoreViewport(payload.getProperty("viewport", {}), true);
+    onlineScoreBrowser->open(url, kind == "siteSearch", static_cast<int>(payload.getProperty("request", 0)));
 }
 
 void MainComponent::sendScoreLibrary(const juce::String& status, const juce::String& message)

@@ -351,9 +351,6 @@ body .app-shell #score-title button[aria-pressed="true"] { color:var(--text)!imp
 .score-accounts button,.score-player-shell header button,.score-playback-tools button,
 .score-library-toolbar button,.score-letter-picker button,.score-library-more { border:1px solid var(--line);
  border-radius:7px;padding:5px 8px;white-space:nowrap;line-height:1.25;font-size:13px }
-body .app-shell .score-demo #score-library-filters button[aria-pressed="true"] {
- background:var(--accent)!important;color:var(--on,var(--text))!important;font-weight:650
-}
 .score-header-search { flex:1;min-width:166px }
 #score-search-form { display:flex;gap:5px;min-width:0 }
 #score-search-form input { flex:1;min-width:0;background:color-mix(in srgb,var(--panel) 60%,black);
@@ -500,3 +497,7 @@ body.show-mode #transpose-octave { display:none }
 .score-player-shell header button { margin-left:auto;font-size:12px }
 .score-web-surface { position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;border-radius:8px;background:#090f10;color:#c2cfcc;text-align:center;font-size:13px }
 .score-web-surface[aria-busy="true"] { background:color-mix(in srgb,var(--panel) 75%,black) }
+@media(max-height:680px) {
+ body.score-web-open:not(.compact-mode,.score-screen) #page-play.active { overflow:auto;overscroll-behavior:contain }
+ body.score-web-open:not(.compact-mode,.score-screen,.score-medium) #page-play .stage-grid { min-height:284px }
+}

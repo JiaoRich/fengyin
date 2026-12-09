@@ -83,8 +83,9 @@ public:
     explicit Browser(Event callback)
         : juce::WebBrowserComponent(makeOptions()), report(std::move(callback)) {}
 
-    void open(const String& url, bool search)
+    void open(const String& url, bool search, int request)
     {
+        activeRequest = request;
         searchSession = search;
         allowDouyinVerification = url.startsWith("https://www.douyin.com/");
         failedToLoad = false;
@@ -94,6 +95,9 @@ public:
     void clear()
     {
         ++generation;
+        activeRequest = 0;
+        navigationPending = false;
+        redirectPending = false;
         searchSession = false;
         allowDouyinVerification = false;
         watchInPagePlayback = false;
@@ -109,6 +113,7 @@ public:
         {
             const auto player = searchSession ? officialPlayerFor(url) : String();
             if (player.isEmpty()) return true;
+            redirectPending = true;
             const auto token = generation;
             const auto safe = juce::Component::SafePointer<Browser>(this);
             juce::MessageManager::callAsync([safe, token, player]
@@ -132,9 +137,10 @@ public:
 
     void pageFinishedLoading(const String& url) override
     {
-        if (url == "about:blank") return;
+        if (activeRequest == 0 || redirectPending || url == "about:blank" || !isOfficialPage(url))
+            return;
 
-        ++generation;
+        navigationPending = false;
         failedToLoad = false;
         const bool douyinSearch = url.startsWith("https://www.douyin.com/search/");
         const bool resultPage = url.startsWith("https://search.bilibili.com/video") || douyinSearch;
@@ -145,7 +151,7 @@ public:
         incompletePage = false;
         incompleteChecks = 0;
         updatePlaybackTimer();
-        report("onlineScorePage", object({{"ready", true}, {"playing", playingPage},
+        report("onlineScorePage", object({{"request", activeRequest}, {"ready", true}, {"playing", playingPage},
                                           {"playerUrl", playingPage ? url : String()}}));
         if (playingPage)
             startPlayerWhenReady(generation, 0);
@@ -153,17 +159,25 @@ public:
             focusResults(generation, 0);
     }
 
-    bool pageLoadHadNetworkError(const String&) override
+    bool pageLoadHadNetworkError(const String& error) override
     {
-        failedToLoad = true;
-        watchInPagePlayback = false;
-        stopTimer();
-        setVisible(false);
-        report("onlineScorePage", object({{"ready", false}}));
+        if (activeRequest != 0 && !redirectPending)
+            fail(error, String::fromUTF8("页面暂时打不开，请重试。"));
         return false;
     }
 
 private:
+    void fail(const String& error, const String& message)
+    {
+        navigationPending = false;
+        failedToLoad = true;
+        watchInPagePlayback = false;
+        stopTimer();
+        setVisible(false);
+        juce::Logger::writeToLog("Online score navigation failed: " + error);
+        report("onlineScorePage", object({{"request", activeRequest}, {"ready", false}, {"message", message}}));
+    }
+
     void visibilityChanged() override
     {
         juce::WebBrowserComponent::visibilityChanged();
@@ -208,7 +222,7 @@ private:
                 if (verification == safe->verificationPage && incomplete == safe->incompletePage) return;
                 safe->verificationPage = verification;
                 safe->incompletePage = incomplete;
-                safe->report("onlineScorePage", object({{"ready", true}, {"verification", verification},
+                safe->report("onlineScorePage", object({{"request", safe->activeRequest}, {"ready", true}, {"verification", verification},
                                                        {"incomplete", incomplete}}));
             });
     }
@@ -232,15 +246,23 @@ private:
 
     void navigate(const String& url)
     {
-        ++generation;
+        const auto token = ++generation;
+        redirectPending = false;
+        navigationPending = true;
         failedToLoad = false;
         playbackCheckInFlight = false;
         watchInPagePlayback = false;
         verificationPage = false;
         stopTimer();
+        const auto safe = juce::Component::SafePointer<Browser>(this);
+        juce::Timer::callAfterDelay(16000, [safe, token]
+        {
+            if (safe != nullptr && safe->generation == token && safe->navigationPending)
+                safe->fail("no navigation completion", String::fromUTF8("网页加载超时，请重试。"));
+        });
        #if JUCE_MAC
         // JUCE's macOS request constructor escapes an already escaped URL.
-        navigateOnMac(url, generation, 0);
+        navigateOnMac(url, token, 0);
        #else
         goToURL(url);
        #endif
@@ -333,6 +355,9 @@ private:
 
     Event report;
     int generation = 0;
+    int activeRequest = 0;
+    bool navigationPending = false;
+    bool redirectPending = false;
     bool searchSession = false;
     bool allowDouyinVerification = false;
     bool playingPage = false;

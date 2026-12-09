@@ -692,6 +692,9 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:PYTHONIOENCODING = "utf-8"
           python scripts/test_release_catalogue_windows.py "$env:FENGYIN_CI_INSTALLED_EXE" build-windows/evidence/catalogue-restart
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/test_score_installed_windows.py "$env:FENGYIN_CI_INSTALLED_EXE" build-windows/evidence/score-installed
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Cache verified release WebView2 installer
         if: always() && steps.release-webview-cache.outputs.cache-hit != 'true' && hashFiles('ci-webview-runtime.json') != ''

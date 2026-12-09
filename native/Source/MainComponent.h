@@ -359,7 +359,7 @@ private:
    #endif
     bool onlineScoreRequested = false;
     bool onlineScoreExpanded = false;
-    void updateOnlineScoreViewport(juce::var payload);
+    void updateOnlineScoreViewport(juce::var payload, bool opening = false);
     void handleOnlineScoreRequest(juce::var payload);
     void handleScoreLibraryRequest(juce::var payload);
     void scanScoreLibrary();
