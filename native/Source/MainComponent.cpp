@@ -42,7 +42,7 @@ juce::File favoriteFile()
 juce::File scoreWebRuntimeRoot()
 {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("FengYin").getChildFile("web-runtime-score-player-demo");
+        .getChildFile("FengYin").getChildFile("web-runtime");
 }
 
 float unitControl(double value, float fallback)
