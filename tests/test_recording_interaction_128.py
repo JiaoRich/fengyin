@@ -30,8 +30,12 @@ class RecordingInteraction128(unittest.TestCase):
         self.assertIn('recordingEnabled.load',push)
         self.assertNotIn('sleep',push)
         screen=read('native/ScreenCapture/main.cpp')
-        self.assertIn('std::max(heldStamp,beginQpc)',screen)
-        self.assertIn('if(held&&!announced){status(folder,"ready")',screen)
+        self.assertIn('std::max({heldStamp,beginQpc,audio->firstQpc()})',screen)
+        ready=screen.index('status(folder,"ready")')
+        self.assertLess(screen.index('auto video=prepareVideo('),ready)
+        self.assertLess(screen.index('while(!audio->firstQpc())'),ready)
+        self.assertLess(ready,screen.index('while(!std::filesystem::exists(folder/L"begin"))'))
+        self.assertLess(screen.index('beginQpc=qpc()'),screen.index('video->submit('))
         self.assertIn('origin-audio->firstQpc()',screen)
 
     def test_automatic_save_temporarily_gates_performance_without_dsp_changes(self):
