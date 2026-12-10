@@ -114,6 +114,7 @@ $('#window-mode-toggle').onclick = () => nativeEvent('setCompactMode', {compact:
 $('.system-pills').appendChild(windowControls);
 window.__JUCE__?.backend?.addEventListener('windowModeChanged', applyWindowMode);
 document.addEventListener('keydown', e => {
+  if (document.querySelector('#exit-confirmation[open]')) return;
   if(e.key==='Escape' && document.body.classList.contains('video-expanded')) {
     e.preventDefault();setNativeVideoExpanded(false);return;
   }
@@ -3385,7 +3386,7 @@ nativeEvent('requestSuperLowLatencyStatus');
 renderSmartAdapter({});
 renderTechniqueMappings();
 clearInstrumentArtwork();
-$('.prototype-note').textContent = '风吟 1.2.3 · 本地运行，不会上传个人资料。';
+$('.prototype-note').textContent = '风吟 1.3.0 · 本地运行，不会上传个人资料。';
 if (!window.__JUCE__?.backend?.emitEvent) {
   availableInstruments = [
     {name:'SWAM Violin',label:'SWAM Violin',chineseName:'小提琴',instrumentKey:'violin',brand:'swam',isSwam:true},
@@ -4693,7 +4694,7 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
     for (const button of sizeButtons)
       button.addEventListener('click',()=>setPlayerSize(button.dataset.scoreSize));
     document.addEventListener('keydown',event=>{
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || exitConfirmation.open) return;
       if (clearVoice(true)) {
         event.preventDefault();
         event.stopImmediatePropagation();
