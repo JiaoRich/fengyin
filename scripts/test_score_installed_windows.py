@@ -1,4 +1,6 @@
 """Check the installed Windows accompaniment and recording location workflows."""
+import ctypes
+from ctypes import wintypes
 import json
 import os
 from pathlib import Path
@@ -137,15 +139,62 @@ def check_bilibili_click(app, log_file):
     start_at = log_file.stat().st_size
     click(coords=(point.x, point.y))
 
-    def player_opened():
+    def new_log_entries():
         with log_file.open("rb") as stream:
             stream.seek(start_at)
-            recent = stream.read().decode("utf-8", errors="replace")
-        return re.search(r"Online score document \d+ host=player\.bilibili\.com", recent) is not None
+            return stream.read().decode("utf-8", errors="replace")
 
-    until("pointer click reached the embedded Bilibili player", player_opened, 32)
+    until("pointer click reached the embedded Bilibili player",
+          lambda: re.search(r"Online score document \d+ host=player\.bilibili\.com", new_log_entries()), 32)
     app.control("小窗", timeout=12)
+    start_at = log_file.stat().st_size
+    app.click("返回结果")
+    until("existing result page restored", lambda: "Online score restored results" in new_log_entries(), 15)
+    until("previous result card visible", visible_video, 15)
+    assert "kind=siteSearch" not in new_log_entries()
     return True
+
+
+def check_exit_dialog(app, dest):
+    from win32api import GetMonitorInfo, MonitorFromWindow
+    from win32con import SW_MINIMIZE, SW_RESTORE, WM_CLOSE
+    from win32gui import IsIconic, PostMessage, ShowWindow
+
+    main = max(app.desktop.windows(process=app.process.pid, visible_only=True),
+               key=lambda window: window.rectangle().width() * window.rectangle().height())
+    hwnd = main.handle
+    work_area = GetMonitorInfo(MonitorFromWindow(hwnd, 2))["Work"]
+    app.control("主题：空山静")
+    PostMessage(hwnd, WM_CLOSE, 0, 0)
+    confirm = app.control("退出", auto_id="confirm-exit")
+    ImageGrab.grab().save(dest / "exit-visible.png")
+    assert confirm.rectangle().left > main.rectangle().left
+    app.click("取消", auto_id="cancel-exit")
+    until("web exit dialog closed", lambda: not app.matching(auto_id="confirm-exit"))
+
+    ShowWindow(hwnd, SW_MINIMIZE)
+    until("main window minimised", lambda: IsIconic(hwnd))
+    try:
+        PostMessage(hwnd, WM_CLOSE, 0, 0)
+        def desktop_dialog():
+            return next((window for window in app.desktop.windows(process=app.process.pid, visible_only=True)
+                         if window.handle != hwnd and window.window_text() == "退出风吟？"), None)
+
+        dialog = until("standalone exit confirmation while main window remains minimised", desktop_dialog)
+        bounds = wintypes.RECT()
+        ctypes.windll.user32.GetWindowRect(wintypes.HWND(dialog.handle), ctypes.byref(bounds))
+        assert abs(bounds.left + bounds.right - work_area[0] - work_area[2]) <= 12
+        assert abs(bounds.top + bounds.bottom - work_area[1] - work_area[3]) <= 12
+        ImageGrab.grab().save(dest / "exit-minimised.png")
+        cancel = next(button for button in dialog.descendants(control_type="Button")
+                      if button.window_text() == "取消")
+        app.press(cancel)
+        until("desktop exit cancelled", lambda: desktop_dialog() is None)
+        assert IsIconic(hwnd)
+    finally:
+        ShowWindow(hwnd, SW_RESTORE)
+    until("main window restored", lambda: not IsIconic(hwnd))
+
 
 def choose_recording_location(app, location, settings, require_top=True):
     app.click("高级设置")
@@ -283,6 +332,7 @@ def run(exe, dest):
             show_performance(app)
             navigation = check_live_navigation(app, log)
             clicked_player = check_bilibili_click(app, log)
+            check_exit_dialog(app, dest)
             app.close()
         finally:
             app.cleanup()
@@ -300,7 +350,8 @@ def run(exe, dest):
         result = {
             "recordingFolderChooserAndRestart": True, "continuousInitials": True,
             "musicalKeyFiltering": True, "onlineLoadingStates": True, "liveNavigation": navigation,
-            "bilibiliPointerOpenedPlayer": clicked_player,
+            "bilibiliPointerOpenedPlayer": clicked_player, "themedExitDialog": True,
+            "minimisedExitCentred": True,
             "realSitePlaybackAccepted": False, "microphoneAccepted": False,
         }
         (dest / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -359,6 +359,8 @@ MainComponent::~MainComponent()
     webVideoPlaybackCache.interrupt();
     pauseAccompaniment();
     vlcVideo.shutdown();
+    onlineScorePlayer.reset();
+    onlineScoreBrowser.reset();
     webInterface.reset();
     recorder.stop();
     midi.setPerformanceSink(nullptr);
@@ -368,13 +370,33 @@ MainComponent::~MainComponent()
     audio.getDeviceManager().removeAudioCallback(&testSynth);
 }
 
+void MainComponent::showExitConfirmation(std::function<void()> fallback)
+{
+    if (!webInterfaceReady || !webInterface || !webInterface->isShowing())
+    {
+        fallback();
+        return;
+    }
+
+    webInterface->evaluateJavascript("window.fengyinShowExitConfirmation?.() === true",
+        [fallback = std::move(fallback)] (juce::WebBrowserComponent::EvaluationResult result)
+        {
+            const auto* value = result.getResult();
+            if (value == nullptr || !static_cast<bool>(*value)) fallback();
+        });
+}
+
 void MainComponent::setWebPresentationVisible(bool visible)
 {
     // Both recording modes capture system output; video pins a whole display.
     // Hiding/minimising FengYin no longer invalidates the recording source.
     if (webPresentationVisible == visible) return;
     webPresentationVisible = visible;
-    if (!visible && onlineScoreBrowser) onlineScoreBrowser->setVisible(false);
+    if (!visible)
+    {
+        if (onlineScoreBrowser) onlineScoreBrowser->setVisible(false);
+        if (onlineScorePlayer) onlineScorePlayer->setVisible(false);
+    }
     invalidateVlcViewport();
     lastWebStateAtMs = 0; // Restore gets a complete current snapshot, not stale deltas.
     if (webInterface && webInterfaceReady)
@@ -1187,22 +1209,57 @@ bool MainComponent::dismissOnlineScoreExpansion()
 
 void MainComponent::updateOnlineScoreViewport(juce::var payload, bool opening)
 {
-    if (!onlineScoreBrowser) return;
-    const auto visible = webPresentationVisible && onlineScoreRequested
-        && static_cast<bool>(payload.getProperty("visible", false));
+    onlineScoreViewport = std::move(payload);
+    auto* browser = onlineScorePlayerUrl.isEmpty() ? onlineScoreBrowser.get() : onlineScorePlayer.get();
+    if (browser == nullptr) return;
+
+    const auto visible = webPresentationVisible && onlineScoreRequest > 0
+        && static_cast<bool>(onlineScoreViewport.getProperty("visible", false));
     if (visible)
     {
         const auto bounds = juce::Rectangle<int>(
-            static_cast<int>(payload.getProperty("x", 0)), static_cast<int>(payload.getProperty("y", 0)),
-            juce::jlimit(0, getWidth(), static_cast<int>(payload.getProperty("width", 0))),
-            juce::jlimit(0, getHeight(), static_cast<int>(payload.getProperty("height", 0))))
+            static_cast<int>(onlineScoreViewport.getProperty("x", 0)), static_cast<int>(onlineScoreViewport.getProperty("y", 0)),
+            juce::jlimit(0, getWidth(), static_cast<int>(onlineScoreViewport.getProperty("width", 0))),
+            juce::jlimit(0, getHeight(), static_cast<int>(onlineScoreViewport.getProperty("height", 0))))
             .getIntersection(getLocalBounds());
-        onlineScoreBrowser->setBounds(bounds);
-        onlineScoreBrowser->setVisible(!bounds.isEmpty() && (opening || !onlineScoreBrowser->hasLoadError()));
-        onlineScoreBrowser->toFront(false);
-        onlineScoreBrowser->raiseNativeHost();
+        browser->setBounds(bounds);
+        browser->setVisible(!bounds.isEmpty() && (opening || !browser->hasLoadError()));
+        browser->toFront(false);
+        browser->raiseNativeHost();
     }
-    else onlineScoreBrowser->setVisible(false);
+    else browser->setVisible(false);
+}
+
+void MainComponent::openOnlineScorePlayer(const juce::String& url, int request)
+{
+    if (onlineScoreBrowser == nullptr || request != onlineScoreRequest || !onlineScorePlayerUrl.isEmpty())
+        return;
+
+    if (!onlineScorePlayer)
+    {
+        onlineScorePlayer = std::make_unique<fengyin::score_demo::Browser>(
+            [this](const juce::String& event, const juce::var& value)
+            {
+                if (webInterface && onlineScorePlayerUrl.isNotEmpty())
+                    webInterface->emitEventIfBrowserIsVisible(event, value);
+            });
+        addChildComponent(*onlineScorePlayer);
+    }
+    onlineScoreBrowser->setVisible(false);
+    onlineScorePlayerUrl = url;
+    updateOnlineScoreViewport(onlineScoreViewport, true);
+    if (webInterface)
+        webInterface->emitEventIfBrowserIsVisible("onlineScorePage",
+            fengyin::score_demo::object({{"request", request}, {"ready", true}, {"playing", true},
+                                         {"loading", true}, {"playerUrl", url}}));
+    onlineScorePlayer->open(url, false, request, true);
+}
+
+void MainComponent::closeOnlineScorePlayer()
+{
+    if (onlineScorePlayerUrl.isEmpty()) return;
+    onlineScorePlayerUrl.clear();
+    onlineScorePlayer->clear();
 }
 
 void MainComponent::handleOnlineScoreRequest(juce::var payload)
@@ -1210,8 +1267,30 @@ void MainComponent::handleOnlineScoreRequest(juce::var payload)
     const auto kind = payload.getProperty("kind", "").toString();
     if (kind == "stop")
     {
-        onlineScoreRequested = false;
+        onlineScoreRequest = 0;
+        closeOnlineScorePlayer();
         if (onlineScoreBrowser) onlineScoreBrowser->clear();
+        return;
+    }
+
+    const auto request = static_cast<int>(payload.getProperty("request", 0));
+    if (request <= 0) return;
+    if (kind == "returnToResults" || kind == "retryPlayer")
+    {
+        if (request != onlineScoreRequest || !onlineScoreBrowser || onlineScorePlayerUrl.isEmpty())
+            return;
+        const auto playerUrl = onlineScorePlayerUrl;
+        closeOnlineScorePlayer();
+        if (kind == "retryPlayer")
+        {
+            onlineScoreViewport = payload.getProperty("viewport", {});
+            openOnlineScorePlayer(playerUrl, request);
+        }
+        else
+        {
+            updateOnlineScoreViewport(payload.getProperty("viewport", {}), true);
+            onlineScoreBrowser->showPreservedResults();
+        }
         return;
     }
 
@@ -1219,8 +1298,6 @@ void MainComponent::handleOnlineScoreRequest(juce::var payload)
     const auto url = kind == "login" ? fengyin::score_demo::loginUrl(source)
                       : kind == "siteSearch" ? fengyin::score_demo::siteSearchUrl(source, payload.getProperty("query", "").toString())
                       : juce::String();
-    const auto request = static_cast<int>(payload.getProperty("request", 0));
-    if (request <= 0) return;
     if (url.isEmpty())
     {
         if (webInterface) webInterface->emitEventIfBrowserIsVisible("onlineScorePage",
@@ -1229,16 +1306,22 @@ void MainComponent::handleOnlineScoreRequest(juce::var payload)
     }
     juce::Logger::writeToLog("Online score request " + juce::String(request)
         + " kind=" + kind + " site=" + source);
+    closeOnlineScorePlayer();
     if (!onlineScoreBrowser)
     {
         onlineScoreBrowser = std::make_unique<fengyin::score_demo::Browser>(
             [this](const juce::String& event, const juce::var& value)
             {
-                if (webInterface) webInterface->emitEventIfBrowserIsVisible(event, value);
+                if (webInterface && onlineScorePlayerUrl.isEmpty())
+                    webInterface->emitEventIfBrowserIsVisible(event, value);
+            },
+            [this](const juce::String& playerUrl, int requestId)
+            {
+                openOnlineScorePlayer(playerUrl, requestId);
             });
         addChildComponent(*onlineScoreBrowser);
     }
-    onlineScoreRequested = true;
+    onlineScoreRequest = request;
     updateOnlineScoreViewport(payload.getProperty("viewport", {}), true);
     onlineScoreBrowser->open(url, kind == "siteSearch", request);
 }

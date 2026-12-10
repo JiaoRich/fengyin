@@ -334,7 +334,7 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
         <div id="favorite-slots" aria-label="收藏音色列表"></div>
       </section>
       <div class="sidebar-end">
-      <button id="theme-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-choice-menu"><span>主题</span><span aria-hidden="true">⌃</span></button>
+      <button id="theme-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-choice-menu"><span>主题：空山静</span><span aria-hidden="true">⌃</span></button>
       <div class="sidebar-status" role="button" tabindex="0" aria-label="连接电吹管">
         <span class="status-dot"></span>
         <div><b>尚未连接电吹管</b><small>点击连接</small></div>
@@ -566,6 +566,16 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
     </main>
   </div>
   <div id="record-menu" class="inline-choice" role="menu" aria-label="选择录制类型" hidden><button type="button" role="menuitem" data-record-kind="audio">录音</button><button type="button" role="menuitem" data-record-kind="video">录屏</button></div>
+  <dialog id="exit-confirmation" aria-labelledby="exit-confirmation-title" aria-describedby="exit-confirmation-note">
+    <header class="exit-confirmation-head">
+      <span class="exit-confirmation-icon"><img src="note.webp" alt=""></span>
+      <div><h2 id="exit-confirmation-title">退出风吟？</h2><p id="exit-confirmation-note">当前演奏将结束。</p></div>
+    </header>
+    <div class="dialog-actions">
+      <button id="cancel-exit" type="button" autofocus>取消</button>
+      <button id="confirm-exit" type="button" class="primary-button">退出</button>
+    </div>
+  </dialog>
   <div id="record-success" role="status" hidden><span></span><button id="record-recover" type="button" hidden>恢复保存</button><button id="record-result-close" type="button" aria-label="关闭录制提示">×</button><i aria-hidden="true"></i></div>
   <div class="license-lock" id="license-lock" hidden>
     <section class="license-lock-card" role="dialog" aria-modal="true" aria-labelledby="license-lock-title">

@@ -9,6 +9,7 @@
  #include <dwmapi.h>
 #endif
 #include "CompactWindowGlow.h"
+#include "ExitConfirmation.h"
 #include "NativeCompactDragSurface.h"
 #include "VideoHostRendering.h"
 
@@ -53,28 +54,43 @@ public:
 
     void shutdown() override
     {
-        scanWorker.reset(); mainWindow.reset();
+        scanWorker.reset(); desktopExit.reset(); mainWindow.reset();
         juce::Logger::setCurrentLogger(nullptr); logger.reset();
     }
     void systemRequestedQuit() override
     {
-        if(!mainWindow){quit();return;}
-        if(confirmingExit)return;
-        confirmingExit=true;
-        juce::AlertWindow::showAsync(juce::MessageBoxOptions()
-            .withIconType(juce::MessageBoxIconType::QuestionIcon)
-            .withTitle(juce::String::fromUTF8("退出风吟？"))
-            .withMessage(juce::String::fromUTF8("当前演奏将结束。"))
-            .withButton(juce::String::fromUTF8("退出"))
-            .withButton(juce::String::fromUTF8("取消"))
-            .withAssociatedComponent(mainWindow.get()),[this](int result){
-                confirmingExit=false;
-                if(result==1)quit();
-            });
+        if (!mainWindow)
+        {
+            quit();
+            return;
+        }
+        if (confirmingExit) return;
+        confirmingExit = true;
+        if (mainWindow->isMinimised())
+            showDesktopExitConfirmation();
+        else
+            mainWindow->showExitConfirmation([this] { showDesktopExitConfirmation(); });
     }
-    bool confirmingExit=false;
 
 private:
+    void showDesktopExitConfirmation()
+    {
+        if (!confirmingExit || !mainWindow || desktopExit) return;
+        desktopExit = std::make_unique<fengyin::ExitConfirmation>(
+            mainWindow->exitTheme, mainWindow->exitConfirmationArea(), [this](bool confirmed)
+            {
+                juce::MessageManager::callAsync([this, confirmed] { finishExitConfirmation(confirmed); });
+            });
+    }
+
+    void finishExitConfirmation(bool confirmed)
+    {
+        if (!confirmingExit) return;
+        confirmingExit = false;
+        desktopExit.reset();
+        if (confirmed) quit();
+    }
+
     class MainWindow final : public juce::DocumentWindow, private juce::Timer
     {
     public:
@@ -97,7 +113,16 @@ private:
             content->onWindowAction = [this](const juce::String& action)
             {
                 if (action == "close") closeButtonPressed();
-                else if (action == "minimise") setMinimised(true);
+                else if (action == "minimise")
+                {
+                    lastVisibleBounds = getBounds();
+                    setMinimised(true);
+                }
+                else if (action.startsWith("exit-theme:"))
+                    exitTheme = action.fromFirstOccurrenceOf(":", false, false);
+                else if (action == "confirm-exit" || action == "cancel-exit")
+                    static_cast<FengYinApplication*>(juce::JUCEApplication::getInstance())
+                        ->finishExitConfirmation(action == "confirm-exit");
                 else if (action == "online-score-screen" && !content->compactMode) changeFullscreen(true);
                 else if (action == "pointer-end") { pointerGesture = false; windowGesture.clear(); }
                 else if (content->compactMode && action.startsWith("pointer-begin:"))
@@ -138,6 +163,22 @@ private:
             changeFullscreen(true);
             startTimerHz(60); // Input polling only; the visual companion remains capped at 24 Hz.
         }
+
+        void showExitConfirmation(std::function<void()> fallback)
+        {
+            content->showExitConfirmation(std::move(fallback));
+        }
+
+        juce::Rectangle<int> exitConfirmationArea() const
+        {
+            if (!isMinimised() && !getBounds().isEmpty()) return getBounds();
+            const auto& displays = juce::Desktop::getInstance().getDisplays();
+            const auto* display = lastVisibleBounds.isEmpty() ? nullptr : displays.getDisplayForRect(lastVisibleBounds);
+            if (display == nullptr) display = displays.getPrimaryDisplay();
+            return display == nullptr ? juce::Rectangle<int>(0, 0, 1366, 768) : display->userBounds.toNearestInt();
+        }
+
+        juce::String exitTheme { "mountain" };
 
         void maximiseButtonPressed() override { content->requestCompactMode(!content->compactMode); }
         bool keyPressed(const juce::KeyPress& key) override
@@ -326,7 +367,11 @@ private:
             if(now-lastVisualUpdate<1000.0/24.0)return;
             lastVisualUpdate=now;
             content->setWebPresentationVisible(isVisible() && !isMinimised());
-            if (!isMinimised()) updateRoundedWindow(content->compactMode && !isFullScreen());
+            if (!isMinimised())
+            {
+                lastVisibleBounds = getBounds();
+                updateRoundedWindow(content->compactMode && !isFullScreen());
+            }
             glow.update(*this, content->compactMode && !isFullScreen() && !isMinimised()
                         && isVisible(), content->getWindowBreath(), smoothNativeCorners ? 8.0f : 28.0f);
            #if JUCE_MAC
@@ -348,9 +393,12 @@ private:
         }
         MainComponent* content = nullptr;
         CompactWindowGlow glow;
+        juce::Rectangle<int> lastVisibleBounds;
     };
 
     std::unique_ptr<MainWindow> mainWindow;
+    std::unique_ptr<fengyin::ExitConfirmation> desktopExit;
+    bool confirmingExit = false;
     std::unique_ptr<PluginScanWorker> scanWorker;
     std::unique_ptr<juce::FileLogger> logger;
 };

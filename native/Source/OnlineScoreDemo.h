@@ -88,18 +88,87 @@ inline String officialPlayerFor(const String& address)
     return {};
 }
 
+inline constexpr auto douyinPlayerLayout = R"JS(
+    (() => {
+        if (location.hostname !== 'open.douyin.com' || location.pathname !== '/player/video') return;
+        const css = document.createElement('style');
+        css.textContent = `
+            html, body, #root {
+                width: 100%;
+                height: 100%;
+                margin: 0;
+                overflow: hidden;
+                background: #101216;
+            }
+            #root :is(.container-pc, .container-mobile, #mse, #mse.xgplayer, #mse .xgplayer) {
+                width: 100% !important;
+                height: 100% !important;
+                min-width: 0 !important;
+                min-height: 0 !important;
+                max-width: none !important;
+                max-height: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            #mse video {
+                width: 100% !important;
+                height: 100% !important;
+                object-fit: contain !important;
+                object-position: center !important;
+            }
+        `;
+        if (document.documentElement) document.documentElement.append(css);
+        else document.addEventListener('DOMContentLoaded', () => document.documentElement.append(css), {once:true});
+    })()
+)JS";
+
+inline constexpr auto douyinSearchState = R"JS(
+    (() => {
+        if (location.hostname !== 'www.douyin.com' || !location.pathname.startsWith('/search/')) return;
+        let beforeClick;
+        window.addEventListener('click', () => {
+            const url = new URL(location.href);
+            if (url.searchParams.has('modal_id')) return;
+            beforeClick = {url:url.href, length:history.length, state:history.state};
+        }, true);
+
+        window.fengyinCloseScorePreview = () => {
+            const url = new URL(location.href);
+            if (!url.searchParams.has('modal_id')) return;
+            document.querySelectorAll('video').forEach(video => video.pause());
+            url.searchParams.delete('modal_id');
+            if (beforeClick && new URL(beforeClick.url).pathname === url.pathname) {
+                const previous = window.navigation?.entries()[(window.navigation.currentEntry?.index ?? 0) - 1];
+                if (previous ? previous.sameDocument && previous.url === beforeClick.url
+                             : history.length === beforeClick.length + 1) {
+                    history.back();
+                    return;
+                }
+                history.replaceState(beforeClick.state, '', beforeClick.url);
+            } else {
+                history.replaceState(history.state, '', url.href);
+            }
+            window.dispatchEvent(new PopStateEvent('popstate', {state:history.state}));
+        };
+    })()
+)JS";
+
 class Browser final : public juce::WebBrowserComponent, private juce::Timer
 {
 public:
     using Event = std::function<void(const String&, const var&)>;
 
-    explicit Browser(Event callback)
-        : juce::WebBrowserComponent(makeOptions()), report(std::move(callback)) {}
+    using PlaySelection = std::function<void(const String&, int)>;
 
-    void open(const String& url, bool search, int request)
+    explicit Browser(Event callback, PlaySelection selection = {})
+        : juce::WebBrowserComponent(makeOptions()), report(std::move(callback)), playSelection(std::move(selection)) {}
+
+    void open(const String& url, bool search, int request, bool playback = false)
     {
         activeRequest = request;
         searchSession = search;
+        playbackSession = playback;
+        lastSearchModal.clear();
         allowDouyinVerification = url.startsWith("https://www.douyin.com/");
         failedToLoad = false;
         navigate(url);
@@ -124,8 +193,11 @@ public:
         navigationPending = false;
         redirectPending = false;
         searchSession = false;
+        playbackSession = false;
+        playingPage = false;
         allowDouyinVerification = false;
         watchSearchPage = false;
+        lastSearchModal.clear();
         stopTimer();
         setVisible(false);
         stop();
@@ -147,14 +219,8 @@ public:
                 }
             }
             const auto player = searchSession ? officialPlayerFor(url) : String();
-            if (player.isEmpty()) return true;
-            redirectPending = true;
-            const auto token = generation;
-            const auto safe = juce::Component::SafePointer<Browser>(this);
-            juce::MessageManager::callAsync([safe, token, player]
-            {
-                if (safe != nullptr && token == safe->generation) safe->navigate(player);
-            });
+            if (player.isEmpty() || !playSelection) return true;
+            openSelectedVideo(player);
             return false;
         }
         // The official page renders its verification widget in a ByteDance iframe.
@@ -167,7 +233,18 @@ public:
     {
         if (!isOfficialPage(url)) return;
         const auto player = searchSession ? officialPlayerFor(url) : String();
-        navigate(player.isEmpty() ? url : player);
+        if (playSelection && player.isNotEmpty())
+            openSelectedVideo(player);
+        else
+            navigate(url);
+    }
+
+    void showPreservedResults()
+    {
+        if (!searchSession || activeRequest == 0) return;
+        juce::Logger::writeToLog("Online score restored results " + juce::String(activeRequest));
+        report("onlineScorePage", object({{"request", activeRequest}, {"ready", true}, {"playing", false},
+                                          {"verification", verificationPage}, {"incomplete", incompletePage}}));
     }
 
     void pageFinishedLoading(const String& url) override
@@ -180,7 +257,7 @@ public:
         raiseNativeHost();
         const bool douyinSearch = url.startsWith("https://www.douyin.com/search/");
         const bool resultPage = url.startsWith("https://search.bilibili.com/") || douyinSearch;
-        playingPage = searchSession && (url.startsWith("https://player.bilibili.com/player.html")
+        playingPage = playbackSession && (url.startsWith("https://player.bilibili.com/player.html")
             || url.startsWith("https://open.douyin.com/player/video"));
         watchSearchPage = searchSession && douyinSearch;
         juce::Logger::writeToLog("Online score document " + juce::String(activeRequest)
@@ -189,8 +266,7 @@ public:
         incompletePage = false;
         incompleteChecks = 0;
         updatePlaybackTimer();
-        report("onlineScorePage", object({{"request", activeRequest}, {"ready", true}, {"playing", playingPage},
-                                          {"playerUrl", playingPage ? url : String()}}));
+        report("onlineScorePage", object({{"request", activeRequest}, {"ready", true}, {"playing", playbackSession}}));
         if (playingPage)
             startPlayerWhenReady(generation, 0);
         else if (searchSession && resultPage)
@@ -214,6 +290,22 @@ public:
     }
 
 private:
+    void openSelectedVideo(const String& player)
+    {
+        if (redirectPending || activeRequest == 0) return;
+        redirectPending = true;
+        const auto token = generation;
+        const auto safe = juce::Component::SafePointer<Browser>(this);
+        juce::MessageManager::callAsync([safe, token, player]
+        {
+            if (safe == nullptr || safe->generation != token || !safe->searchSession) return;
+            safe->redirectPending = false;
+            if (safe->watchSearchPage)
+                safe->evaluateJavascript("window.fengyinCloseScorePreview?.()");
+            safe->playSelection(player, safe->activeRequest);
+        });
+    }
+
     void fail(const String& error, const String& message)
     {
         navigationPending = false;
@@ -222,7 +314,8 @@ private:
         stopTimer();
         setVisible(false);
         juce::Logger::writeToLog("Online score failure " + juce::String(activeRequest) + " " + error);
-        report("onlineScorePage", object({{"request", activeRequest}, {"ready", false}, {"message", message}}));
+        report("onlineScorePage", object({{"request", activeRequest}, {"ready", false},
+                                          {"playing", playbackSession}, {"message", message}}));
     }
 
     void visibilityChanged() override
@@ -267,9 +360,14 @@ private:
                 const auto player = officialPlayerFor(response);
                 if (player.isNotEmpty())
                 {
-                    safe->navigate(player);
+                    if (response != safe->lastSearchModal)
+                    {
+                        safe->lastSearchModal = response;
+                        safe->openSelectedVideo(player);
+                    }
                     return;
                 }
+                safe->lastSearchModal.clear();
                 safe->incompleteChecks = response == "incomplete" ? safe->incompleteChecks + 1 : 0;
                 const bool incomplete = safe->incompleteChecks >= 16;
                 if (verification == safe->verificationPage && incomplete == safe->incompletePage) return;
@@ -289,7 +387,9 @@ private:
             .getChildFile("FengYin").getChildFile("online-score-demo-profile");
         const auto options = Options{}.withBackend(Options::Backend::webview2)
             .withWinWebView2Options(Options::WinWebView2{}.withUserDataFolder(profile))
-            .withKeepPageLoadedWhenBrowserIsHidden();
+            .withKeepPageLoadedWhenBrowserIsHidden()
+            .withUserScript(douyinPlayerLayout)
+            .withUserScript(douyinSearchState);
        #if JUCE_MAC
         // The embedded WebKit view has no Safari version marker by default.
         // The video search page uses that marker to recognise the browser engine.
@@ -423,12 +523,15 @@ private:
     }
 
     Event report;
+    PlaySelection playSelection;
+    String lastSearchModal;
     int generation = 0;
     int activeRequest = 0;
     bool navigationPending = false;
     bool navigationStarted = false;
     bool redirectPending = false;
     bool searchSession = false;
+    bool playbackSession = false;
     bool allowDouyinVerification = false;
     bool playingPage = false;
     bool watchSearchPage = false;

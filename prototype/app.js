@@ -2032,9 +2032,31 @@ const themeMenu=document.createElement('div');
 themeMenu.id='theme-choice-menu';themeMenu.className='inline-choice';themeMenu.hidden=true;
 themeMenu.setAttribute('role','menu');themeMenu.setAttribute('aria-label','切换主题');
 document.body.append(themeMenu);
-function updateThemeButton(){themeButton.firstElementChild.textContent=themeSelect.selectedOptions[0]?.textContent||'主题';}
+function updateThemeButton() {
+  const name = themeSelect.selectedOptions[0]?.textContent;
+  themeButton.firstElementChild.textContent = name ? `主题：${name}` : '主题';
+  nativeEvent('windowAction',{action:`exit-theme:${themeSelect.value}`});
+}
 updateThemeButton();
 themeSelect.addEventListener('change',updateThemeButton);
+
+const exitConfirmation = $('#exit-confirmation');
+window.fengyinShowExitConfirmation = () => {
+  if (!exitConfirmation.open) exitConfirmation.showModal();
+  scheduleNativeVideoViewport();
+  return true;
+};
+function finishExitConfirmation(confirmed) {
+  exitConfirmation.close();
+  scheduleNativeVideoViewport();
+  nativeEvent('windowAction',{action:confirmed ? 'confirm-exit' : 'cancel-exit'});
+}
+$('#confirm-exit').addEventListener('click',()=>finishExitConfirmation(true));
+$('#cancel-exit').addEventListener('click',()=>finishExitConfirmation(false));
+exitConfirmation.addEventListener('cancel',event=>{
+  event.preventDefault();
+  finishExitConfirmation(false);
+});
 $('#bend-range-button').setAttribute('aria-haspopup','menu');
 function positionChoice(menu,button){const r=button.getBoundingClientRect();menu.style.maxHeight=Math.max(80,r.top-16)+'px';const box=menu.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(innerWidth-box.width-8,r.right-box.width))+'px';menu.style.top=Math.max(8,r.top-box.height-7)+'px';}
 function closeThemeMenu(){themeMenu.hidden=true;themeButton.setAttribute('aria-expanded','false');}
@@ -4655,8 +4677,19 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
     document.addEventListener('pointerdown',event=>{
       if (!loginMenu.hidden && !loginControl.contains(event.target)) setLoginMenu(false);
     });
-    $('#score-site-return').addEventListener('click',()=>openSite(selectedSite,true));
-    $('#score-site-retry').addEventListener('click',()=>openSite(selectedSite,true));
+    function sendPlayerAction(kind) {
+      if (!playingSite || playerRequest?.kind !== 'siteSearch') return;
+      nativeEvent('onlineScoreRequest',{kind,request:playerRequest.request,viewport:onlineViewport()});
+    }
+    $('#score-site-return').addEventListener('click',()=>{
+      if (!playingSite) return;
+      setPlayerSize('small');
+      sendPlayerAction('returnToResults');
+    });
+    $('#score-site-retry').addEventListener('click',()=>{
+      if (playingSite) sendPlayerAction('retryPlayer');
+      else openSite(selectedSite,true);
+    });
     for (const button of sizeButtons)
       button.addEventListener('click',()=>setPlayerSize(button.dataset.scoreSize));
     document.addEventListener('keydown',event=>{
@@ -4712,8 +4745,9 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
       if (!playerRequest || mode !== 'online' || result?.request !== playerRequest.request) return;
       clearTimeout(onlineWatchdog);
       if (onlineView === 'results' && playerRequest.kind === 'siteSearch') {
-        siteSurface.removeAttribute('aria-busy');
-        siteStatus.textContent = '';
+        if (result?.loading) siteSurface.setAttribute('aria-busy','true');
+        else siteSurface.removeAttribute('aria-busy');
+        siteStatus.textContent = result?.loading ? '正在打开视频…' : '';
         if (result?.playing === true) {
           const video = result.playerUrl || playingSite || 'current';
           if (video !== playingSite) setPlayerSize('small');
@@ -4727,9 +4761,9 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
         $('#score-site-notice-text').textContent = !result?.ready
           ? (result?.message || '页面暂时打不开，请重试。')
           : result?.verification ? `${platform[playerRequest.source]}要求安全验证，请在网页内完成后重试。` : '结果暂未加载，可以重试。';
-        if (!result?.ready) {
+        if (!result?.ready && !playingSite) {
           playerRequest.retry = true;
-        } else if (playerRequest.retry) {
+        } else if (result?.ready && playerRequest.retry) {
           playerRequest.retry = false;
           viewportKey = '';
           scheduleViewport();

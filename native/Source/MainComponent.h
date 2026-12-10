@@ -354,13 +354,18 @@ private:
     juce::Colour themeMuted { 0xff8fa7bd };
     std::unique_ptr<juce::WebBrowserComponent> webInterface;
     std::unique_ptr<fengyin::score_demo::Browser> onlineScoreBrowser;
+    std::unique_ptr<fengyin::score_demo::Browser> onlineScorePlayer;
+    juce::String onlineScorePlayerUrl;
+    juce::var onlineScoreViewport;
    #if defined(FENGYIN_SCORE_VOICE)
     std::unique_ptr<fengyin::score_demo::VoiceInput> scoreVoiceInput;
    #endif
-    bool onlineScoreRequested = false;
+    int onlineScoreRequest = 0;
     bool onlineScoreExpanded = false;
     void updateOnlineScoreViewport(juce::var payload, bool opening = false);
     void handleOnlineScoreRequest(juce::var payload);
+    void openOnlineScorePlayer(const juce::String& url, int request);
+    void closeOnlineScorePlayer();
     void handleScoreLibraryRequest(juce::var payload);
     void scanScoreLibrary();
     void sendScoreLibrary(const juce::String& status, const juce::String& message = {});
@@ -377,6 +382,7 @@ private:
 public:
     // Presentation only: audio/MIDI timers and business callbacks keep running.
     void setWebPresentationVisible(bool visible);
+    void showExitConfirmation(std::function<void()> fallback);
 private:
     bool videoPlaybackActive = false;
     int midiConnectionPollCounter = 0;
