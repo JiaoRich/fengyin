@@ -676,6 +676,7 @@ jobs:
           path: .cache/fengyin-ffmpeg
           key: ffmpeg-3045c2213ed8cbb05edf0d5a631b4490061de3b7567ec145644156e7c98da2c6
       - name: 编译、测试并生成安装包
+        id: package
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -755,6 +756,15 @@ jobs:
             dist/FengYin/components/VLC/
           if-no-files-found: error
           retention-days: 7
+
+      - name: 保留待复核的安装包供实装诊断
+        if: failure() && steps.package.conclusion == 'success'
+        uses: actions/upload-artifact@v5
+        with:
+          name: Windows-未通过实装验收的诊断安装包
+          path: dist/installer/*.exe
+          if-no-files-found: ignore
+          retention-days: 2
 
       - name: 上传失败诊断资料
         if: failure()

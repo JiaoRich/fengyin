@@ -23,6 +23,12 @@ def until(description, operation, timeout=45):
                 return value
         except (OSError, RuntimeError) as error:
             last_error = error
+        except KeyError as error:
+            # UIA can lose an element between FindAll and wrapper creation
+            # when WebView2 refreshes the live accessibility tree.
+            if error.args != (None,):
+                raise
+            last_error = error
         time.sleep(.25)
     raise AssertionError(f"Timed out waiting for {description}; last error {last_error}")
 
