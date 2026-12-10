@@ -2,6 +2,9 @@
 
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <functional>
+#if JUCE_WINDOWS
+ #include "VlcWebViewClipping.h"
+#endif
 
 namespace fengyin::score_demo {
 using juce::String;
@@ -92,6 +95,18 @@ public:
         navigate(url);
     }
 
+    void raiseNativeHost()
+    {
+       #if JUCE_WINDOWS
+        // The two WebView2 controllers are sibling HWNDs. Component::toFront
+        // changes JUCE's order but cannot raise the controller's native window.
+        if (!isShowing() || getPeer() == nullptr) return;
+        const auto parent = static_cast<HWND>(getPeer()->getNativeHandle());
+        if (const auto host = fengyin::nativeWebViewHost(*this, parent))
+            SetWindowPos(host, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+       #endif
+    }
+
     void clear()
     {
         ++generation;
@@ -152,6 +167,7 @@ public:
 
         navigationPending = false;
         failedToLoad = false;
+        raiseNativeHost();
         const bool douyinSearch = url.startsWith("https://www.douyin.com/search/");
         const bool resultPage = url.startsWith("https://search.bilibili.com/") || douyinSearch;
         playingPage = searchSession && (url.startsWith("https://player.bilibili.com/player.html")
@@ -202,6 +218,7 @@ private:
     void visibilityChanged() override
     {
         juce::WebBrowserComponent::visibilityChanged();
+        raiseNativeHost();
         updatePlaybackTimer();
     }
 

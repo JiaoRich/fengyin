@@ -1200,6 +1200,7 @@ void MainComponent::updateOnlineScoreViewport(juce::var payload, bool opening)
         onlineScoreBrowser->setBounds(bounds);
         onlineScoreBrowser->setVisible(!bounds.isEmpty() && (opening || !onlineScoreBrowser->hasLoadError()));
         onlineScoreBrowser->toFront(false);
+        onlineScoreBrowser->raiseNativeHost();
     }
     else onlineScoreBrowser->setVisible(false);
 }

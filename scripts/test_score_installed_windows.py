@@ -8,6 +8,7 @@ from xml.etree import ElementTree
 
 from playwright.sync_api import sync_playwright
 from pywinauto.keyboard import send_keys
+from pywinauto.mouse import click
 
 from test_release_catalogue_windows import AppWindow, until
 
@@ -45,6 +46,8 @@ def open_performance(app):
     if normal:
         app.press(normal[0])
     show_performance(app)
+    for skip in app.matching("暂不引导"):
+        app.press(skip)
 
 
 def check_live_navigation(app, log_file):
@@ -87,6 +90,47 @@ def check_live_navigation(app, log_file):
     until("search loading status cleared", lambda: not app.matching("正在打开站内搜索…", role="Text"), 10)
     return states
 
+
+
+def check_bilibili_click(app, log_file):
+    def visible_video():
+        # Locate an actual Bilibili link in the result pane, skipping links
+        # that exist in accessibility but are scrolled outside the viewport.
+        pane = next((node.rectangle() for node in app.document().descendants()
+                     if node.element_info.automation_id == "score-site-surface"), None)
+        if pane is None:
+            return None
+        for window in app.desktop.windows(process=app.process.pid, visible_only=True):
+            for link in window.descendants(control_type="Hyperlink"):
+                label = link.window_text()
+                if "暗香" not in label or not any(word in label for word in ("动态谱", "动态简谱")):
+                    continue
+                bounds = link.rectangle()
+                point = bounds.mid_point()
+                if pane.left + 5 < point.x < pane.right - 5 and pane.top + 5 < point.y < pane.bottom - 5:
+                    return link
+        return None
+
+    skip = app.matching("暂不引导")
+    if skip:
+        app.press(skip[0])
+        until("welcome guide dismissed", lambda: not app.matching("暂不引导"), 12)
+    card = until("visible Bilibili dynamic score link", visible_video, 20)
+    point = card.rectangle().mid_point()
+    # A real pointer action catches native occlusion that leaves the
+    # webpage's accessibility tree and navigation callbacks available.
+    start_at = log_file.stat().st_size
+    click(coords=(point.x, point.y))
+
+    def player_opened():
+        with log_file.open("rb") as stream:
+            stream.seek(start_at)
+            recent = stream.read().decode("utf-8", errors="replace")
+        return re.search(r"Online score document \d+ host=player\.bilibili\.com", recent) is not None
+
+    until("pointer click reached the embedded Bilibili player", player_opened, 32)
+    app.control("小窗", timeout=12)
+    return True
 
 def choose_recording_location(app, location, settings, require_top=True):
     app.click("高级设置")
@@ -223,6 +267,7 @@ def run(exe, dest):
             choose_recording_location(app, location, settings)
             show_performance(app)
             navigation = check_live_navigation(app, log)
+            clicked_player = check_bilibili_click(app, log)
             app.close()
         finally:
             app.cleanup()
@@ -240,6 +285,7 @@ def run(exe, dest):
         result = {
             "recordingFolderChooserAndRestart": True, "continuousInitials": True,
             "musicalKeyFiltering": True, "onlineLoadingStates": True, "liveNavigation": navigation,
+            "bilibiliPointerOpenedPlayer": clicked_player,
             "realSitePlaybackAccepted": False, "microphoneAccepted": False,
         }
         (dest / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
