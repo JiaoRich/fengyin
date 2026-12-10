@@ -49,8 +49,8 @@ def open_performance(app):
 
 def check_live_navigation(app, log_file):
     # Inspect the shipping native browser through the real GUI. A cloud
-    # runner can be challenged by the site. In either case require proof the
-    # browser started navigating plus an explicit terminal result.
+    # runner can be challenged by Douyin. Its document and Bilibili's actual
+    # rendered result cards are separate acceptance checks.
     start_at = log_file.stat().st_size
     query = app.control(auto_id="score-query", role="Edit")
     query.set_focus()
@@ -72,10 +72,15 @@ def check_live_navigation(app, log_file):
                 return None
             document = re.search(rf"Online score document {request} host=([^\s]+)", log)
             failure = re.search(rf"Online score failure {request} ([^\r\n]+)", log)
-            if document:
-                return {"navigationStarted": True, "documentHost": document.group(1)}
             if failure:
-                return {"navigationStarted": True, "networkOrSiteFailure": failure.group(1)}
+                raise AssertionError(f"{text} failed to load in the installed app: {failure.group(1)}")
+            if document:
+                state = {"navigationStarted": True, "documentHost": document.group(1)}
+                if source == "bili":
+                    if f"Online score visible Bilibili results {request}" not in log:
+                        return None
+                    state["renderedVideoResults"] = True
+                return state
             return None
         # The page has its own timeout. Missing native navigation is a failure.
         states[source] = until("official navigation and outcome for " + text, navigate, 45)

@@ -153,7 +153,7 @@ public:
         navigationPending = false;
         failedToLoad = false;
         const bool douyinSearch = url.startsWith("https://www.douyin.com/search/");
-        const bool resultPage = url.startsWith("https://search.bilibili.com/video") || douyinSearch;
+        const bool resultPage = url.startsWith("https://search.bilibili.com/") || douyinSearch;
         playingPage = searchSession && (url.startsWith("https://player.bilibili.com/player.html")
             || url.startsWith("https://open.douyin.com/player/video"));
         watchSearchPage = searchSession && douyinSearch;
@@ -176,6 +176,12 @@ public:
 
     bool pageLoadHadNetworkError(const String& error) override
     {
+       #if JUCE_WINDOWS
+        // WebView2 also reports ConnectionAborted for a request that the new
+        // navigation replaced. JUCE's callback supplies no navigation ID.
+        // Give the current navigation its completion or its own deadline.
+        if (error == "Error code: 9") return false;
+       #endif
         if (activeRequest != 0 && !redirectPending)
             fail(error, String::fromUTF8("页面暂时打不开，请重试。"));
         return false;
@@ -325,9 +331,8 @@ private:
         const auto safe = juce::Component::SafePointer<Browser>(this);
         evaluateJavascript(R"JS(
             (() => {
-                if (window.scrollY > 24) return true;
                 const bili = location.hostname === 'search.bilibili.com';
-                if (!bili && location.hostname !== 'www.douyin.com') return true;
+                if (!bili && (location.hostname !== 'www.douyin.com' || window.scrollY > 24)) return true;
                 const selector = bili ? 'main a[href*="/video/BV"], a[href*="/video/BV"]'
                     : 'a[href*="/video/"], a[href*="modal_id="], [data-e2e="search-result"]';
                 const card = [...document.querySelectorAll(selector)].find(element => {
@@ -341,16 +346,25 @@ private:
                     if (parent !== document.scrollingElement && parent.scrollHeight > parent.clientHeight + 12
                         && /auto|scroll/.test(getComputedStyle(parent).overflowY))
                         scrollers.push(parent);
-                if (scrollers.some(parent => parent.scrollTop > 24)) return true;
-                const offset = card.getBoundingClientRect().top - 104;
-                if (offset > 0) (bili ? window : scrollers[0] || window)
-                    .scrollBy({top:offset, behavior:'instant'});
-                return true;
+                if (window.scrollY <= 24 && !scrollers.some(parent => parent.scrollTop > 24)) {
+                    const offset = card.getBoundingClientRect().top - 104;
+                    if (offset > 0) (bili ? window : scrollers[0] || window)
+                        .scrollBy({top:offset, behavior:'instant'});
+                }
+                return bili ? 'bili-results' : true;
             })()
         )JS", [safe, token, attempt](EvaluationResult result)
         {
-            if (safe == nullptr) return;
-            if (auto* value = result.getResult(); value != nullptr && static_cast<bool>(*value)) return;
+            if (safe == nullptr || token != safe->generation) return;
+            if (auto* value = result.getResult(); value != nullptr)
+            {
+                if (value->toString() == "bili-results")
+                {
+                    juce::Logger::writeToLog("Online score visible Bilibili results " + juce::String(safe->activeRequest));
+                    return;
+                }
+                if (static_cast<bool>(*value)) return;
+            }
             juce::Timer::callAfterDelay(350, [safe, token, attempt]
             {
                 if (safe != nullptr) safe->focusResults(token, attempt + 1);
