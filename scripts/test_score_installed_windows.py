@@ -169,7 +169,9 @@ def check_exit_dialog(app, dest):
     confirm = app.control("退出", auto_id="confirm-exit")
     ImageGrab.grab().save(dest / "exit-visible.png")
     assert confirm.rectangle().left > main.rectangle().left
-    app.click("取消", auto_id="cancel-exit")
+    cancel = app.control("取消", auto_id="cancel-exit")
+    center = cancel.rectangle().mid_point()
+    click(coords=(center.x, center.y))
     until("web exit dialog closed", lambda: not app.matching(auto_id="confirm-exit"))
 
     ShowWindow(hwnd, SW_MINIMIZE)

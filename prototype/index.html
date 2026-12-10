@@ -566,7 +566,7 @@ body.compact-mode #music-tempo{grid-column:1/-1;justify-content:center;flex-wrap
     </main>
   </div>
   <div id="record-menu" class="inline-choice" role="menu" aria-label="选择录制类型" hidden><button type="button" role="menuitem" data-record-kind="audio">录音</button><button type="button" role="menuitem" data-record-kind="video">录屏</button></div>
-  <dialog id="exit-confirmation" aria-labelledby="exit-confirmation-title" aria-describedby="exit-confirmation-note">
+  <dialog id="exit-confirmation" aria-modal="true" aria-labelledby="exit-confirmation-title" aria-describedby="exit-confirmation-note">
     <header class="exit-confirmation-head">
       <span class="exit-confirmation-icon"><img src="note.webp" alt=""></span>
       <div><h2 id="exit-confirmation-title">退出风吟？</h2><p id="exit-confirmation-note">当前演奏将结束。</p></div>
