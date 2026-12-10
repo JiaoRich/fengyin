@@ -4,8 +4,10 @@ import os
 from pathlib import Path
 import re
 import sys
+import time
 from xml.etree import ElementTree
 
+from PIL import ImageGrab
 from playwright.sync_api import sync_playwright
 from pywinauto.keyboard import send_keys
 from pywinauto.mouse import click
@@ -93,20 +95,20 @@ def check_live_navigation(app, log_file):
 
 
 def check_bilibili_click(app, log_file):
-    def visible_video():
-        # Locate an actual Bilibili link in the result pane, skipping links
-        # that exist in accessibility but are scrolled outside the viewport.
-        pane = next((node.rectangle() for node in app.document().descendants()
+    def result_pane():
+        return next((node.rectangle() for node in app.document().descendants()
                      if node.element_info.automation_id == "score-site-surface"), None)
+
+    def visible_video():
+        pane = result_pane()
         if pane is None:
             return None
         for window in app.desktop.windows(process=app.process.pid, visible_only=True):
             for link in window.descendants(control_type="Hyperlink"):
                 label = link.window_text()
-                if "暗香" not in label or not any(word in label for word in ("动态谱", "动态简谱")):
+                if "暗香" not in label or not any(word in label for word in ("动态谱", "动态简谱", "7-70-暗香")):
                     continue
-                bounds = link.rectangle()
-                point = bounds.mid_point()
+                point = link.rectangle().mid_point()
                 if pane.left + 5 < point.x < pane.right - 5 and pane.top + 5 < point.y < pane.bottom - 5:
                     return link
         return None
@@ -115,6 +117,19 @@ def check_bilibili_click(app, log_file):
     if skip:
         app.press(skip[0])
         until("welcome guide dismissed", lambda: not app.matching("暂不引导"), 12)
+
+    # Bilibili's guest promotion can cover loaded search results. The CI
+    # viewport has a known placement; verify its blue banner before clicking
+    # the website's own close button. This runs only in the test account.
+    pane = until("Bilibili results viewport", result_pane)
+    time.sleep(1)
+    banner = ImageGrab.grab()
+    close_x = pane.left + pane.width() // 2 + 152
+    close_y = pane.top + 77
+    points = ((close_x - 30, close_y - 9), (close_x - 70, close_y - 9))
+    if all(r < 35 and 145 < g < 200 and b > 210 for r, g, b in (banner.getpixel(point)[:3] for point in points)):
+        click(coords=(close_x, close_y))
+
     card = until("visible Bilibili dynamic score link", visible_video, 20)
     point = card.rectangle().mid_point()
     # A real pointer action catches native occlusion that leaves the

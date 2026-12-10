@@ -57,9 +57,19 @@ inline String officialPlayerFor(const String& address)
     };
     const auto videoId = address.fromFirstOccurrenceOf("/video/", false, false)
         .upToFirstOccurrenceOf("?", false, false).upToFirstOccurrenceOf("/", false, false);
-    if (address.startsWith("https://www.bilibili.com/video/") && videoId.length() == 12
-        && videoId.startsWith("BV") && videoId.containsOnly("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+    const auto host = url.getDomain();
+    if (address.startsWithIgnoreCase("https://") && host == "www.bilibili.com")
     {
+        juce::StringArray parts;
+        parts.addTokens(url.getSubPath(), "/", "");
+        parts.removeEmptyStrings();
+        const bool ordinaryPath = parts.size() == 2 && parts[0] == "video";
+        const bool localizedPath = parts.size() == 3 && parts[1] == "video"
+            && (parts[0] == "zh-Hans" || parts[0] == "zh-Hant" || parts[0] == "en");
+        if ((!ordinaryPath && !localizedPath) || videoId.length() != 12 || !videoId.startsWith("BV")
+            || !videoId.containsOnly("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+            return {};
+
         auto player = juce::URL("https://player.bilibili.com/player.html")
             .withParameter("bvid", videoId).withParameter("autoplay", "1")
             .withParameter("muted", "0").withParameter("danmaku", "0");
