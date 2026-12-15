@@ -96,6 +96,46 @@ def check_live_navigation(app, log_file):
 
 
 
+def bilibili_guest_close(image, pane):
+    """Locate the white X on the blue guest prompt inside the native browser."""
+    left, top, right, bottom = (pane.left, pane.top, pane.right, pane.bottom)
+    if right - left < 190 or bottom - top < 100:
+        return None
+    pixels = image.convert("RGB").load()
+
+    def blue(x, y):
+        r, g, b = pixels[x, y]
+        return r < 40 and 145 < g < 203 and b > 215
+
+    def white(x, y):
+        return min(pixels[x, y]) > 215
+
+    # The banner may appear at a different vertical offset on each viewport.
+    # Find its blue top edge, then verify the actual X strokes against blue.
+    for y in range(top + 2, min(bottom - 82, top + 175), 2):
+        span_start = left
+        for x in range(left, right + 1):
+            if x < right and blue(x, y):
+                continue
+            if x - span_start >= 175 and all(
+                blue(sample_x, y + offset)
+                for sample_x in (span_start + 12, x - 12)
+                for offset in (8, 46, 77)
+            ):
+                for cy in range(y + 12, y + 37):
+                    for cx in range(x - 34, x - 10):
+                        diagonals = ((-5, -5), (5, 5), (-5, 5), (5, -5))
+                        if white(cx, cy) and all(
+                            any(white(cx + dx + antialias, cy + dy) for antialias in (-1, 0, 1))
+                            for dx, dy in diagonals
+                        ) and all(blue(cx + dx, cy + dy) for dx, dy in (
+                            (-7, 0), (7, 0), (0, -7), (0, 7)
+                        )):
+                            return cx, cy
+            span_start = x + 1
+    return None
+
+
 def check_bilibili_click(app, log_file, dest):
     def result_pane():
         return next((node.rectangle() for node in app.document().descendants()
@@ -120,18 +160,18 @@ def check_bilibili_click(app, log_file, dest):
         app.press(skip[0])
         until("welcome guide dismissed", lambda: not app.matching("暂不引导"), 12)
 
-    # Bilibili's guest promotion can cover loaded search results. The CI
-    # viewport has a known placement; verify its blue banner before clicking
-    # the website's own close button. This runs only in the test account.
-    pane = until("Bilibili results viewport", result_pane)
-    time.sleep(1)
-    banner = ImageGrab.grab()
-    close_x = pane.left + pane.width() // 2 + 152
-    close_y = pane.top + 77
-    points = ((close_x - 30, close_y - 9), (close_x - 70, close_y - 9))
-    if all(r < 35 and 145 < g < 200 and b > 210 for r, g, b in (banner.getpixel(point)[:3] for point in points)):
-        click(coords=(close_x, close_y))
+    def dismiss_guest_prompt():
+        pane = result_pane()
+        if pane is None:
+            return None
+        close = bilibili_guest_close(ImageGrab.grab(), pane)
+        if close is not None:
+            click(coords=close)
+            return None
+        return pane
 
+    pane = until("Bilibili viewport without a guest promotion covering it",
+                 dismiss_guest_prompt, 15)
     card = until("visible Bilibili dynamic score link", visible_video, 20)
     point = card.rectangle().mid_point()
     card_label = card.window_text()
@@ -160,6 +200,25 @@ def check_bilibili_click(app, log_file, dest):
     until("existing result page restored", lambda: "Online score restored results" in new_log_entries(), 15)
     until("previous result card visible", visible_video, 15)
     assert "kind=siteSearch" not in new_log_entries()
+    return True
+
+
+def check_practice_controls(app, dest):
+    app.click(auto_id="mix-open")
+    app.control("恢复默认", auto_id="mix-reset")
+    ImageGrab.grab().save(dest / "practice-mixer.png")
+    app.click(auto_id="mix-close")
+
+    app.click(auto_id="metro-entry")
+    app.control("开始", auto_id="metro-play")
+    app.click(auto_id="metro-play")
+    app.control("停止", auto_id="metro-play")
+    ImageGrab.grab().save(dest / "practice-metronome.png")
+    app.click(auto_id="metro-close")
+    app.control("停止", auto_id="metro-quick-stop")
+    app.click(auto_id="metro-quick-stop")
+    until("metronome stopped from the performance bar",
+          lambda: not app.matching(auto_id="metro-quick-stop"))
     return True
 
 
@@ -340,6 +399,7 @@ def run(exe, dest):
             open_performance(app)
             choose_recording_location(app, location, settings)
             show_performance(app)
+            practice = check_practice_controls(app, dest)
             navigation = check_live_navigation(app, log)
             clicked_player = check_bilibili_click(app, log, dest)
             check_exit_dialog(app, dest)
@@ -360,7 +420,7 @@ def run(exe, dest):
         result = {
             "recordingFolderChooserAndRestart": True, "continuousInitials": True,
             "musicalKeyFiltering": True, "onlineLoadingStates": True, "liveNavigation": navigation,
-            "bilibiliPointerOpenedPlayer": clicked_player, "themedExitDialog": True,
+            "bilibiliPointerOpenedPlayer": clicked_player, "practiceControls": practice, "themedExitDialog": True,
             "minimisedExitCentred": True,
             "realSitePlaybackAccepted": False, "microphoneAccepted": False,
         }
