@@ -34,6 +34,7 @@ ToneStyleSettings MasterOutputService::getToneStyle() const noexcept
 void MasterOutputService::setSampleRate(double value) noexcept
 {
     const auto validRate = std::isfinite(value) && value > 0.0 ? value : 48000.0;
+    practiceOutput.prepare(validRate);
     sampleRate.store(validRate, std::memory_order_relaxed);
     // Device start is not audible yet: initialise ramps at their current targets.
     // Later UI changes remain smoothed in the audio callback.
@@ -223,6 +224,7 @@ void MasterOutputService::processInstrumentOutput(float* const* outputs, int cha
     if (outputs == nullptr || channels <= 0 || samples <= 0) return;
     // The visible performance fader owns only the instrument bus. No limiter,
     // fixed makeup gain or master gain is applied to the accompaniment.
+    practiceOutput.applyEQ(outputs, channels, samples);
     const auto performanceVolume = gain.load(std::memory_order_relaxed);
     float blockPeak = 0.0f;
     for (int channel = 0; channel < channels; ++channel)
@@ -256,6 +258,7 @@ void MasterOutputService::processMaster(float* const* outputs, int channels, int
 {
     if (outputs == nullptr || channels <= 0 || samples <= 0) return;
     uint64_t invalidOutput = 0;
+    practiceOutput.mixMetronome(outputs, channels, samples);
     constexpr auto digitalCeiling = 1.0f;
     uint64_t overloaded = 0;
     for (int sample = 0; sample < samples; ++sample)

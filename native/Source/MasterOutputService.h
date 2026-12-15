@@ -5,6 +5,7 @@
 #include <atomic>
 #include "AirProcessor.h"
 #include "WetPreDelay.h"
+#include "PracticeOutput.h"
 
 namespace fengyin
 {
@@ -56,6 +57,7 @@ public:
     [[nodiscard]] uint64_t getInvalidOutputSamples() const noexcept { return invalidOutputSamples.load(std::memory_order_relaxed); }
     [[nodiscard]] uint64_t getSignalRecoveries() const noexcept { return signalRecoveries.load(std::memory_order_relaxed); }
 
+    PracticeOutput& practice() noexcept { return practiceOutput; }
     void setSampleRate(double value) noexcept;
     void processInstrument(float* const* outputs, int channels, int samples) noexcept;
     // The test edition can place the existing tone processing before an external
@@ -67,6 +69,7 @@ public:
     bool getSpectrum(std::array<float, spectrumBands>& result);
 
 private:
+    PracticeOutput practiceOutput;
     std::atomic<bool> sourceEffectsBypassed{false};
     bool wasSourceBypassed=false; // Audio-thread owned.
     std::atomic<float> instrumentPeak { 0.0f };

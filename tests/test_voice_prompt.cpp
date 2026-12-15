@@ -14,7 +14,7 @@ int main(int argc,char** argv) {
         for(int i=0;i<512;++i){if(left[i]!=right[i]||!std::isfinite(left[i]))return 5;peak=std::max(peak,std::abs(left[i]));}
         finished=voice.consumeFinished();
     }
-    if(finished!=7 || peak<=0 || peak>.451f || voice.consumeFinished()!=0)return 6;
+    if(finished!=7 || peak<=0 || peak>.361f || voice.consumeFinished()!=0)return 6;
     voice.play(data.getData(),static_cast<int>(data.getSize()),8,.45f);voice.stop();
     voice.audioDeviceIOCallbackWithContext(nullptr,0,outputs,2,512,{});
     for(auto v:left)if(v!=0)return 7;

@@ -447,11 +447,20 @@ body.score-medium:not(.compact-mode) #page-play :is(.performance-card,.visualize
 body.score-medium:not(.compact-mode) #page-play .video-card.score-demo {
  grid-column:1 / -1
 }
-body.score-screen:not(.compact-mode) #page-play .video-card.score-demo {
+body:is(.score-screen,.score-web-expanded):not(.compact-mode) #page-play .video-card.score-demo {
  position:fixed;inset:0;min-height:0;max-height:none;width:100vw;height:100vh;
  z-index:1000;border:0!important;border-radius:0;background:#000!important;backdrop-filter:none;grid-template-rows:minmax(0,1fr)
 }
-body.score-screen .score-title { display:none!important }
+body:is(.score-screen,.score-web-expanded) .score-title { display:none!important }
+body.score-web-expanded .score-online { padding:0;gap:0 }
+body.score-web-expanded .score-results-shell,body.score-web-expanded .score-player-shell { gap:0 }
+body.score-web-expanded :is(.score-playback-tools,.score-site-notice,.score-player-shell header) { display:none }
+.score-web-tools {
+ flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;
+ padding:4px 8px;background:var(--panel);color:var(--text);font-size:14px
+}
+#score-web-expand,#score-web-close { white-space:nowrap;min-height:32px;padding:3px 8px }
+body.score-web-expanded .score-web-surface { border-radius:0 }
 body.score-screen .score-online { padding:0;gap:0 }
 body.score-screen .score-playback-tools { padding:5px 8px;background:var(--panel) }
 body.score-screen .score-demo :is(.score-web-surface,.score-local) { border-radius:0 }

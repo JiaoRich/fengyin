@@ -880,6 +880,16 @@ void MainComponent::setupWebInterface()
             if (auto* player = vlcVideo.player())
                 player->setRate(static_cast<float>(static_cast<double>(payload.getProperty("rate", 1.0))));
         })
+        .withEventListener("setPerformanceEqualizer", [this](juce::var message)
+        {
+            if (!isActivated) return;
+            masterOutput.practice().setEqualizer(int(message["high"]), int(message["mid"]), int(message["low"]));
+        })
+        .withEventListener("setMetronome", [this](juce::var message)
+        {
+            const bool enabled = isActivated && bool(message["running"]);
+            masterOutput.practice().setMetronome(enabled, int(message["bpm"]), int(message["meter"]), int(message["volume"]));
+        })
         .withEventListener("setPerformanceReverb", [this](juce::var payload)
         {
             globalReverb = unitControl(double(payload.getProperty("value", globalReverb)), globalReverb);
@@ -1223,6 +1233,7 @@ void MainComponent::updateOnlineScoreViewport(juce::var payload, bool opening)
             juce::jlimit(0, getHeight(), static_cast<int>(onlineScoreViewport.getProperty("height", 0))))
             .getIntersection(getLocalBounds());
         browser->setBounds(bounds);
+        browser->setPageFit(static_cast<bool>(onlineScoreViewport.getProperty("fitPage", false)));
         browser->setVisible(!bounds.isEmpty() && (opening || !browser->hasLoadError()));
         browser->toFront(false);
         browser->raiseNativeHost();
@@ -2458,6 +2469,7 @@ void MainComponent::timerCallback()
         state->setProperty("reverbAvailable",externalReverb?pluginHost.performanceReverbAvailable():true);
         state->setProperty("reverbMix",effectiveReverb);
         state->setProperty("globalReverb",globalReverb);
+        state->setProperty("metronomeBeat", masterOutput.practice().beat());
         state->setProperty("masterVolume",masterOutput.getGain());
         state->setProperty("videoVolume",webVideoVolume);
         if(stage.active()){state->setProperty("reverbAvailable",true);state->setProperty("externalReverb",true);}

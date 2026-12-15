@@ -153,6 +153,71 @@ inline constexpr auto douyinSearchState = R"JS(
     })()
 )JS";
 
+inline constexpr auto inspectScorePage = R"JS(
+    (search => {
+        const host = location.hostname;
+        const douyin = host === 'www.douyin.com' || host === 'open.douyin.com';
+        if (!douyin && host !== 'search.bilibili.com') return '';
+        if (/验证码|安全验证|captcha/iu.test(document.title)) return 'verification';
+        if (douyin) {
+            // Only inspect the outside of the official widget. Its iframe and
+            // interactions stay in the original browser and site session.
+            const widgets = document.querySelectorAll(
+                'iframe[src^="https://rmc.bytedance.com/verifycenter/captcha/v2"],'
+                + '#captcha-verify-container, #captcha_container, .captcha-verify-container, #secsdk-captcha-drag-wrapper');
+            for (const widget of widgets) {
+                if (widget.checkVisibility?.({opacityProperty:true, visibilityProperty:true}) === false) continue;
+                const {width,height} = widget.getBoundingClientRect();
+                if (width >= 120 && height >= 120 && getComputedStyle(widget).visibility === 'visible')
+                    return 'verification';
+            }
+        }
+        if (!search || host !== 'www.douyin.com' || !location.pathname.startsWith('/search/')) return '';
+        if (new URL(location.href).searchParams.has('modal_id')) return location.href;
+        return !document.title && !document.querySelector('a[href*="/video/"], [data-e2e="search-result"]')
+            ? 'incomplete' : '';
+    })
+)JS";
+
+inline constexpr auto fitDouyinPage = R"JS(
+    (enabled => {
+        if (!['www.douyin.com','open.douyin.com'].includes(location.hostname)) return;
+        const id = 'fengyin-page-fit';
+        const installed = document.getElementById(id);
+        if (!enabled) {
+            installed?.fengyinFitResize?.abort();
+            installed?.remove();
+            return;
+        }
+        if (installed) {
+            installed.fengyinFit();
+            return;
+        }
+        const style = document.createElement('style');
+        style.id = id;
+        const lifecycle = new AbortController();
+        const frameSelector = 'iframe[src^="https://rmc.bytedance.com/verifycenter/captcha/v2"]';
+        function fit() {
+            const frame = document.querySelector(frameSelector);
+            const width = frame?.offsetWidth || 640;
+            const height = frame?.offsetHeight || 760;
+            const scale = Math.max(.3, Math.min(1, (innerWidth - 16) / width, (innerHeight - 16) / height));
+            // Transform the outer iframe as one surface. Page zoom can shrink
+            // the iframe's viewport while leaving its inner controls clipped.
+            style.textContent = scale >= 1 ? '' : frame
+                ? `${frameSelector} { position: fixed !important; inset: 50% auto auto 50% !important;
+                    margin: 0 !important; transform-origin: center !important;
+                    transform: translate(-50%, -50%) scale(${scale.toFixed(3)}) !important; }`
+                : `:root { zoom: ${scale.toFixed(3)} !important; }`;
+        }
+        style.fengyinFit = fit;
+        style.fengyinFitResize = lifecycle;
+        window.addEventListener('resize', fit, {signal:lifecycle.signal});
+        document.documentElement.append(style);
+        fit();
+    })
+)JS";
+
 class Browser final : public juce::WebBrowserComponent, private juce::Timer
 {
 public:
@@ -169,7 +234,8 @@ public:
         searchSession = search;
         playbackSession = playback;
         lastSearchModal.clear();
-        allowDouyinVerification = url.startsWith("https://www.douyin.com/");
+        allowDouyinVerification = url.startsWith("https://www.douyin.com/")
+            || url.startsWith("https://open.douyin.com/");
         failedToLoad = false;
         navigate(url);
     }
@@ -197,6 +263,7 @@ public:
         playingPage = false;
         allowDouyinVerification = false;
         watchSearchPage = false;
+        watchDouyinPage = false;
         lastSearchModal.clear();
         stopTimer();
         setVisible(false);
@@ -229,6 +296,13 @@ public:
     }
     bool hasLoadError() const { return failedToLoad; }
 
+    void setPageFit(bool fit)
+    {
+        if (fit == fitPage) return;
+        fitPage = fit;
+        applyPageFit();
+    }
+
     void newWindowAttemptingToLoad(const String& url) override
     {
         if (!isOfficialPage(url)) return;
@@ -260,13 +334,16 @@ public:
         playingPage = playbackSession && (url.startsWith("https://player.bilibili.com/player.html")
             || url.startsWith("https://open.douyin.com/player/video"));
         watchSearchPage = searchSession && douyinSearch;
+        watchDouyinPage = allowDouyinVerification;
+        if (fitPage) applyPageFit();
         juce::Logger::writeToLog("Online score document " + juce::String(activeRequest)
             + " host=" + juce::URL(url).getDomain());
         verificationPage = false;
         incompletePage = false;
         incompleteChecks = 0;
         updatePlaybackTimer();
-        report("onlineScorePage", object({{"request", activeRequest}, {"ready", true}, {"playing", playbackSession}}));
+        report("onlineScorePage", object({{"request", activeRequest}, {"ready", true}, {"playing", playbackSession},
+                                           {"verification", false}}));
         if (playingPage)
             startPlayerWhenReady(generation, 0);
         else if (searchSession && resultPage)
@@ -311,11 +388,12 @@ private:
         navigationPending = false;
         failedToLoad = true;
         watchSearchPage = false;
+        watchDouyinPage = false;
         stopTimer();
         setVisible(false);
         juce::Logger::writeToLog("Online score failure " + juce::String(activeRequest) + " " + error);
         report("onlineScorePage", object({{"request", activeRequest}, {"ready", false},
-                                          {"playing", playbackSession}, {"message", message}}));
+                                          {"playing", playbackSession}, {"verification", false}, {"message", message}}));
     }
 
     void visibilityChanged() override
@@ -327,7 +405,7 @@ private:
 
     void updatePlaybackTimer()
     {
-        if (watchSearchPage && isShowing()) startTimer(650);
+        if (watchDouyinPage && isShowing()) startTimer(watchSearchPage ? 650 : 1000);
         else stopTimer();
     }
 
@@ -337,27 +415,17 @@ private:
         playbackCheckInFlight = true;
         const auto token = generation;
         const auto safe = juce::Component::SafePointer<Browser>(this);
-        evaluateJavascript(R"JS(
-            (() => {
-                const douyin = location.hostname === 'www.douyin.com';
-                if (!douyin && location.hostname !== 'search.bilibili.com') return '';
-                if (/验证码|安全验证|captcha/iu.test(document.title)) return 'verification';
-                if (!douyin) return '';
-                if (new URL(location.href).searchParams.has('modal_id')) return location.href;
-                return !document.title && !document.querySelector('a[href*="/video/"], [data-e2e="search-result"]')
-                    ? 'incomplete' : '';
-            })()
-        )JS",
+        evaluateJavascript(String(inspectScorePage) + (watchSearchPage ? "(true)" : "(false)"),
             [safe, token](EvaluationResult result)
             {
-                if (safe == nullptr) return;
+                if (safe == nullptr || token != safe->generation) return;
                 safe->playbackCheckInFlight = false;
-                if (token != safe->generation || !safe->isShowing()) return;
+                if (!safe->isShowing()) return;
                 const auto* state = result.getResult();
                 if (state == nullptr) return;
                 const auto response = state->toString();
                 const bool verification = response == "verification";
-                const auto player = officialPlayerFor(response);
+                const auto player = safe->watchSearchPage ? officialPlayerFor(response) : String();
                 if (player.isNotEmpty())
                 {
                     if (response != safe->lastSearchModal)
@@ -373,12 +441,18 @@ private:
                 if (verification == safe->verificationPage && incomplete == safe->incompletePage) return;
                 safe->verificationPage = verification;
                 safe->incompletePage = incomplete;
+                if (verification && safe->fitPage) safe->applyPageFit();
                 if (verification || incomplete) juce::Logger::writeToLog(
                     "Online score page " + juce::String(safe->activeRequest)
                     + (verification ? " requires site verification" : " remains incomplete"));
                 safe->report("onlineScorePage", object({{"request", safe->activeRequest}, {"ready", true}, {"verification", verification},
                                                        {"incomplete", incomplete}}));
             });
+    }
+
+    void applyPageFit()
+    {
+        evaluateJavascript(String(fitDouyinPage) + (fitPage ? "(true)" : "(false)"));
     }
 
     static Options makeOptions()
@@ -409,6 +483,7 @@ private:
         failedToLoad = false;
         playbackCheckInFlight = false;
         watchSearchPage = false;
+        watchDouyinPage = false;
         verificationPage = false;
         stopTimer();
         const auto safe = juce::Component::SafePointer<Browser>(this);
@@ -535,6 +610,8 @@ private:
     bool allowDouyinVerification = false;
     bool playingPage = false;
     bool watchSearchPage = false;
+    bool watchDouyinPage = false;
+    bool fitPage = false;
     bool verificationPage = false;
     bool incompletePage = false;
     int incompleteChecks = 0;

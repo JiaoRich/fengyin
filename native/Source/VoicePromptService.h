@@ -15,7 +15,7 @@ public:
         if (!reader->read(&next,0,next.getNumSamples(),0,true,false)) return false;
         const juce::SpinLock::ScopedLockType guard(lock);
         buffer=std::move(next);sourceRate=reader->sampleRate;position=0;
-        volume=juce::jlimit(0.f,.7f,gain);token=request;finished.store(0);return true;
+        volume=0.8f*juce::jlimit(0.f,.7f,gain);token=request;finished.store(0);return true;
     }
     void stop() {const juce::SpinLock::ScopedLockType guard(lock);token=0;}
     int consumeFinished() noexcept {return finished.exchange(0);}

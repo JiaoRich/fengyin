@@ -3386,7 +3386,7 @@ nativeEvent('requestSuperLowLatencyStatus');
 renderSmartAdapter({});
 renderTechniqueMappings();
 clearInstrumentArtwork();
-$('.prototype-note').textContent = '风吟 1.3.0 · 本地运行，不会上传个人资料。';
+$('.prototype-note').textContent = '风吟 1.3.1 · 本地运行，不会上传个人资料。';
 if (!window.__JUCE__?.backend?.emitEvent) {
   availableInstruments = [
     {name:'SWAM Violin',label:'SWAM Violin',chineseName:'小提琴',instrumentKey:'violin',brand:'swam',isSwam:true},
@@ -4061,6 +4061,9 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
     const playerShell = $('#score-player-shell');
     const surface = $('#score-web-surface');
     const playerStatus = $('#score-player-status');
+    const webExpandButton = $('#score-web-expand');
+    const webTools = $('#score-web-tools');
+    const webCaption = $('#score-web-caption');
     const libraryPanel = $('#score-library-panel');
     const libraryList = $('#score-library-list');
     const libraryEmpty = $('#score-library-empty');
@@ -4078,6 +4081,9 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
     let selectedSite = 'douyin';
     let playerRequest;
     let playingSite = '';
+    let webExpanded = false;
+    let verificationActive = false;
+    let manualWebExpansion = false;
     let playerSize = 'small';
     let sizeBeforeFullscreen = 'small';
     let viewportFrame = 0;
@@ -4278,14 +4284,43 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
       document.body.classList.toggle('score-screen', size === 'large');
       for (const button of sizeButtons)
         button.setAttribute('aria-pressed',String(button.dataset.scoreSize === size));
-      nativeEvent('onlineScoreExpansion',{expanded:size !== 'small'});
+      nativeEvent('onlineScoreExpansion',{expanded:webExpanded || size !== 'small'});
       nativeViewportLast = '';
       viewportKey = '';
       scheduleNativeVideoViewport();
     }
 
+    function setWebExpanded(expanded) {
+      expanded = expanded && !compactMode;
+      if (webExpanded === expanded) return;
+      webExpanded = expanded;
+      webTools.hidden = !expanded;
+      document.body.classList.toggle('score-web-expanded',expanded);
+      nativeEvent('onlineScoreExpansion',{expanded:expanded || playerSize !== 'small'});
+      scheduleViewport();
+    }
+
+    function setVerificationActive(active) {
+      if (active === verificationActive) return;
+      verificationActive = active;
+      webCaption.textContent = active ? '请完成抖音安全验证' : '抖音网页';
+      setWebExpanded(active || manualWebExpansion);
+    }
+
+    function resetWebExpansion() {
+      manualWebExpansion = false;
+      setVerificationActive(false);
+      setWebExpanded(false);
+    }
+
+    function closeExpandedWebPage() {
+      manualWebExpansion = false;
+      setWebExpanded(false);
+    }
+
     function reducePlayerSize() {
-      setPlayerSize(playerSize === 'large' ? sizeBeforeFullscreen : 'small');
+      if (webExpanded) closeExpandedWebPage();
+      else setPlayerSize(playerSize === 'large' ? sizeBeforeFullscreen : 'small');
     }
 
     function placePlaybackTools() {
@@ -4314,6 +4349,7 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
       $('#score-header-search').hidden = starting || (isOnline && onlineView === 'login' && !activeQuery.online);
       siteActions.hidden = !isOnline || onlineView !== 'results';
       loginControl.hidden = !isOnline || onlineView !== 'results';
+      webExpandButton.hidden = !isOnline || starting || playerRequest?.source !== 'douyin';
       $('#score-library-actions').hidden = isOnline || starting;
       online.hidden = !isOnline || starting;
       resultsShell.hidden = onlineView !== 'results';
@@ -4332,6 +4368,7 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
 
     function stopOnline() {
       clearTimeout(onlineWatchdog);
+      resetWebExpansion();
       setPlayerSize('small');
       setLoginMenu(false);
       playingSite = '';
@@ -4380,6 +4417,7 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
 
     function openLogin(source) {
       if (!platform[source]) return;
+      resetWebExpansion();
       setLoginMenu(false);
       setPlayerSize('small');
       playingSite = '';
@@ -4397,6 +4435,7 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
     function openSite(source, reload=false) {
       if (!activeQuery.online || !platform[source] || mode !== 'online') return;
       if (!reload && playerRequest?.kind === 'siteSearch' && playerRequest.source === source && !playerRequest.retry) return;
+      resetWebExpansion();
       setLoginMenu(false);
       setPlayerSize('small');
       playingSite = '';
@@ -4420,7 +4459,7 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
       const rect = (readingSite ? siteSurface : surface).getBoundingClientRect();
       const page = $('#page-play');
       const pageRect = page.getBoundingClientRect();
-      const fullscreen = document.body.classList.contains('score-screen');
+      const fullscreen = webExpanded || document.body.classList.contains('score-screen');
       const x = Math.max(0,rect.left);
       const y = Math.max(0,rect.top,fullscreen ? 0 : pageRect.top);
       const width = Math.max(0,Math.min(innerWidth,rect.right)-x);
@@ -4431,7 +4470,8 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
         && !compactMode && Boolean(playerRequest) && width>0 && height>0
         && page.classList.contains('active') && !covered
         && !document.body.classList.contains('presentation-hidden') && !document.body.classList.contains('quick-tones-open');
-      return visible ? {visible,x:Math.round(x),y:Math.round(y),width:Math.round(width),height:Math.round(height)} : {visible:false};
+      return visible ? {visible,x:Math.round(x),y:Math.round(y),width:Math.round(width),height:Math.round(height),
+        fitPage:webExpanded && playerRequest.source === 'douyin'} : {visible:false};
     }
 
     function openOnlineViewport() {
@@ -4678,8 +4718,14 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
     document.addEventListener('pointerdown',event=>{
       if (!loginMenu.hidden && !loginControl.contains(event.target)) setLoginMenu(false);
     });
+    webExpandButton.addEventListener('click',()=>{
+      manualWebExpansion = true;
+      setWebExpanded(true);
+    });
+    $('#score-web-close').addEventListener('click',closeExpandedWebPage);
     function sendPlayerAction(kind) {
       if (!playingSite || playerRequest?.kind !== 'siteSearch') return;
+      resetWebExpansion();
       nativeEvent('onlineScoreRequest',{kind,request:playerRequest.request,viewport:onlineViewport()});
     }
     $('#score-site-return').addEventListener('click',()=>{
@@ -4702,7 +4748,7 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
         event.preventDefault();
         event.stopImmediatePropagation();
         setLoginMenu(false,true);
-      } else if (playerSize !== 'small') {
+      } else if (webExpanded || playerSize !== 'small') {
         event.preventDefault();
         event.stopImmediatePropagation();
         reducePlayerSize();
@@ -4745,6 +4791,11 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
     function reportOnlinePage(result) {
       if (!playerRequest || mode !== 'online' || result?.request !== playerRequest.request) return;
       clearTimeout(onlineWatchdog);
+      if (playerRequest.source === 'douyin') {
+        if (!result?.ready) resetWebExpansion();
+        else if (result.loading && result.playing) setVerificationActive(false);
+        else if (typeof result.verification === 'boolean') setVerificationActive(result.verification);
+      }
       if (onlineView === 'results' && playerRequest.kind === 'siteSearch') {
         if (result?.loading) siteSurface.setAttribute('aria-busy','true');
         else siteSurface.removeAttribute('aria-busy');
@@ -4844,8 +4895,11 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
     backend.addEventListener('windowModeChanged',compact=>{
       if (compact) {
         clearVoice(true);
+        setWebExpanded(false);
         setPlayerSize('small');
         setLoginMenu(false);
+      } else {
+        setWebExpanded(verificationActive || manualWebExpansion);
       }
       viewportKey = '';
       sendViewport();
@@ -4860,8 +4914,11 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
     new MutationObserver(()=>{
       if (!$('#page-play').classList.contains('active')) {
         clearVoice(true);
+        setWebExpanded(false);
         setPlayerSize('small');
         setLoginMenu(false);
+      } else {
+        setWebExpanded(verificationActive || manualWebExpansion);
       }
       scheduleViewport();
     }).observe($('#page-play'),{attributes:true,attributeFilter:['class']});
@@ -4870,3 +4927,439 @@ if (window.__JUCE__?.initialisationData?.onlineScoreDemo?.[0] === true) {
     render();
   })();
 }
+
+function mountPerformanceMixer(){
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = 'mix-open';
+  button.setAttribute('aria-controls', 'mix-card');
+  button.setAttribute('aria-expanded', 'false');
+  button.innerHTML = '<span class="mix-open-icon" aria-hidden="true"><i style="--dot:3px"></i><i style="--dot:9px"></i><i style="--dot:5px"></i></span><span>调音台</span>';
+  const oldControl = document.querySelector('#performance-reverb').closest('label');
+  oldControl.hidden = true;
+  oldControl.before(button);
+  const host = document.querySelector('#page-play .performance-card');
+  const panel = document.createElement('section');
+  panel.id = 'mix-card';
+  panel.hidden = true;
+  panel.setAttribute('aria-labelledby','mix-title');
+  const controlSpecs = [
+    { key:'high', frequency:'8 kHz', label:'高音', min:-6, max:6, step:1, initial:0 },
+    { key:'mid', frequency:'2 kHz', label:'中音', min:-6, max:6, step:1, initial:0 },
+    { key:'low', frequency:'150 Hz', label:'低音', min:-6, max:6, step:1, initial:0 },
+    { key:'reverb', label:'混响', min:0, max:100, step:1, initial:20 },
+  ];
+  const tile = ({key,label,min,max,frequency=''})=>`<div class="mix-control" data-key="${key}">
+    <h3 id="mix-${key}-label">${label}</h3>
+    <div class="mix-dial-area"><div class="mix-dial" role="slider" tabindex="0" aria-orientation="vertical" aria-labelledby="mix-${key}-label" aria-valuemin="${min}" aria-valuemax="${max}">
+      <span class="mix-arc" aria-hidden="true"></span><span class="mix-pivot" aria-hidden="true"></span><span class="mix-knob" aria-hidden="true"></span>
+    </div></div>
+    <small class="mix-frequency"${frequency?'':' aria-hidden="true"'}>${frequency}</small>
+    <div class="mix-stepper">
+      <button type="button" data-direction="-1" aria-label="降低${label}">−</button><button type="button" class="mix-value" aria-haspopup="dialog" aria-expanded="false" aria-controls="mix-zero-popover" title="点击归零"><span class="mix-value-number"></span><small>${key==='reverb'?'%':'dB'}</small></button><button type="button" data-direction="1" aria-label="提高${label}">+</button>
+    </div>
+  </div>`;
+  panel.innerHTML = `<header class="mix-header"><h2 id="mix-title">调音台</h2><button type="button" id="mix-close" aria-label="收起调音台">×</button></header>
+    <div class="mix-grid">${controlSpecs.map(tile).join('')}</div>
+    <footer class="mix-footer">
+      <div class="mix-preset-slots" role="group" aria-label="预设槽位">${[1,2,3].map(n=>`<div class="mix-slot-holder"><button type="button" class="mix-slot" data-slot="${n-1}"><b>预设${n}</b><small class="mix-slot-status"></small></button></div>`).join('')}</div>
+      <button type="button" id="mix-reset" title="高音、中音、低音恢复到 0 dB，混响恢复到 20%">恢复默认</button>
+      <span id="mix-feedback" class="mix-live-status" role="status"></span>
+    </footer>`;
+  host.append(panel);
+  const close = panel.querySelector('#mix-close');
+  const slotButtons = [...panel.querySelectorAll('.mix-slot')];
+  const feedback = panel.querySelector('#mix-feedback');
+  const deleteButton = document.createElement('button');
+  deleteButton.type='button';
+  deleteButton.id='mix-delete';
+  deleteButton.textContent='删除';
+  let deleteSlot=null;
+  const zeroPopover=document.createElement('div');
+  zeroPopover.id='mix-zero-popover';
+  zeroPopover.setAttribute('role','dialog');
+  zeroPopover.setAttribute('aria-labelledby','mix-zero-heading');
+  zeroPopover.innerHTML='<span id="mix-zero-heading"></span><button type="button">归零</button>';
+  const zeroConfirm=zeroPopover.querySelector('button');
+  let zeroTarget=null;
+
+
+  const storageKey = 'fengyin-mixer-slots-v1';
+  const defaults = controlSpecs.map(spec=>spec.initial);
+  const toTenth = value=>Math.round(value*10)/10;
+  function validValues(values) {
+    return Array.isArray(values) && values.length === controlSpecs.length && controlSpecs.every(({min,max},i)=>Number.isFinite(values[i]) && toTenth(values[i])===values[i] && values[i]>=min && values[i]<=max);
+  }
+  function restore() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      if (saved && Array.isArray(saved.slots) && saved.slots.length === 3 && saved.slots.every(values=>values===null || validValues(values)) && validValues(saved.current)) {
+        const active = Number.isInteger(saved.active) && saved.slots[saved.active] ? saved.active : null;
+        return {slots:saved.slots,current:saved.current,active};
+      }
+    } catch {}
+    return {slots:[null,null,null],current:[...defaults],active:null};
+  }
+  const state = restore();
+  const persist = ()=>{ try { localStorage.setItem(storageKey,JSON.stringify(state)); } catch {} };
+  const presetName = slot=>`预设${slot+1}`;
+  const matches = slot=>state.slots[slot]?.every((value,index)=>value===state.current[index]);
+  function updateSlots() {
+    slotButtons.forEach((slotButton,index)=>{
+      const saved=state.slots[index]!==null;
+      const linked=state.active===index && saved;
+      const modified=linked && !matches(index);
+      slotButton.dataset.state=modified?'modified':linked?'active':saved?'saved':'empty';
+      const status=modified?'修改中':saved?'已保存':'空';
+      const action=modified?'点击保存修改':saved?'点击调用':'点击保存当前参数';
+      slotButton.querySelector('.mix-slot-status').textContent=status;
+      slotButton.setAttribute('aria-label',`${presetName(index)}，${status}，${action}`);
+      if (saved) slotButton.title='长按或右键显示删除按钮';
+      else slotButton.removeAttribute('title');
+    });
+  }
+  function adjust(index,value) {
+    const {min,max}=controlSpecs[index];
+    const next=Math.min(max,Math.max(min,toTenth(value)));
+    if(next===state.current[index]) return;
+    state.current[index]=next;
+    controls[index].render();
+    updateSlots();
+    persist();
+    applyCurrent();
+  }
+  function applyCurrent() {
+    const [high,mid,low,reverb]=state.current;
+    nativeEvent('setPerformanceEqualizer',{high:Math.round(high*10),mid:Math.round(mid*10),low:Math.round(low*10)});
+    nativeEvent('setPerformanceReverb',{value:reverb/100});
+  }
+  function renderValues() {
+    controls.forEach(control=>control.render());
+    updateSlots();
+    persist();
+    applyCurrent();
+  }
+  function hideDelete(restoreFocus=false) {
+    if(deleteSlot===null) return;
+    const opener=slotButtons[deleteSlot];
+    deleteSlot=null;
+    deleteButton.remove();
+    if(restoreFocus) opener.focus({preventScroll:true});
+  }
+  function showDelete(slot) {
+    if(!state.slots[slot]) return;
+    closeZero();
+    hideDelete();
+    deleteSlot=slot;
+    deleteButton.setAttribute('aria-label',`删除${presetName(slot)}`);
+    slotButtons[slot].parentElement.append(deleteButton);
+    deleteButton.focus({preventScroll:true});
+  }
+  deleteButton.addEventListener('click',()=>{
+    if(deleteSlot===null) return;
+    const slot=deleteSlot;
+    state.slots[slot]=null;
+    if(state.active===slot) state.active=null;
+    hideDelete(true);
+    updateSlots();
+    persist();
+    feedback.textContent=`已删除${presetName(slot)}`;
+  });
+  function closeZero(restoreFocus=false) {
+    if(!zeroTarget) return;
+    const {trigger}=zeroTarget;
+    zeroTarget=null;
+    zeroPopover.remove();
+    trigger.setAttribute('aria-expanded','false');
+    if(restoreFocus) trigger.focus({preventScroll:true});
+  }
+  function showZero(index,tile,trigger) {
+    if(zeroTarget?.index===index) { closeZero(true); return; }
+    closeZero();
+    hideDelete();
+    zeroTarget={index,trigger};
+    zeroPopover.querySelector('#mix-zero-heading').textContent=`${controlSpecs[index].label}归零？`;
+    trigger.setAttribute('aria-expanded','true');
+    tile.append(zeroPopover);
+    zeroConfirm.focus({preventScroll:true});
+  }
+  zeroConfirm.addEventListener('click',()=>{
+    if(!zeroTarget) return;
+    const {index}=zeroTarget;
+    adjust(index,0);
+    closeZero(true);
+    feedback.textContent=`${controlSpecs[index].label}已归零`;
+  });
+  document.addEventListener('pointerdown',event=>{
+    if(zeroTarget && !zeroPopover.contains(event.target) && !zeroTarget.trigger.contains(event.target)) closeZero();
+    if(deleteSlot!==null && !slotButtons[deleteSlot].parentElement.contains(event.target)) hideDelete();
+  });
+  function show(open, focus = false) {
+    if(!open) { hideDelete(); closeZero(); }
+    panel.hidden=!open;
+    for(const child of host.children) if(child!==panel) child.inert=open;
+    button.setAttribute('aria-expanded',String(open));
+    if(focus) (open?close:button).focus();
+  }
+  button.addEventListener('click',event=>show(panel.hidden,event.detail===0));
+  close.addEventListener('click',()=>show(false,true));
+  window.addEventListener('keydown',event=>{
+    if(panel.hidden || event.key!=='Escape') return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if(zeroTarget) closeZero(true);
+    else if(deleteSlot!==null) hideDelete(true);
+    else show(false,true);
+  },true);
+  slotButtons.forEach((slotButton,slot)=>{
+    let press=null;
+    let suppressClick=false;
+    function cancelPress() {
+      if(press) clearTimeout(press.timer);
+      press=null;
+    }
+    slotButton.addEventListener('pointerdown',event=>{
+      if(!event.isPrimary || event.button!==0) return;
+      cancelPress();
+      suppressClick=false;
+      press={x:event.clientX,y:event.clientY,id:event.pointerId,timer:setTimeout(()=>{
+        suppressClick=true;
+        showDelete(slot);
+        press=null;
+      },500)};
+    });
+    slotButton.addEventListener('pointermove',event=>{
+      if(press?.id===event.pointerId && Math.hypot(event.clientX-press.x,event.clientY-press.y)>10) cancelPress();
+    });
+    for(const type of ['pointerleave','pointercancel','pointerup']) slotButton.addEventListener(type,cancelPress);
+    slotButton.addEventListener('contextmenu',event=>{
+      event.preventDefault();
+      cancelPress();
+      if(!state.slots[slot]) return;
+      suppressClick=true;
+      showDelete(slot);
+    });
+    slotButton.addEventListener('keydown',event=>{
+      if(!state.slots[slot] || (event.key!=='ContextMenu' && !(event.shiftKey && event.key==='F10'))) return;
+      event.preventDefault();
+      showDelete(slot);
+    });
+    slotButton.addEventListener('click',event=>{
+      if((suppressClick && event.detail>0) || deleteSlot===slot) {
+        if(!suppressClick) hideDelete(true);
+        suppressClick=false;
+        return;
+      }
+      hideDelete();
+      closeZero();
+      const saved=state.slots[slot];
+      const shouldUpdate=saved && state.active===slot && !matches(slot);
+      if(!saved || shouldUpdate) state.slots[slot]=[...state.current];
+      else state.current=[...saved];
+      state.active=slot;
+      renderValues();
+      feedback.textContent=shouldUpdate?`已更新${presetName(slot)}`:saved?`已调用${presetName(slot)}`:`已保存到${presetName(slot)}`;
+    });
+  });
+  panel.querySelector('#mix-reset').addEventListener('click',()=>{
+    hideDelete();
+    closeZero();
+    state.current=[...defaults];
+    state.active=null;
+    renderValues();
+    feedback.textContent='已恢复默认';
+  });
+
+  const controls=controlSpecs.map(({key,min,max,step},index)=>{
+    const control=panel.querySelector(`[data-key="${key}"]`);
+    const dial=control.querySelector('.mix-dial');
+    const display=control.querySelector('.mix-value');
+    const number=display.querySelector('.mix-value-number');
+    display.addEventListener('click',()=>showZero(index,control,display));
+    const isReverb=key==='reverb';
+    function render() {
+      const current=state.current[index];
+      const angle=270*(current-min)/(max-min);
+      const start=isReverb?0:135;
+      dial.style.setProperty('--angle',`${angle-135}deg`);
+      dial.style.setProperty('--start',`${Math.min(angle,start)}deg`);
+      dial.style.setProperty('--end',`${Math.max(angle,start)}deg`);
+      const numeric=current.toFixed(1).replace('-','−');
+      const text=current>0&&!isReverb?`+${numeric}`:numeric;
+      number.textContent=text;
+      display.setAttribute('aria-label',`${controlSpecs[index].label} ${current.toFixed(1)} ${isReverb?'%':'dB'}，点击归零`);
+      dial.setAttribute('aria-valuenow',String(current));
+      dial.setAttribute('aria-valuetext',isReverb?`${current}%`:`${current} dB`);
+    }
+    control.querySelectorAll('[data-direction]').forEach(stepButton=>stepButton.addEventListener('click',()=>adjust(index,state.current[index]+step*Number(stepButton.dataset.direction))));
+    let gesture=null;
+    dial.addEventListener('pointerdown',event=>{
+      if(!event.isPrimary || event.button!==0) return;
+      gesture={y:event.clientY,value:state.current[index],id:event.pointerId};
+      dial.setPointerCapture(event.pointerId);
+    });
+    dial.addEventListener('pointermove',event=>{
+      if(gesture?.id!==event.pointerId) return;
+      const distance=gesture.y-event.clientY;
+      const fineDistance=Math.min(Math.abs(distance),20);
+      const coarseDistance=Math.abs(distance)-fineDistance;
+      const delta=isReverb?Math.sign(distance)*(fineDistance/10+coarseDistance/1.5):distance/10;
+      adjust(index,gesture.value+delta);
+    });
+    dial.addEventListener('lostpointercapture',()=>{gesture=null;});
+    dial.addEventListener('keydown',event=>{
+      const current=state.current[index];
+      const value={ArrowUp:current+0.1,ArrowRight:current+0.1,ArrowDown:current-0.1,ArrowLeft:current-0.1,Home:min,End:max}[event.key];
+      if(value===undefined) return;
+      event.preventDefault();
+      adjust(index,value);
+    });
+    return {render};
+  });
+  controls.forEach(control=>control.render());
+  updateSlots();
+  let ready=false;
+  window.__JUCE__?.backend?.addEventListener('backendState', native=>{
+    if(ready || !native?.activated) return;
+    ready=true;
+    state.current[3]=toTenth(Math.max(0,Math.min(100,Number(native.globalReverb??.2)*100)));
+    renderValues();
+  });
+}
+
+mountPerformanceMixer();
+(() => {
+  const q=selector=>document.querySelector(selector);
+  const themeCard=q('.performance-card');
+  const mixer=q('#mix-card');
+  const mixerEntry=q('#mix-open');
+  const storage='fengyin-metronome-v1';
+  const config={bpm:80,meter:'4/4',volume:40};
+  const meters=['2/4','3/4','4/4','6/8'];
+  try {
+    const saved=JSON.parse(localStorage.getItem(storage));
+    if(saved){
+      if(Number.isInteger(saved.bpm) && saved.bpm>=30 && saved.bpm<=240) config.bpm=saved.bpm;
+      if(meters.includes(saved.meter)) config.meter=saved.meter;
+      if(Number.isInteger(saved.volume) && saved.volume>=0 && saved.volume<=100) config.volume=saved.volume;
+    }
+  } catch {}
+  const save=()=>{try{localStorage.setItem(storage,JSON.stringify(config));}catch{}};
+  const transport=document.createElement('div');
+  transport.id='metro-transport';
+  transport.innerHTML=`<button type="button" id="metro-entry" aria-controls="metro-card" aria-expanded="false">节拍器</button><button type="button" id="metro-quick-stop" hidden>停止</button>`;
+  mixerEntry.before(transport);
+  const panel=document.createElement('section');
+  panel.id='metro-card';
+  panel.setAttribute('aria-labelledby','metro-title');
+  panel.hidden=true;
+  panel.innerHTML=`<header><h2 id="metro-title">节拍器</h2><button type="button" id="metro-close" aria-label="收起节拍器">×</button></header>
+    <div class="metro-tempo"><button type="button" data-metro-step="-1" aria-label="减慢一拍">−</button><div><b id="metro-bpm"></b><span id="metro-unit">拍/分</span></div><button type="button" data-metro-step="1" aria-label="加快一拍">＋</button></div>
+    <button type="button" id="metro-tap" aria-label="跟着点拍，点四下设定速度">跟着点拍</button>
+    <div class="metro-meters" role="group" aria-label="拍号">${meters.map(value=>`<button type="button" data-metro-meter="${value}">${value}</button>`).join('')}</div>
+    <div id="metro-beats" aria-label="当前小节的拍点"></div>
+    <label class="metro-volume" for="metro-volume"><span>节拍音量</span><input type="range" id="metro-volume" min="0" max="100" step="1"><output id="metro-volume-readout"></output></label>
+    <button type="button" id="metro-play" class="primary-button">开始</button>`;
+  themeCard.append(panel);
+  const entry=q('#metro-entry'), close=q('#metro-close'), main=q('#metro-play'), stop=q('#metro-quick-stop');
+  const volume=q('#metro-volume'), beatRow=q('#metro-beats'), tapButton=q('#metro-tap');
+  let running=false, paintedMeter='', taps=[], tapTimeout;
+  function applyCurrent() {
+    nativeEvent('setMetronome',{running,bpm:config.bpm,meter:meters.indexOf(config.meter),volume:config.volume});
+  }
+  window.__JUCE__?.backend?.addEventListener('backendState', state=>{
+    const beat=Number(state.metronomeBeat)||0;
+    if(running && beat) paint(meters[Math.floor((beat-1)/8)],(beat-1)%8);
+  });
+  function paint(meter,index) {
+    if(paintedMeter!==meter){
+      paintedMeter=meter;
+      beatRow.classList.toggle('compound',meter==='6/8');
+      const count=Number(meter[0]);
+      beatRow.replaceChildren(...Array.from({length:count},(_,i)=>{
+        const point=document.createElement('i');
+        if(i===0 || meter==='6/8' && i===3) point.className='accent';
+        point.setAttribute('aria-hidden','true');
+        return point;
+      }));
+    }
+    [...beatRow.children].forEach((point,i)=>point.classList.toggle('current',index===i));
+  }
+  function render() {
+    q('#metro-bpm').textContent=config.bpm;
+    q('#metro-unit').textContent=config.meter==='6/8'?'大拍/分':'拍/分';
+    q('#metro-volume-readout').textContent=`${config.volume}%`;
+    volume.value=config.volume;
+    entry.textContent=running?`节拍器 ${config.bpm}`:'节拍器';
+    stop.hidden=!running;
+    main.textContent=running?'停止':'开始';
+    panel.querySelectorAll('[data-metro-meter]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.metroMeter===config.meter)));
+    if(!running) paint(config.meter,-1);
+  }
+  function show(open,focus=false) {
+    if(open && !mixer.hidden) q('#mix-close').click();
+    panel.hidden=!open;
+    entry.setAttribute('aria-expanded',String(open));
+    for(const child of themeCard.children) {
+      if(child!==panel && child!==mixer) child.inert=open || !mixer.hidden;
+    }
+    if(focus) (open?main:entry).focus({preventScroll:true});
+  }
+  entry.addEventListener('click',event=>show(panel.hidden,event.detail===0));
+  close.addEventListener('click',()=>show(false,true));
+  mixerEntry.addEventListener('click',()=>{if(!panel.hidden) show(false);},true);
+  window.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && !panel.hidden) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      show(false,true);
+    }
+  },true);
+  function setBpm(next) {
+    config.bpm=Math.min(240,Math.max(30,Math.round(next)));
+    save();
+    applyCurrent();
+    render();
+  }
+  for(const button of panel.querySelectorAll('[data-metro-step]')){
+    const direction=Number(button.dataset.metroStep);
+    let repeat=null, held=false;
+    const bump=()=>setBpm(config.bpm+direction);
+    function finish(){clearTimeout(repeat);clearInterval(repeat);repeat=null;}
+    button.addEventListener('pointerdown',event=>{
+      if(event.button!==0 || !event.isPrimary) return;
+      held=false;
+      button.setPointerCapture(event.pointerId);
+      repeat=setTimeout(()=>{held=true;bump();repeat=setInterval(bump,74);},420);
+    });
+    button.addEventListener('pointerup',finish);
+    button.addEventListener('pointercancel',finish);
+    button.addEventListener('lostpointercapture',finish);
+    button.addEventListener('click',event=>{if(!held || event.detail===0) bump();held=false;});
+  }
+  tapButton.addEventListener('click',()=>{
+    const at=performance.now();
+    if(taps.length && (at-taps.at(-1)>2200 || at-taps.at(-1)<180)) taps=[];
+    taps.push(at);
+    clearTimeout(tapTimeout);
+    if(taps.length===4){
+      const gaps=taps.slice(1).map((value,i)=>value-taps[i]).sort((a,b)=>a-b);
+      setBpm(60000/gaps[1]);
+      taps=[];
+      tapButton.textContent='已设定速度';
+    } else tapButton.textContent=`跟着点拍  ${taps.length}/4`;
+    tapTimeout=setTimeout(()=>{taps=[];tapButton.textContent='跟着点拍';},2400);
+  });
+  panel.querySelectorAll('[data-metro-meter]').forEach(button=>button.addEventListener('click',()=>{
+    config.meter=button.dataset.metroMeter;
+    save();applyCurrent();render();
+  }));
+  volume.addEventListener('input',()=>{
+    config.volume=Number(volume.value);
+    save();applyCurrent();render();
+  });
+  function stopMeter(){ running=false; applyCurrent(); render(); }
+  main.addEventListener('click',()=>{ running=!running; applyCurrent(); render(); });
+  stop.addEventListener('click',stopMeter);
+  render();
+})();
