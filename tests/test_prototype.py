@@ -184,8 +184,11 @@ class PrototypeStructureTests(unittest.TestCase):
         self.assertIn("beginGuidedMatch", JS)
         self.assertIn('id="guided-match"', HTML)
         self.assertIn("mergeBackendTechniquePlan", JS)
-        self.assertIn("button.addEventListener('click'", JS)
-        self.assertNotIn("button.addEventListener('pointerup'", JS)
+        technique_controls = JS.split("function renderTechniqueMappings(", 1)[1].split("function startTechniqueLearning(", 1)[0]
+        adapter_controls = JS.split("function renderAdapterTechniqueGrid(", 1)[1].split("function setAdapterMatchPhase(", 1)[0]
+        for controls in (technique_controls, adapter_controls):
+            self.assertIn("button.addEventListener('click'", controls)
+            self.assertNotIn("button.addEventListener('pointerup'", controls)
         self.assertIn("当前电吹管全局设置", HTML)
         self.assertIn("映射一次，切换乐器继续使用", HTML)
         self.assertIn("technique.roles.v2.", (ROOT / "native" / "Source" / "MidiInputService.cpp").read_text(encoding="utf-8"))
