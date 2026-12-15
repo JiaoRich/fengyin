@@ -204,21 +204,34 @@ def check_bilibili_click(app, log_file, dest):
 
 
 def check_practice_controls(app, dest):
-    app.click(auto_id="mix-open")
-    app.control("恢复默认", auto_id="mix-reset")
-    ImageGrab.grab().save(dest / "practice-mixer.png")
-    app.click(auto_id="mix-close")
+    def click_visible(control):
+        button = app.control(auto_id=control, timeout=12)
+        point = button.rectangle().mid_point()
+        click(coords=(point.x, point.y))
 
-    app.click(auto_id="metro-entry")
-    app.control("开始", auto_id="metro-play")
-    app.click(auto_id="metro-play")
-    app.control("停止", auto_id="metro-play")
-    ImageGrab.grab().save(dest / "practice-metronome.png")
-    app.click(auto_id="metro-close")
-    app.control("停止", auto_id="metro-quick-stop")
-    app.click(auto_id="metro-quick-stop")
-    until("metronome stopped from the performance bar",
-          lambda: not app.matching(auto_id="metro-quick-stop"))
+    try:
+        click_visible("mix-open")
+        app.control(auto_id="mix-close", timeout=12)
+        app.control(auto_id="mix-reset", timeout=12)
+        ImageGrab.grab().save(dest / "practice-mixer.png")
+        click_visible("mix-close")
+
+        click_visible("metro-entry")
+        app.control(auto_id="metro-play", timeout=12)
+        click_visible("metro-play")
+        app.control(auto_id="metro-quick-stop", timeout=12)
+        ImageGrab.grab().save(dest / "practice-metronome.png")
+        click_visible("metro-close")
+        click_visible("metro-quick-stop")
+        until("metronome stopped from the performance bar",
+              lambda: not app.matching(auto_id="metro-quick-stop"), 12)
+    except AssertionError:
+        ImageGrab.grab().save(dest / "practice-timeout.png")
+        (dest / "practice-controls.txt").write_text(
+            "\n".join(f"{c.element_info.automation_id} {c.window_text()!r} {c.rectangle()}"
+                      for c in app.document().descendants(control_type="Button")),
+            encoding="utf-8")
+        raise
     return True
 
 

@@ -243,60 +243,48 @@ jobs:
   media-runtime-test:
     if: ${{ inputs.media_runtime_test }}
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 18
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v5
         with:
-          lfs: true
-      - name: Restore verified media dependencies
-        id: runtime-deps
-        uses: actions/cache/restore@v4
+          lfs: false
+      - name: Download the exact build 402 installer for isolated Windows acceptance
+        uses: actions/download-artifact@v5
         with:
-          path: |
-            third_party/vlc
-            third_party/ffmpeg-check
-            third_party/nuget-packages
-            build-vlc-webview/_deps/juce-src
-          key: win2022-video-deps-juce902-webview1348544-${{ hashFiles('scripts/prepare_vlc.py', 'scripts/prepare_ffmpeg.py') }}
-      - name: Prepare dependencies and parse development scripts
-        shell: powershell
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 49562425762
+          name: Windows-未通过实装验收的诊断安装包
+          path: dist/installer/
+      - name: Install the build 402 application and verify driver removal
+        shell: pwsh
+        run: ./scripts/test-final-installer.ps1
+      - name: Retest installed practice controls, dynamic score and recording preferences
+        shell: pwsh
         run: |
-          $ErrorActionPreference='Stop'
-          foreach ($file in @('scripts/test-video-fast.ps1','scripts/build-media-runtime.ps1','scripts/media-runtime-test/Run.ps1')) {
-            $tokens=$null; $errors=$null
-            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file),[ref]$tokens,[ref]$errors) | Out-Null
-            if($errors.Count){throw ($errors | Out-String)}
-          }
-          if ('${{ steps.runtime-deps.outputs.cache-hit }}' -ne 'true') {
-            python scripts/prepare_vlc.py third_party/vlc
-            if($LASTEXITCODE){exit $LASTEXITCODE}
-            nuget install Microsoft.Web.WebView2 -Version 1.0.3485.44 -OutputDirectory third_party/nuget-packages -NonInteractive
-            if($LASTEXITCODE){exit $LASTEXITCODE}
-          }
-      - name: Build application and matching helpers, not installers
-        shell: powershell
-        run: |
-          if (Test-Path build-vlc-webview/_deps/juce-src/CMakeLists.txt) {
-            ./scripts/build-media-runtime.ps1 -JuceSource build-vlc-webview/_deps/juce-src
-          } else {
-            ./scripts/build-media-runtime.ps1
-          }
-      - uses: actions/upload-artifact@v5
-        if: success()
+          python -m pip install playwright==1.51.0 pywinauto==0.6.9 pillow==11.3.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:PYTHONIOENCODING = "utf-8"
+          python scripts/test_score_installed_windows.py "$env:FENGYIN_CI_INSTALLED_EXE" evidence
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Save installed Windows acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v5
         with:
-          name: FengYin-media-development-runtime
-          path: dist/media-runtime-*/
-          if-no-files-found: error
-          retention-days: 7
-      - uses: actions/upload-artifact@v5
-        if: failure()
-        with:
-          name: Media-runtime-build-failure-evidence
-          path: |
-            build-media-runtime/CMakeCache.txt
-            build-media-runtime/CMakeFiles/CMakeConfigureLog.yaml
-            build-media-runtime/*selftest*
+          name: FengYin-402-installed-Windows-evidence
+          path: evidence/
           if-no-files-found: warn
+      - name: Upload the exact installer after all acceptance checks pass
+        if: success()
+        uses: actions/upload-artifact@v5
+        with:
+          name: 风吟-Windows-x64-安装包
+          path: dist/installer/*.exe
+          if-no-files-found: error
+          retention-days: 14
   vlc-webview-test:
     if: ${{ inputs.vlc_webview_test }}
     runs-on: windows-2022
