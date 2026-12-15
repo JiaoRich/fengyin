@@ -284,15 +284,6 @@ target_sources(FengYin PRIVATE
     native/Source/KongProjectFile.h
     native/Source/AudioDeviceService.cpp
     native/Source/AudioDeviceService.h
-    native/Source/WindowsLowLatencyOptimizer.cpp
-    native/Source/WindowsLowLatencyOptimizer.h
-    audio-engine/client/FengYinEngineAudioIODevice.cpp
-    audio-engine/client/FengYinEngineAudioIODevice.h
-    audio-engine/client/AudioEngineProcessController.cpp
-    audio-engine/client/AudioEngineProcessController.h
-    audio-engine/windows/NamedSharedAudioRegion.cpp
-    audio-engine/windows/NamedSharedAudioRegion.h
-    audio-engine/common/FengYinAudioProtocol.h
 )
 
 target_include_directories(FengYin PRIVATE
@@ -394,15 +385,14 @@ if(WIN32)
     install(TARGETS FengYinScreenRecorder RUNTIME DESTINATION .)
     endif()
     target_compile_definitions(FengYin PRIVATE
-        # ASIO 只供用户主动选择 KoordASIO 的 WASAPI 共享模式。默认和
-        # 自动优化仍只使用 Windows 共享输出，不会打开独占驱动。
+        # Windows 共享为默认；ASIO 仅在用户选择已安装驱动时打开。
         JUCE_ASIO=1
         JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
         NOMINMAX
         WIN32_LEAN_AND_MEAN
     )
 
-    add_executable(FengYinAudioEngine WIN32
+    add_executable(FengYinAudioEngine WIN32 EXCLUDE_FROM_ALL
         audio-engine/windows/AudioEngineMain.cpp
         audio-engine/windows/DefaultEndpointRouter.cpp
         audio-engine/windows/DefaultEndpointRouter.h
@@ -428,7 +418,7 @@ if(WIN32)
         FENGYIN_ASIO_RENDER_ONLY=1 JUCE_ASIO_DEBUGGING=1)
     target_link_libraries(FengYinAudioEngine PRIVATE ole32 avrt shell32 propsys juce::juce_audio_devices)
 
-    add_executable(FengYinAudioWatchdog WIN32
+    add_executable(FengYinAudioWatchdog WIN32 EXCLUDE_FROM_ALL
         audio-engine/windows/AudioWatchdogMain.cpp
         audio-engine/windows/DefaultEndpointRouter.cpp
         audio-engine/windows/DefaultEndpointRouter.h
@@ -437,7 +427,7 @@ if(WIN32)
     target_compile_definitions(FengYinAudioWatchdog PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
     target_link_libraries(FengYinAudioWatchdog PRIVATE ole32 shell32 propsys)
 
-    add_executable(FengYinDriverSetup WIN32
+    add_executable(FengYinDriverSetup WIN32 EXCLUDE_FROM_ALL
         audio-engine/windows/DriverSetupMain.cpp
         audio-engine/windows/DefaultEndpointRouter.cpp
         audio-engine/windows/DefaultEndpointRouter.h
@@ -451,9 +441,6 @@ if(WIN32)
 endif()
 
 install(TARGETS FengYin RUNTIME DESTINATION . BUNDLE DESTINATION .)
-if(WIN32)
-    install(TARGETS FengYinAudioEngine FengYinAudioWatchdog FengYinDriverSetup RUNTIME DESTINATION .)
-endif()
 
 # 正式发布时把审核过许可的 ffmpeg.exe 放到这个位置，安装时会自动携带。
 set(FENGYIN_FFMPEG_EXE

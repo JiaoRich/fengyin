@@ -96,7 +96,7 @@ def check_live_navigation(app, log_file):
 
 
 
-def check_bilibili_click(app, log_file):
+def check_bilibili_click(app, log_file, dest):
     def result_pane():
         return next((node.rectangle() for node in app.document().descendants()
                      if node.element_info.automation_id == "score-site-surface"), None)
@@ -134,6 +134,7 @@ def check_bilibili_click(app, log_file):
 
     card = until("visible Bilibili dynamic score link", visible_video, 20)
     point = card.rectangle().mid_point()
+    card_label = card.window_text()
     # A real pointer action catches native occlusion that leaves the
     # webpage's accessibility tree and navigation callbacks available.
     start_at = log_file.stat().st_size
@@ -144,8 +145,15 @@ def check_bilibili_click(app, log_file):
             stream.seek(start_at)
             return stream.read().decode("utf-8", errors="replace")
 
-    until("pointer click reached the embedded Bilibili player",
-          lambda: re.search(r"Online score document \d+ host=player\.bilibili\.com", new_log_entries()), 32)
+    try:
+        until("pointer click reached the embedded Bilibili player",
+              lambda: re.search(r"Online score document \d+ host=player\.bilibili\.com", new_log_entries()), 32)
+    except AssertionError:
+        ImageGrab.grab().save(dest / "bilibili-click-timeout.png")
+        (dest / "bilibili-click-timeout.txt").write_text(
+            f"Clicked {card_label!r} at ({point.x}, {point.y}) inside {pane}.\n"
+            + new_log_entries(), encoding="utf-8")
+        raise
     app.control("小窗", timeout=12)
     start_at = log_file.stat().st_size
     app.click("返回结果")
@@ -333,7 +341,7 @@ def run(exe, dest):
             choose_recording_location(app, location, settings)
             show_performance(app)
             navigation = check_live_navigation(app, log)
-            clicked_player = check_bilibili_click(app, log)
+            clicked_player = check_bilibili_click(app, log, dest)
             check_exit_dialog(app, dest)
             app.close()
         finally:

@@ -14,12 +14,14 @@ class AudioStartupRecovery(unittest.TestCase):
         self.assertLess(handling.index('initDriver()'), handling.index('asioObject->getChannels'))
         self.assertLess(handling.index('reloadChannelNames()'), handling.index('asioObject->getChannels'))
 
-    def test_blocked_hotplug_recovery_has_parent_deadline(self):
+    def test_former_bridge_preferences_fall_back_to_physical_shared_output(self):
         source = (ROOT / 'native/Source/AudioDeviceService.cpp').read_text(encoding='utf-8')
-        timer = source.split('void AudioDeviceService::timerCallback()', 1)[1].split('AudioDeviceStatus AudioDeviceService::getStatus()', 1)[0]
-        self.assertIn('engineProcess.isRecovering()', timer)
-        self.assertIn('now - engineRecoveryStartedAt < 15000.0', timer)
-        self.assertLess(timer.index('engineProcess.stop()'), timer.index('restorePhysicalSharedOutput()'))
+        startup = source.split('AudioDeviceService::initialise()', 1)[1].split(
+            'AudioDeviceService::restorePhysicalSharedOutput()', 1)[0]
+        self.assertIn('settings->removeValue("audioDevice")', startup)
+        self.assertIn('settings->setValue("audioSetupMode", "automatic")', startup)
+        self.assertIn('restorePhysicalSharedOutput()', startup)
+        self.assertNotIn('startIsolatedAudioEngine', source)
 
     def test_hotplug_recovery_publishes_failure_instead_of_stale_running(self):
         source = (ROOT / 'audio-engine/windows/AudioEngineMain.cpp').read_text(encoding='utf-8')
@@ -62,7 +64,8 @@ class AudioStartupRecovery(unittest.TestCase):
         self.assertNotIn("RunRequiredComponent('{app}\\components\\ASIO4ALL\\ASIO4ALL_2_22.exe'", source)
         self.assertIn('AlwaysRestart=yes', source)
         self.assertNotIn('postinstall skipifsilent', source)
-        self.assertIn('not NeedRestart()', source)
+        self.assertNotIn('function NeedsASIO4ALL', source)
+        self.assertNotIn('function NeedsVBCable', source)
         self.assertIn('FinishedRestartMessage=', source)
 
     def test_windows_startup_never_uses_unchecked_system_default(self):
@@ -72,13 +75,13 @@ class AudioStartupRecovery(unittest.TestCase):
         self.assertIn('restorePhysicalSharedOutput()', startup)
         self.assertIn('manager.initialise(0, 2, saved.get(), false)', startup)
         self.assertIn('isVirtualAudioOutput(saved->getStringAttribute', startup)
-        self.assertIn('低延迟模式尚未恢复', startup)
+        self.assertIn('settings->removeValue("audioEngineEnabled")', startup)
         self.assertNotIn('manager.initialise(0, 2, nullptr, true)', startup)
 
     def test_shared_outputs_filter_virtual_routes(self):
         source = (ROOT / 'native/Source/AudioDeviceService.cpp').read_text(encoding='utf-8')
         outputs = source.split('AudioDeviceService::getAvailableOutputDevices', 1)[1].split(
-            'AudioDeviceService::isSharedAsioModeAvailable', 1)[0]
+            'AudioDeviceService::getAvailableSampleRates', 1)[0]
         self.assertIn('isVirtualAudioOutput(devices[index])', outputs)
         apply = source.split('AudioDeviceService::applyOutputSetup', 1)[1]
         self.assertIn('isVirtualAudioOutput(outputName)', apply)

@@ -13,25 +13,24 @@ class FengYinAudioEngineReleaseTests(unittest.TestCase):
         self.assertIn("FENGYIN_ASIO_RENDER_ONLY", patch)
         self.assertIn("FENGYIN_ASIO_RENDER_ONLY=1 JUCE_ASIO_DEBUGGING=1", cmake)
 
-    def test_engine_rejects_disconnected_outputs_and_reattaches_client(self):
+    def test_archived_engine_rejects_disconnected_outputs(self):
         backend = self.read("audio-engine/windows/Asio4AllOutput.cpp")
         self.assertIn('containsIgnoreCase("Not Connected")', backend)
         self.assertLess(backend.index('containsIgnoreCase("Not Connected")'),
                         backend.index("device->start(this)"))
-        service = self.read("native/Source/AudioDeviceService.cpp")
-        start = service.split("juce::String AudioDeviceService::startIsolatedAudioEngine", 1)[1]
-        start = start.split("void AudioDeviceService::timerCallback", 1)[0]
-        self.assertNotIn("if (engineProcess.isRunning()) return {};", start)
-        self.assertIn("manager.initialise(0, 2, &engineState, false)", start)
 
     def read(self, relative):
         return (ROOT / relative).read_text(encoding="utf-8-sig")
 
-    def test_public_activation_requires_installed_virtual_endpoint(self):
+    def test_release_cannot_activate_the_archived_bridge(self):
         service = self.read("native/Source/AudioDeviceService.cpp")
-        self.assertIn("AudioEngineProcessController::isAvailable()", service)
-        self.assertIn('getBoolValue("audioEngineEnabled", false)', service)
-        self.assertIn("startIsolatedAudioEngine(requestedFrames)", service)
+        pack = self.read("scripts/build-windows.ps1")
+        self.assertNotIn("AudioEngineProcessController::isAvailable()", service)
+        self.assertNotIn("startIsolatedAudioEngine", service)
+        self.assertNotIn("FengYinAudioEngine.exe", pack)
+        self.assertNotIn("FengYinAudioWatchdog.exe", pack)
+        self.assertNotIn("prepare-asio4all.ps1", pack)
+        self.assertNotIn("prepare-vbcable.ps1", pack)
 
     def test_engine_uses_asio4all_without_silent_backend_or_period_fallback(self):
         engine = self.read("audio-engine/windows/AudioEngineMain.cpp")
@@ -125,12 +124,9 @@ class FengYinAudioEngineReleaseTests(unittest.TestCase):
         installer = self.read("installer/FengYin.iss")
         self.assertIn("test-fengyin-production-driver.ps1", release)
         self.assertIn("Get-AuthenticodeSignature", validator)
-        self.assertNotIn("FengYinDriverSetup.exe", installer)
+        self.assertIn('Type: files; Name: "{app}\\FengYinDriverSetup.exe"', installer)
         self.assertNotIn("HasAudioDriver", installer)
         self.assertNotIn("CurUninstallStepChanged", installer)
-        self.assertIn("HKLM64", installer)
-        self.assertIn("InprocServer32", installer)
-        self.assertIn("FileExists(RemoveQuotes(Server))", installer)
         self.assertNotIn("RunRequiredComponent('{app}\\components\\ASIO4ALL", installer)
         self.assertIn("RunRequiredComponent('{app}\\components\\magic.CURVE", installer)
         self.assertNotIn("Tasks: asio4all; Check: NeedsASIO4ALL", installer)

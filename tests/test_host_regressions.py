@@ -214,7 +214,7 @@ class HostRegressionTests(unittest.TestCase):
         audio_device = (ROOT / "native" / "Source" / "AudioDeviceService.cpp").read_text(encoding="utf-8")
         self.assertIn("applyBestInitialSetup", audio_device)
         self.assertIn('getValue("audioSetupMode") == "manual"', audio_device)
-        self.assertIn('containsIgnoreCase("Low Latency Mode")', audio_device)
+        self.assertIn('type == lowLatencySharedType', audio_device)
         self.assertIn('getDefaultDeviceIndex(false)', audio_device)
         self.assertIn('automaticAudioDevice', audio_device)
         self.assertIn("sharedMixRate(*device)", audio_device)
@@ -247,13 +247,10 @@ class HostRegressionTests(unittest.TestCase):
         self.assertIn('withEventListener("applyAudioSettings"', MAIN)
         self.assertIn("audio.applyBestInitialSetup();", MAIN)
 
-    def test_asio_panel_restores_audio_after_exit(self):
+    def test_retired_driver_panel_cannot_start_the_archived_engine(self):
         source = (ROOT / "native/Source/AudioDeviceService.cpp").read_text(encoding="utf-8")
-        self.assertIn("asioPanelProcess.isRunning()", source)
-        self.assertIn("restoreAfterAsioPanel();", source)
-        self.assertIn("startIsolatedAudioEngine(resumeEngineBuffer)", source)
-        self.assertIn("beforeAsioPanel.get(), false", source)
-        self.assertNotIn('startAsProcess("--configure-asio")', source)
+        for action in ("asioPanelProcess", "startIsolatedAudioEngine", "--configure-asio"):
+            self.assertNotIn(action, source)
 
     def test_one_hour_trial_unlocks_features_and_expires_safely(self):
         license_header = (ROOT / "native" / "Source" / "LicenseService.h").read_text(encoding="utf-8")
@@ -493,15 +490,13 @@ class HostRegressionTests(unittest.TestCase):
         self.assertNotIn("Invoke-WebRequest", optimiser)
         self.assertIn('L"runas"', optimiser)
 
-    def test_driver_change_quiesces_instead_of_rejecting_last_midi_note(self):
-        main = (ROOT / "native" / "Source" / "MainComponent.cpp").read_text(encoding="utf-8")
-        start = main.split("void MainComponent::startSuperLowLatencyOptimisation(bool restore)", 1)[1].split(
-            "void MainComponent::followSystemAudioOutputIfNeeded", 1)[0]
+    def test_audio_settings_respect_recording_guard(self):
+        start = MAIN.split("void MainComponent::applyAudioSettingsFromWeb", 1)[1].split(
+            "void MainComponent::showDeviceSettings", 1)[0]
         self.assertNotIn("lastNote", start)
+        self.assertIn("if(windowRecorder.busy())", start)
         self.assertIn("if (recorder.isRecording()) toggleRecording();", start)
-        self.assertIn("pauseAccompaniment();", start)
-        self.assertIn('"pauseForDriverChange"', start)
-        self.assertIn("midi.setPerformanceSink(nullptr)", start)
+        self.assertIn("audio.selectDeviceType(requestedType, requestedOutput)", start)
 
     def test_stale_plugin_loads_cannot_replace_current_graph(self):
         self.assertIn("if (generation != loadGeneration) return;", HOST)

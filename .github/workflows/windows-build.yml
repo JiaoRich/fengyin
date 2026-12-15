@@ -56,10 +56,6 @@ on:
         description: Validate and package crash collector only (no engine, installer or drivers)
         type: boolean
         default: false
-      vbcable_trial:
-        description: Package opt-in VB-CABLE portable trial
-        type: boolean
-        default: false
   push:
     branches: [main]
   pull_request:
@@ -718,22 +714,6 @@ jobs:
           path: build-windows/evidence/
           if-no-files-found: warn
 
-      - name: 准备 VB-CABLE 可选测试入口
-        if: inputs.vbcable_trial == true
-        shell: powershell
-        run: |
-          Copy-Item scripts/vbcable-trial/Start-VBCable-Test.cmd dist/FengYin/
-          Copy-Item scripts/vbcable-trial/README.txt dist/FengYin/VB-CABLE-README.txt
-
-      - name: 上传 VB-CABLE 免安装测试版
-        if: inputs.vbcable_trial == true
-        uses: actions/upload-artifact@v5
-        with:
-          name: FengYin-VBCABLE-Trial
-          path: dist/FengYin/
-          if-no-files-found: error
-          retention-days: 14
-
       - name: 上传 Windows 安装包
         if: success()
         uses: actions/upload-artifact@v5
@@ -775,6 +755,7 @@ jobs:
             build-windows/CMakeCache.txt
             build-windows/CMakeFiles/CMakeConfigureLog.yaml
             windows-test-results.zip
+            build-windows/evidence/score-installed/bilibili-click-timeout.*
             build-windows/*selftest*.error.txt
             build-windows/*selftest*.mp4
             build-windows/*selftest*.wav

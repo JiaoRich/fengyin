@@ -122,6 +122,26 @@ inline constexpr auto douyinPlayerLayout = R"JS(
     })()
 )JS";
 
+inline constexpr auto bilibiliResultClick = R"JS(
+    (() => {
+        if (location.hostname !== 'search.bilibili.com' || window !== window.top) return;
+        window.addEventListener('click', event => {
+            if (!event.isTrusted || event.button !== 0 || event.ctrlKey || event.metaKey
+                || event.shiftKey || event.altKey || event.defaultPrevented) return;
+            const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+            if (!link) return;
+            const url = new URL(link.href);
+            if (url.origin !== 'https://www.bilibili.com'
+                || !/^\/(?:(?:zh-Hans|zh-Hant|en)\/)?video\/BV[A-Za-z0-9]{10}\/?$/.test(url.pathname)) return;
+            // Route ordinary result clicks through the native navigation
+            // callback, even when the site's handler uses a script popup.
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            location.assign(url.href);
+        }, true);
+    })();
+)JS";
+
 inline constexpr auto douyinSearchState = R"JS(
     (() => {
         if (location.hostname !== 'www.douyin.com' || !location.pathname.startsWith('/search/')) return;
@@ -462,6 +482,7 @@ private:
         const auto options = Options{}.withBackend(Options::Backend::webview2)
             .withWinWebView2Options(Options::WinWebView2{}.withUserDataFolder(profile))
             .withKeepPageLoadedWhenBrowserIsHidden()
+            .withUserScript(bilibiliResultClick)
             .withUserScript(douyinPlayerLayout)
             .withUserScript(douyinSearchState);
        #if JUCE_MAC

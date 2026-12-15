@@ -227,24 +227,15 @@ Copy-Item -LiteralPath $Sf2Dependency -Destination (Join-Path $PackageDir 'libfl
 & (Join-Path $PSScriptRoot 'prepare-sf2-resources.ps1') -ProjectRoot $ProjectRoot -PackageDir $PackageDir
 & (Join-Path $PSScriptRoot 'test-sf2-release-layout.ps1') -PackageDir $PackageDir -EvidenceDir (Join-Path $BuildDir 'evidence\sf2-release-layout') -Version $Version
 
-$AudioEngineExe = Join-Path $BuildDir "Release\FengYinAudioEngine.exe"
-$AudioWatchdogExe = Join-Path $BuildDir "Release\FengYinAudioWatchdog.exe"
-if (-not (Test-Path $AudioEngineExe)) { throw "未找到独立音频引擎：$AudioEngineExe" }
-if (-not (Test-Path $AudioWatchdogExe)) { throw "未找到音频恢复守护程序：$AudioWatchdogExe" }
-Copy-Item $AudioEngineExe (Join-Path $PackageDir "FengYinAudioEngine.exe") -Force
-Copy-Item $AudioWatchdogExe (Join-Path $PackageDir "FengYinAudioWatchdog.exe") -Force
 Copy-Item $ThirdPartyRecorder (Join-Path $PackageDir "FengYinRecorder.exe") -Force
 Copy-Item $GpuCaptureExe (Join-Path $PackageDir "FengYinScreenCapture.exe") -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $PackageDir "components\Recording") | Out-Null
 Copy-Item (Join-Path $RecordingRoot "licenses\*") (Join-Path $PackageDir "components\Recording") -Force
 Copy-Item (Join-Path $RecordingRoot "versions.json") (Join-Path $PackageDir "components\Recording") -Force
-# The public installer uses VB-CABLE. Never package or invoke the experimental driver.
 Copy-Item (Join-Path $ProjectRoot "README.md") $PackageDir -Force
 Copy-Item (Join-Path $ProjectRoot "THIRD_PARTY_NOTICES.md") $PackageDir -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $PackageDir "components\BluetoothMIDI") | Out-Null
 Copy-Item (Join-Path $ProjectRoot "third_party\ble-midi\LICENSE.txt") (Join-Path $PackageDir "components\BluetoothMIDI") -Force
-& (Join-Path $PSScriptRoot "prepare-vbcable.ps1") -Destination (Join-Path $PackageDir "components\VB-CABLE")
-& (Join-Path $PSScriptRoot "prepare-asio4all.ps1") -Destination (Join-Path $PackageDir "components\ASIO4ALL")
 & (Join-Path $PSScriptRoot "prepare-fresh-air.ps1") -Destination (Join-Path $PackageDir "components\Fresh Air")
 & (Join-Path $PSScriptRoot "prepare-fabfilter.ps1") -Destination (Join-Path $PackageDir "components\FabFilter")
 $MagicDestination = Join-Path $PackageDir "components\magic.CURVE"
@@ -256,7 +247,6 @@ Copy-Item (Join-Path $ProjectRoot "installer\InstallNotice.txt") (Join-Path $Pac
 if ((Get-FileHash (Join-Path $ProjectRoot "assets\components\magic.CURVE-1.0.2-Windows-Setup.exe") -Algorithm SHA256).Hash -ne '5AEBF446018D5F8FCE87F332E9D8A01194A98E02536DE132BF1C64939417BDBD') { throw 'magic.CURVE installer SHA-256 mismatch' }
 New-Item -ItemType Directory -Path $MagicDestination -Force | Out-Null
 Copy-Item (Join-Path $ProjectRoot "assets\components\magic.CURVE-1.0.2-Windows-Setup.exe") (Join-Path $MagicDestination "magic.CURVE-1.0.2-Windows-Setup.exe") -Force
-Copy-Item (Join-Path $ProjectRoot "installer\AudioComponents.txt") $PackageDir -Force
 $VCRuntimePackage=Join-Path $PackageDir 'components\VC-Runtime'
 New-Item -ItemType Directory -Force -Path $VCRuntimePackage | Out-Null
 Get-ChildItem -LiteralPath (Join-Path $ProjectRoot 'third_party\vc-runtime') -File | Copy-Item -Destination $VCRuntimePackage -Force

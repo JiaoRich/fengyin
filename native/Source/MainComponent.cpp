@@ -502,7 +502,6 @@ void MainComponent::setupWebInterface()
             lastVlcStateAtMs=0;
             updateVlcPlayback();
             emitAudioSettingsState();
-            emitSuperLowLatencyState();
         })
         .withEventListener("stageLoad",[this](juce::var v){if(isActivated)loadStagePlan(v);else sendStageResult(0,false,utf8("请先激活或开始试用"));})
         .withEventListener("stageVoiceMode",[this](juce::var v){
@@ -961,15 +960,6 @@ void MainComponent::setupWebInterface()
         })
         .withEventListener("requestAudioSettings", [this](juce::var) { emitAudioSettingsState(); })
         .withEventListener("applyAudioSettings", [this](juce::var payload) { applyAudioSettingsFromWeb(payload); })
-        .withEventListener("requestSuperLowLatencyStatus", [this](juce::var) { emitSuperLowLatencyState(); })
-        .withEventListener("startSuperLowLatencyOptimisation", [this](juce::var)
-        {
-            startSuperLowLatencyOptimisation(false);
-        })
-        .withEventListener("restoreOriginalAudioDriver", [this](juce::var)
-        {
-            startSuperLowLatencyOptimisation(true);
-        })
         .withEventListener("beginBreathMatch", [this, matchesTechniqueInput](juce::var payload)
         {
             guidedMatchRequest = static_cast<int>(payload.getProperty("request", 0));
@@ -1083,18 +1073,6 @@ void MainComponent::setupWebInterface()
         .withEventListener("showMidiSetup", [this](juce::var) { showMidiSetup(); })
         .withEventListener("showExpressionSettings", [this](juce::var) { showExpressionSettings(); })
         .withEventListener("showAudioSettings", [this](juce::var) { showDeviceSettings(); })
-        .withEventListener("configureAsio4All", [this](juce::var)
-        {
-            const auto message = audio.configureAsio4All();
-            if (webInterface) webInterface->emitEventIfBrowserIsVisible("editorResult", message);
-        })
-        .withEventListener("downloadAsio4All", [](juce::var) { juce::URL("https://asio4all.org/download/").launchInDefaultBrowser(); })
-        .withEventListener("downloadVBCable", [](juce::var) { juce::URL("https://vb-audio.com/Cable/").launchInDefaultBrowser(); })
-        .withEventListener("testEngineOutput", [this](juce::var)
-        {
-            const auto message = audio.requestEngineTestTone();
-            if (webInterface) webInterface->emitEventIfBrowserIsVisible("editorResult", message);
-        })
         .withEventListener("exportAudioPathDiagnostic", [this](juce::var)
         {
             const auto folder = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("FengYin");
@@ -2179,21 +2157,6 @@ void MainComponent::timerCallback()
         lastWebStateAtMs=0;
     }
     midi.tickTechniqueAutomation(); // Restore the established native UI timer path.
-    if (superLowLatencyRunning && ++superLowLatencyPollTicks >= 30)
-    {
-        superLowLatencyPollTicks = 0;
-        const auto systemStatus = windowsLowLatencyOptimizer.getStatus();
-        if (systemStatus.state != "idle")
-        {
-            superLowLatencyRunning = false;
-            if (isActivated)
-            {
-                if (pluginHost.hasPlugin()) midi.setPerformanceSink(recordingPerformancePaused?nullptr:&pluginHost);
-                else midi.setPerformanceSink(recordingPerformancePaused?nullptr:&testSynth);
-            }
-            emitSuperLowLatencyState();
-        }
-    }
     if (++licensePollTicks >= 300)
     {
         licensePollTicks = 0;
@@ -2792,66 +2755,6 @@ void MainComponent::timerCallback()
                             juce::dontSendNotification);
     }
     if (webInterface == nullptr || !webInterfaceReady) repaint();
-}
-
-void MainComponent::emitSuperLowLatencyState(const juce::String& overrideMessage)
-{
-    if (webInterface == nullptr) return;
-    auto status = windowsLowLatencyOptimizer.getStatus();
-    status.running = superLowLatencyRunning;
-    auto result = std::make_unique<juce::DynamicObject>();
-    result->setProperty("supported", status.supported);
-    result->setProperty("eligibleDeviceFound", status.eligibleDeviceFound);
-    result->setProperty("running", status.running);
-    result->setProperty("canRestore", status.canRestore);
-    result->setProperty("restartRequired", status.restartRequired);
-    result->setProperty("deviceName", status.deviceName);
-    result->setProperty("state", status.running ? "running" : status.state);
-    result->setProperty("message", overrideMessage.isNotEmpty() ? overrideMessage : status.message);
-    webInterface->emitEventIfBrowserIsVisible("superLowLatencyState", juce::var(result.release()));
-}
-
-void MainComponent::startSuperLowLatencyOptimisation(bool restore)
-{
-    if(windowRecorder.busy()){emitSuperLowLatencyState(utf8("请先停止并保存录屏，再切换音频链路"));return;}
-    if (superLowLatencyRunning) return;
-    const auto status = windowsLowLatencyOptimizer.getStatus();
-    if (! status.supported)
-    {
-        emitSuperLowLatencyState(status.message);
-        return;
-    }
-    if (restore && ! status.canRestore)
-    {
-        emitSuperLowLatencyState(utf8("没有找到可恢复的原驱动备份。"));
-        return;
-    }
-    if (! restore && ! status.eligibleDeviceFound)
-    {
-        emitSuperLowLatencyState(utf8("未找到适用的 Realtek / Senary / C-Media 板载声卡，未修改系统。"));
-        return;
-    }
-    // The user has confirmed the system-driver operation. Quiesce our own
-    // playback instead of treating the last MIDI note as an active performer.
-    if (recorder.isRecording()) toggleRecording();
-    pauseAccompaniment();
-    videoPlaybackActive = false;
-    pluginHost.resetPerformance();
-    testSynth.resetPerformance();
-    if (webInterface != nullptr)
-        webInterface->emitEventIfBrowserIsVisible("pauseForDriverChange", juce::var());
-    const auto launched = restore ? windowsLowLatencyOptimizer.launchRestore()
-                                  : windowsLowLatencyOptimizer.launchOptimisation();
-    if (! launched)
-    {
-        emitSuperLowLatencyState(utf8("未获得管理员权限，系统设置没有更改。"));
-        return;
-    }
-    superLowLatencyRunning = true;
-    midi.setPerformanceSink(nullptr);
-    superLowLatencyPollTicks = 0;
-    emitSuperLowLatencyState(restore ? utf8("正在恢复原声卡驱动…")
-                                     : utf8("正在备份原驱动并切换微软低延迟驱动…"));
 }
 
 void MainComponent::followSystemAudioOutputIfNeeded()
@@ -5069,7 +4972,7 @@ void MainComponent::toggleScreenRecording()
     if(!isActivated){tell(utf8("请先激活或开启试用"));return;}
     if(recorder.isRecording()){tell(utf8("请先停止录音，再开始录屏"));return;}
     const auto type=audio.getStatus().deviceType;
-    if(superLowLatencyRunning || type.containsIgnoreCase("ASIO") || type.containsIgnoreCase("Exclusive")){
+    if(type.containsIgnoreCase("ASIO") || type.containsIgnoreCase("Exclusive")){
         tell(utf8("录屏采集系统扬声器，请使用Windows共享输出，并让吹奏和伴奏从同一默认扬声器播放"));return;
     }
     interruptIdleVideoPreparation();voicePrompts.stop();
@@ -5088,7 +4991,7 @@ void MainComponent::toggleRecording()
     auto tell=[this](const juce::String& message){if(webInterface)webInterface->emitEventIfBrowserIsVisible("screenRecordingMessage",message);};
     if(!isActivated){tell(utf8("请先激活或开启试用"));return;}
     const auto type=audio.getStatus().deviceType;
-    if(superLowLatencyRunning || type.containsIgnoreCase("ASIO") || type.containsIgnoreCase("Exclusive")) {
+    if(type.containsIgnoreCase("ASIO") || type.containsIgnoreCase("Exclusive")) {
         tell(utf8("录音固定采集系统扬声器，请先切换Windows共享或共享低延迟模式，并让伴奏从同一默认扬声器播放"));return;
     }
     voicePrompts.stop();
@@ -5146,10 +5049,10 @@ void MainComponent::emitAudioSettingsState(bool success, const juce::String& mes
     result->setProperty("callbackOverruns", static_cast<juce::int64>(pluginHost.getCallbackOverruns()));
     result->setProperty("lowLatencyMode", status.deviceType.containsIgnoreCase("Low Latency Mode")
                                               || status.deviceType.containsIgnoreCase("RAW Test Mode")
-                                              || status.deviceType.containsIgnoreCase(utf8("低延迟"))
-                                              || audio.isSharedAsioModeActive());
-    result->setProperty("sharedAsioAvailable", audio.isSharedAsioModeAvailable());
-    result->setProperty("sharedAsioActive", audio.isSharedAsioModeActive());
+                                              || status.deviceType.containsIgnoreCase(utf8("低延迟")));
+    juce::Array<juce::var> asioOutputs;
+    for (const auto& item : audio.getAvailableOutputDevices("ASIO")) asioOutputs.add(item);
+    result->setProperty("asioOutputs", juce::var(asioOutputs));
 
     juce::Array<juce::var> types;
     for (const auto& item : audio.getAvailableDeviceTypes()) types.add(item);
@@ -5175,8 +5078,6 @@ void MainComponent::applyAudioSettingsFromWeb(const juce::var& payload)
         emitAudioSettingsState(false,utf8("请先停止并保存录制，再更改音频设备"));return;
     }
     const auto previous = audio.getStatus();
-    const auto previousWasSharedAsio = previous.deviceType.equalsIgnoreCase("ASIO")
-        && previous.deviceName.containsIgnoreCase("KoordASIO");
     if (recorder.isRecording()) toggleRecording();
 
     const auto requestedType = payload.getProperty("type", previous.deviceType).toString();
@@ -5184,55 +5085,18 @@ void MainComponent::applyAudioSettingsFromWeb(const juce::var& payload)
     const auto requestedRate = static_cast<double>(payload.getProperty("sampleRate", previous.sampleRate));
     const auto requestedBuffer = static_cast<int>(payload.getProperty("bufferSize", previous.bufferSize));
 
-   #if JUCE_WINDOWS
-    if (requestedType.containsIgnoreCase("ASIO4ALL") && !fengyin::AudioDeviceService::bridgeDependenciesAvailable())
-    {
-        juce::AlertWindow::showAsync(juce::MessageBoxOptions().withIconType(juce::MessageBoxIconType::QuestionIcon)
-            .withTitle(utf8("安装可选低延迟组件"))
-            .withMessage(utf8("此模式需要ASIO4ALL和VB-CABLE。现在打开随包安装向导？安装过程中可能要求管理员确认和重启。安装完成前保持Windows共享输出。"))
-            .withButton(utf8("安装")).withButton(utf8("取消")),
-            [safe=juce::Component::SafePointer<MainComponent>(this)](int result)
-            {
-                if (!safe || result != 1) return;
-                const auto folder=juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory().getChildFile("components");
-                juce::Thread::launch([safe,folder]
-                {
-                    bool success=true;
-                    for (const auto& relative : {"ASIO4ALL/ASIO4ALL_2_22.exe","VB-CABLE/VBCABLE_Setup_x64.exe"})
-                    {
-                        const auto file=folder.getChildFile(relative);
-                        if (!file.existsAsFile()) {success=false;break;}
-                        const auto path=file.getFullPathName();
-                        const auto directory=file.getParentDirectory().getFullPathName();
-                        SHELLEXECUTEINFOW info{};info.cbSize=sizeof(info);info.fMask=SEE_MASK_NOCLOSEPROCESS;
-                        info.lpVerb=L"runas";info.lpFile=path.toWideCharPointer();info.lpDirectory=directory.toWideCharPointer();info.nShow=SW_SHOWNORMAL;
-                        if (!ShellExecuteExW(&info) || !info.hProcess) {success=false;break;}
-                        // Bound the worker without killing a vendor installer.
-                        const auto waited=WaitForSingleObject(info.hProcess,20 * 60 * 1000);
-                        DWORD code=1;const bool exited=GetExitCodeProcess(info.hProcess,&code)!=0;CloseHandle(info.hProcess);
-                        if(waited!=WAIT_OBJECT_0 || !exited || (code!=0 && code!=3010)) {success=false;break;}
-                    }
-                    juce::MessageManager::callAsync([safe,success]
-                    {
-                        if(!safe)return;
-                        safe->pluginStatus.setText(success ? utf8("组件安装向导已结束，请重启电脑后再选择风吟低延迟模式；重启后会重新检测组件是否可用。")
-                            : utf8("组件安装未完成或已取消，继续使用Windows共享输出。"),juce::dontSendNotification);
-                    });
-                });
-            });
-        emitAudioSettingsState();
-        return;
-    }
-   #endif
-
-    auto error = requestedType == previous.deviceType ? juce::String() : audio.selectDeviceType(requestedType);
+    const bool switchingAsio = requestedType == "ASIO"
+        && (requestedType != previous.deviceType || requestedOutput != previous.deviceName);
+    auto error = (requestedType != previous.deviceType || switchingAsio)
+        ? audio.selectDeviceType(requestedType, requestedOutput) : juce::String();
     if (error.isEmpty())
     {
         const auto outputs = audio.getAvailableOutputDevices(requestedType);
         auto output = outputs.contains(requestedOutput) ? requestedOutput : audio.getStatus().deviceName;
         if (! outputs.contains(output) && ! outputs.isEmpty()) output = outputs[0];
 
-        auto sampleRate = requestedRate > 0.0 ? requestedRate : 48000.0;
+        const auto current = audio.getStatus();
+        auto sampleRate = switchingAsio ? current.sampleRate : requestedRate > 0.0 ? requestedRate : 48000.0;
         const auto rates = audio.getAvailableSampleRates();
         if (! rates.isEmpty() && ! rates.contains(sampleRate))
         {
@@ -5241,7 +5105,7 @@ void MainComponent::applyAudioSettingsFromWeb(const juce::var& payload)
                 if (std::abs(candidate - requestedRate) < std::abs(sampleRate - requestedRate)) sampleRate = candidate;
         }
 
-        auto bufferSize = requestedBuffer > 0 ? requestedBuffer : 128;
+        auto bufferSize = switchingAsio ? current.bufferSize : requestedBuffer > 0 ? requestedBuffer : 128;
         const auto buffers = audio.getAvailableBufferSizes();
         if (! buffers.isEmpty() && ! buffers.contains(bufferSize))
         {
@@ -5253,13 +5117,11 @@ void MainComponent::applyAudioSettingsFromWeb(const juce::var& payload)
                                  : audio.applyOutputSetup(output, sampleRate, bufferSize);
     }
 
-    // KoordASIO 的 buffer 切换由 AudioDeviceService 在同一驱动内恢复。
-    // 这里不重复切换设备类型，避免一次失败触发第二次驱动重启。
     bool restoredPrevious = false;
-    if (error.isNotEmpty() && ! previousWasSharedAsio && previous.ready && previous.deviceType.isNotEmpty()
+    if (error.isNotEmpty() && previous.ready && previous.deviceType.isNotEmpty()
         && !audio.getStatus().ready)
     {
-        const auto restoreTypeError = audio.selectDeviceType(previous.deviceType);
+        const auto restoreTypeError = audio.selectDeviceType(previous.deviceType, previous.deviceName);
         if (restoreTypeError.isEmpty())
             restoredPrevious = audio.applyOutputSetup(previous.deviceName, previous.sampleRate,
                                                       previous.bufferSize).isEmpty()
@@ -5277,7 +5139,7 @@ void MainComponent::showDeviceSettings()
     const auto current = audio.getStatus();
     const auto types = audio.getAvailableDeviceTypes();
     deviceDialog = std::make_unique<juce::AlertWindow>(utf8("声音设备设置"),
-        utf8("Windows 模式使用共享输出；风吟低延迟模式使用 ASIO4ALL，并通过虚拟扬声器接收系统声音。"),
+        utf8("可以使用 Windows 共享输出，也可以选择已安装的 ASIO 驱动。"),
         juce::MessageBoxIconType::QuestionIcon);
     deviceDialog->addComboBox("type", types, utf8("声音驱动"));
     auto* typeBox = deviceDialog->getComboBoxComponent("type");
@@ -5309,7 +5171,7 @@ void MainComponent::showDeviceSettings()
         if (size == current.bufferSize) selectedBuffer = index + 1;
     }
     if (bufferLabels.isEmpty()) bufferLabels.add(juce::String(current.bufferSize));
-    deviceDialog->addComboBox("buffer", bufferLabels, utf8("共享缓冲周期"));
+    deviceDialog->addComboBox("buffer", bufferLabels, utf8("缓冲区"));
     auto* bufferBox = deviceDialog->getComboBoxComponent("buffer");
     bufferBox->setSelectedId(selectedBuffer, juce::dontSendNotification);
     typeBox->onChange = [this, typeBox, outputBox]
@@ -5327,11 +5189,11 @@ void MainComponent::showDeviceSettings()
             if (recorder.isRecording()) toggleRecording();
             const auto type = deviceDialog->getComboBoxComponent("type")->getText();
             const auto output = deviceDialog->getComboBoxComponent("output")->getText();
-            auto error = audio.selectDeviceType(type);
+            auto error = audio.selectDeviceType(type, output);
             if (error.isEmpty())
             {
-                const auto rate = deviceDialog->getComboBoxComponent("rate")->getText().getDoubleValue();
-                const auto buffer = deviceDialog->getComboBoxComponent("buffer")->getText().getIntValue();
+                const auto rate = type == "ASIO" ? audio.getStatus().sampleRate : deviceDialog->getComboBoxComponent("rate")->getText().getDoubleValue();
+                const auto buffer = type == "ASIO" ? audio.getStatus().bufferSize : deviceDialog->getComboBoxComponent("buffer")->getText().getIntValue();
                 error = audio.applyOutputSetup(output, rate, buffer);
             }
             juce::AlertWindow::showMessageBoxAsync(error.isEmpty() ? juce::MessageBoxIconType::InfoIcon

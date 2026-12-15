@@ -1,8 +1,5 @@
 #include "AudioDeviceService.h"
-#include "AudioHardwareIdentity.h"
-#include "FengYinEngineAudioIODevice.h"
 #include "WindowsSharedPeriodPolicy.h"
-#include "../../audio-engine/common/VirtualEndpointChoice.h"
 #include <algorithm>
 #if JUCE_WINDOWS
 #include <mmdeviceapi.h>
@@ -19,15 +16,13 @@ constexpr int currentAudioSetupRevision = 13;
 #endif
 const juce::String lowLatencySharedType("Windows Audio (Low Latency Mode)");
 const juce::String rawSharedType("Windows Audio (RAW Test Mode)");
-const auto engineModeName = juce::String::fromUTF8("风吟低延迟（ASIO4ALL）");
 
 bool isWindowsSharedType(const juce::String& typeName)
 {
    #if JUCE_WINDOWS
     return typeName == "Windows Audio"
-        || typeName.containsIgnoreCase("Low Latency Mode")
-        || typeName.containsIgnoreCase("RAW Test Mode")
-        || typeName.containsIgnoreCase(juce::String::fromUTF8("低延迟"));
+        || typeName == lowLatencySharedType
+        || typeName == rawSharedType;
    #else
     return ! typeName.containsIgnoreCase("Exclusive") && ! typeName.containsIgnoreCase("ASIO");
    #endif
@@ -38,11 +33,6 @@ bool isAsioType(const juce::String& typeName)
     return typeName.equalsIgnoreCase("ASIO");
 }
 
-bool isSupportedSharedAsioDevice(const juce::String& deviceName)
-{
-    return deviceName.containsIgnoreCase("KoordASIO");
-}
-
 #if JUCE_WINDOWS
 bool isVirtualAudioOutput(const juce::String& name)
 {
@@ -51,12 +41,12 @@ bool isVirtualAudioOutput(const juce::String& name)
         || name.contains(juce::String::fromUTF8("风吟共享"));
 }
 
-bool savedStateIsSupportedSharedAsio(const juce::XmlElement& state)
+bool savedStateIsSelectableAsio(const juce::XmlElement& state)
 {
     if (! isAsioType(state.getStringAttribute("deviceType"))) return false;
     const auto output = state.getStringAttribute("audioOutputDeviceName",
                         state.getStringAttribute("audioDeviceName"));
-    return isSupportedSharedAsioDevice(output);
+    return output.isNotEmpty();
 }
 #endif
 
@@ -101,62 +91,46 @@ AudioDeviceService::AudioDeviceService()
 
 AudioDeviceService::~AudioDeviceService()
 {
-    stopTimer();
-    if (asioPanelOpen) asioPanelProcess.kill();
     manager.closeAudioDevice();
-    engineProcess.stop();
 }
 
 juce::String AudioDeviceService::initialise()
 {
-    juce::String startupError;
-   #if JUCE_WINDOWS
-    // Default to physical Windows shared output. ASIO bridge is opt-in.
-    auto* audioSettings = properties.getUserSettings();
-    if (audioSettings != nullptr && audioSettings->getIntValue("productionAudioRouteRevision", 0) < 3)
-    {
-        audioSettings->setValue("productionAudioRouteRevision", 3);
-        audioSettings->setValue("audioEngineEnabled", false);
-        audioSettings->removeValue("audioDevice");
-        if (!audioSettings->containsKey("audioEngineBuffer"))
-            audioSettings->setValue("audioEngineBuffer", 128);
-    }
-    const auto engineEnabled = audioSettings != nullptr
-        && audioSettings->getBoolValue("audioEngineEnabled", false);
-    if (engineEnabled && (audioengine::AudioEngineProcessController::isAvailable()
-        || juce::SystemStats::getEnvironmentVariable("FENGYIN_AUDIO_ENGINE_TEST", {}) == "1"))
-    {
-        const auto requestedFrames = audioSettings != nullptr
-            ? audioSettings->getIntValue("audioEngineBuffer", 128) : 128;
-        lastError = startIsolatedAudioEngine(requestedFrames);
-        if (lastError.isEmpty()) return {};
-        startupError = lastError;
-    }
-   #endif
     std::unique_ptr<juce::XmlElement> saved;
     if (auto* settings = properties.getUserSettings())
         saved = juce::parseXML(settings->getValue("audioDevice"));
    #if JUCE_WINDOWS
-    // 旧版 SAR/ASIO4ALL/Exclusive 设置全部废弃；只允许用户主动保存的
-    // KoordASIO 共享输出在下次启动恢复。
-    const auto restoringSharedAsio = saved != nullptr && savedStateIsSupportedSharedAsio(*saved);
+    auto* settings = properties.getUserSettings();
+    if (settings != nullptr && settings->getBoolValue("audioEngineEnabled", false))
+    {
+        settings->removeValue("audioEngineEnabled");
+        settings->removeValue("audioEngineBuffer");
+        settings->setValue("audioSetupMode", "automatic");
+        settings->removeValue("audioDevice");
+        settings->saveIfNeeded();
+        saved.reset();
+    }
+    const auto restoringAsio = saved != nullptr && savedStateIsSelectableAsio(*saved);
     if (saved != nullptr && ! isWindowsSharedType(saved->getStringAttribute("deviceType"))
-        && ! restoringSharedAsio)
+        && ! restoringAsio)
         saved.reset();
-    if (saved != nullptr && isVirtualAudioOutput(saved->getStringAttribute("audioOutputDeviceName")))
+    if (saved != nullptr && !restoringAsio && isVirtualAudioOutput(saved->getStringAttribute("audioOutputDeviceName")))
         saved.reset();
-    // Never ask JUCE to choose the system default: it may still be CABLE
-    // while the crashed engine's route-restoration watchdog is running.
+    // An earlier installation or another application may leave a virtual
+    // cable as the Windows default. Select a physical shared output yourself.
     lastError = saved != nullptr ? manager.initialise(0, 2, saved.get(), false)
                                 : restorePhysicalSharedOutput();
     if (lastError.isNotEmpty() && saved != nullptr && saved->getStringAttribute("deviceType") == rawSharedType)
         lastError = openLowLatencySharedOutput(saved->getStringAttribute("audioOutputDeviceName"), 0, false);
     if (lastError.isNotEmpty() || manager.getCurrentAudioDevice() == nullptr)
+    {
         lastError = restorePhysicalSharedOutput();
-    if (startupError.isNotEmpty())
-        lastError = startupError + (lastError.isEmpty()
-            ? juce::String::fromUTF8("；已临时使用实际设备的共享输出，低延迟模式尚未恢复")
-            : juce::String::fromUTF8("；共享输出恢复失败：") + lastError);
+        if (restoringAsio && lastError.isEmpty() && settings != nullptr)
+        {
+            settings->setValue("audioSetupMode", "automatic");
+            saveSettings();
+        }
+    }
    #else
     lastError = manager.initialise(0, 2, saved.get(), true);
    #endif
@@ -166,7 +140,6 @@ juce::String AudioDeviceService::initialise()
 juce::String AudioDeviceService::restorePhysicalSharedOutput()
 {
     manager.closeAudioDevice();
-    engineProcess.stop();
    #if JUCE_WINDOWS
     juce::String failure = juce::String::fromUTF8("未找到可用的实际扬声器或耳机");
     for (const auto& typeName : { juce::String("Windows Audio (Low Latency Mode)"), juce::String("Windows Audio") })
@@ -208,80 +181,6 @@ juce::String AudioDeviceService::restorePhysicalSharedOutput()
    #endif
 }
 
-juce::String AudioDeviceService::startIsolatedAudioEngine(int requestedFrames)
-{
-#if JUCE_WINDOWS
-    // selectDeviceType closes the client device before entering here. A live
-    // engine does not imply that the instrument producer is still attached.
-    if (requestedFrames != 128 && requestedFrames != 256 && requestedFrames != 512)
-        requestedFrames = 128;
-    juce::String engineError;
-    if (! engineProcess.isRunning()
-        && ! engineProcess.start(static_cast<std::uint32_t>(requestedFrames),
-            properties.getUserSettings()->getValue("physicalEndpoint"), true, engineError))
-        return engineError;
-    if (! engineDeviceTypeAdded)
-    {
-        manager.addAudioDeviceType(std::make_unique<audioengine::FengYinEngineAudioIODeviceType>());
-        engineDeviceTypeAdded = true;
-    }
-    juce::XmlElement engineState("DEVICESETUP");
-    engineState.setAttribute("deviceType", "FengYin Audio Engine");
-    engineState.setAttribute("audioOutputDeviceName", "FengYin Low Latency Output");
-    engineState.setAttribute("audioInputDeviceName", juce::String());
-    engineState.setAttribute("audioDeviceRate", static_cast<double>(audioengine::engineSampleRate));
-    engineState.setAttribute("audioDeviceBufferSize",
-                             static_cast<int>(engineProcess.actualBufferFrames()));
-    engineState.setAttribute("audioDeviceInChans", juce::String());
-    engineState.setAttribute("audioDeviceOutChans", "11");
-    auto result = manager.initialise(0, 2, &engineState, false);
-    if (result.isNotEmpty())
-    {
-        manager.closeAudioDevice();
-        engineProcess.stop();
-        return result;
-    }
-    engineRecoveryStartedAt = 0.0;
-    startTimer(250);
-    return {};
-#else
-    return juce::String::fromUTF8("风吟低延迟音频引擎仅支持 Windows");
-#endif
-}
-
-void AudioDeviceService::timerCallback()
-{
-   #if JUCE_WINDOWS
-    if (asioPanelOpen)
-    {
-        if (asioPanelProcess.isRunning()) return;
-        restoreAfterAsioPanel();
-        return;
-    }
-    if (engineProcess.isRecovering())
-    {
-        const auto now = juce::Time::getMillisecondCounterHiRes();
-        if (engineRecoveryStartedAt == 0.0) engineRecoveryStartedAt = now;
-        // A driver can block inside start/stop. The isolated process must not
-        // leave the application silently waiting forever after a jack change.
-        if (now - engineRecoveryStartedAt < 15000.0) return;
-        juce::Logger::writeToLog("Audio recovery exceeded 15s; stopping isolated engine before physical fallback");
-    }
-    else
-    {
-        engineRecoveryStartedAt = 0.0;
-        if (engineProcess.isRunning()) return;
-    }
-    stopTimer();
-    manager.closeAudioDevice();
-    engineProcess.stop();
-    const auto fallbackError = restorePhysicalSharedOutput();
-    lastError = fallbackError.isEmpty()
-        ? juce::String::fromUTF8("低延迟引擎已停止；已临时使用实际设备的共享输出，低延迟模式尚未恢复")
-        : juce::String::fromUTF8("低延迟声音引擎和 Windows 共享输出均未能恢复：") + fallbackError;
-   #endif
-}
-
 AudioDeviceStatus AudioDeviceService::getStatus()
 {
     AudioDeviceStatus status;
@@ -294,16 +193,6 @@ AudioDeviceStatus AudioDeviceService::getStatus()
             status.error = juce::String::fromUTF8("音频输出暂时中断；若未恢复，请重新选择声音输出。") + " " + status.streamDiagnostic;
         status.deviceType = device->getTypeName();
         status.deviceName = device->getName();
-        if (engineProcess.isRunning())
-        {
-            status.deviceType = engineModeName;
-            status.deviceName = juce::String::fromUTF8("ASIO4ALL（输出由驱动控制面板选择）");
-            if (engineProcess.isRecovering())
-            {
-                status.ready = false;
-                status.error = juce::String::fromUTF8("正在恢复音频输出，请稍候");
-            }
-        }
         status.sampleRate = device->getCurrentSampleRate();
         status.bufferSize = device->getCurrentBufferSizeSamples();
         status.actualEnginePeriod = device->getFengYinWasapiEnginePeriod();
@@ -323,13 +212,12 @@ AudioDeviceStatus AudioDeviceService::getStatus()
 juce::StringArray AudioDeviceService::getAvailableDeviceTypes()
 {
     juce::StringArray names;
-   #if JUCE_WINDOWS
-    names.add(engineModeName); // Missing prerequisites get an explicit error, never a hidden mode.
-   #endif
     for (auto* type : manager.getAvailableDeviceTypes())
     {
         if (isWindowsSharedType(type->getTypeName()) && (type->getTypeName() != rawSharedType
             || manager.getCurrentAudioDeviceType() == rawSharedType))
+            names.add(type->getTypeName());
+        else if (isAsioType(type->getTypeName()) && !getAvailableOutputDevices(type->getTypeName()).isEmpty())
             names.add(type->getTypeName());
     }
     return names;
@@ -337,8 +225,6 @@ juce::StringArray AudioDeviceService::getAvailableDeviceTypes()
 
 juce::StringArray AudioDeviceService::getAvailableOutputDevices(const juce::String& typeName)
 {
-    if (typeName == engineModeName)
-        return { juce::String::fromUTF8("ASIO4ALL（输出由驱动控制面板选择）") };
     if (auto* type = findType(typeName))
     {
         type->scanForDevices();
@@ -348,24 +234,9 @@ juce::StringArray AudioDeviceService::getAvailableOutputDevices(const juce::Stri
             for (int index = devices.size() - 1; index >= 0; --index)
                 if (isVirtualAudioOutput(devices[index])) devices.remove(index);
        #endif
-        if (isAsioType(typeName))
-            for (int index = devices.size() - 1; index >= 0; --index)
-                if (! isSupportedSharedAsioDevice(devices[index])) devices.remove(index);
         return devices;
     }
     return {};
-}
-
-bool AudioDeviceService::isSharedAsioModeAvailable()
-{
-    return getAvailableDeviceTypes().contains("ASIO")
-        && ! getAvailableOutputDevices("ASIO").isEmpty();
-}
-
-bool AudioDeviceService::isSharedAsioModeActive()
-{
-    const auto status = getStatus();
-    return isAsioType(status.deviceType) && isSupportedSharedAsioDevice(status.deviceName);
 }
 
 juce::Array<double> AudioDeviceService::getAvailableSampleRates()
@@ -382,205 +253,55 @@ juce::Array<int> AudioDeviceService::getAvailableBufferSizes()
     return {};
 }
 
-juce::String AudioDeviceService::configureAsio4All()
+juce::String AudioDeviceService::selectDeviceType(const juce::String& typeName, const juce::String& outputName)
 {
-   #if JUCE_WINDOWS
-    if (asioPanelOpen) return juce::String::fromUTF8("ASIO4ALL 设置面板已打开，关闭后将自动恢复声音。");
-    beforeAsioPanel = manager.createStateXml();
-    resumeIsolatedEngine = engineProcess.isRunning();
-    juce::Logger::writeToLog("ASIO panel opening: engineRunning=" + juce::String(resumeIsolatedEngine ? 1 : 0));
-    if (auto* settings = properties.getUserSettings())
-        resumeEngineBuffer = settings->getIntValue("audioEngineBuffer", 128);
-    stopTimer();
-    manager.closeAudioDevice();
-    engineProcess.stop();
-    const auto executable = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
-        .getSiblingFile("FengYinAudioEngine.exe");
-    if (! asioPanelProcess.start(juce::StringArray { executable.getFullPathName(), "--configure-asio" }, 0))
-    {
-        restoreAfterAsioPanel();
-        return juce::String::fromUTF8("无法打开 ASIO4ALL 配置程序");
-    }
-    asioPanelOpen = true;
-    startTimer(250);
-    return juce::String::fromUTF8("已暂停音频，关闭 ASIO4ALL 面板后将自动恢复声音。");
-   #else
-    return juce::String::fromUTF8("ASIO4ALL 仅用于 Windows");
-   #endif
-}
-
-
-void AudioDeviceService::restoreAfterAsioPanel()
-{
-    juce::Logger::writeToLog("ASIO panel closed: restoring previous audio mode");
-    asioPanelOpen = false;
-    stopTimer();
-    lastError = resumeIsolatedEngine ? startIsolatedAudioEngine(resumeEngineBuffer)
-        : manager.initialise(0, 2, beforeAsioPanel.get(), false);
-    beforeAsioPanel.reset();
-    juce::Logger::writeToLog("ASIO panel restore result: " + (lastError.isEmpty() ? juce::String("success") : lastError));
-    if (lastError.isEmpty()) return;
-    manager.closeAudioDevice();
-    engineProcess.stop();
-    const auto recoveryError = restorePhysicalSharedOutput();
-    if (recoveryError.isNotEmpty()) lastError += "; " + recoveryError;
-}
-
-juce::String AudioDeviceService::selectDeviceType(const juce::String& typeName)
-{
-    if (asioPanelOpen) return juce::String::fromUTF8("请先关闭 ASIO4ALL 面板，声音将自动恢复。");
-    if (auto* settings = properties.getUserSettings())
-        settings->setValue("audioModeExplicitChoice", true);
-   #if JUCE_WINDOWS
-    if (typeName == engineModeName)
-    {
-        if (! bridgeDependenciesAvailable())
-            return juce::String::fromUTF8(fengyin::audioengine::vbCableTrial()
-                ? "VB-CABLE 尚未安装或 CABLE Input 未启用，请安装基础版 VB-CABLE 后重启电脑"
-                : "风吟共享扬声器尚未安装或未启用");
-        manager.closeAudioDevice();
-        auto* settings = properties.getUserSettings();
-        const auto requestedFrames = settings != nullptr
-            ? settings->getIntValue("audioEngineBuffer", 128) : 128;
-        lastError = startIsolatedAudioEngine(requestedFrames);
-        if (lastError.isEmpty())
-        {
-            if (auto* settings = properties.getUserSettings())
-                settings->setValue("audioEngineEnabled", true);
-            saveSettings();
-        }
-        else
-        {
-            const auto recoveryError = restorePhysicalSharedOutput();
-            lastError += recoveryError.isEmpty()
-                ? juce::String::fromUTF8("；已切换到实际声卡的 Windows 共享输出")
-                : juce::String::fromUTF8("；恢复实际声卡失败：") + recoveryError;
-        }
-        return lastError;
-    }
-   #endif
-    if (! isWindowsSharedType(typeName) && ! (isAsioType(typeName) && isSharedAsioModeAvailable()))
-        return juce::String::fromUTF8("仅支持 Windows 共享输出或 KoordASIO 共享低延迟驱动");
-
-   #if JUCE_WINDOWS
-    // This is the explicit advanced-user escape hatch. Stop the isolated
-    // engine first so it restores the physical Windows endpoint and releases
-    // exclusive ownership before JUCE opens the manually selected backend.
-    if (engineProcess.isRunning())
-    {
-        manager.closeAudioDevice();
-        engineProcess.stop();
-        stopTimer();
-    }
-   #endif
-
     if (isAsioType(typeName))
     {
         const auto devices = getAvailableOutputDevices(typeName);
-        if (devices.isEmpty())
-            return juce::String::fromUTF8("未检测到 KoordASIO，请先安装后重新打开风吟");
+        if (!devices.contains(outputName))
+            return juce::String::fromUTF8("请选择已安装的声卡 ASIO 驱动");
 
-        // AudioDeviceManager::setCurrentAudioDeviceType("ASIO") 会先打开注册表中的
-        // 默认 ASIO 驱动；当机器还装有 ASIO4ALL 或残留 SAR 时可能误开并卡住。
-        // 用精确 XML 直接指定 KoordASIO，保证其他 ASIO 驱动永远不会被实例化。
         auto previousState = manager.createStateXml();
-        juce::XmlElement koordState("DEVICESETUP");
-        koordState.setAttribute("deviceType", "ASIO");
-        koordState.setAttribute("audioOutputDeviceName", devices[0]);
-        koordState.setAttribute("audioInputDeviceName", juce::String());
-        koordState.setAttribute("audioDeviceRate", 48000.0);
-        koordState.setAttribute("audioDeviceBufferSize", 128);
-        koordState.setAttribute("audioDeviceInChans", juce::String());
-        koordState.setAttribute("audioDeviceOutChans", "11");
+        juce::XmlElement state("DEVICESETUP");
+        state.setAttribute("deviceType", typeName);
+        state.setAttribute("audioOutputDeviceName", outputName);
+        state.setAttribute("audioInputDeviceName", juce::String());
+        state.setAttribute("audioDeviceInChans", juce::String());
+        state.setAttribute("audioDeviceOutChans", "11");
         manager.closeAudioDevice();
-        lastError = manager.initialise(0, 2, &koordState, false);
-        if (lastError.isNotEmpty() && previousState != nullptr)
-            (void) manager.initialise(0, 2, previousState.get(), true);
-        if (lastError.isEmpty())
+        const auto error = manager.initialise(0, 2, &state, false);
+        const auto opened = getStatus();
+        if (error.isNotEmpty() || !opened.ready || opened.deviceType != typeName || opened.deviceName != outputName)
         {
-            if (auto* settings = properties.getUserSettings())
-                settings->setValue("audioEngineEnabled", false);
-            saveSettings();
+            manager.closeAudioDevice();
+            const auto restoreError = previousState != nullptr ? manager.initialise(0, 2, previousState.get(), false)
+                                                              : restorePhysicalSharedOutput();
+            if (restoreError.isNotEmpty() || !getStatus().ready) (void) restorePhysicalSharedOutput();
+            lastError = error.isNotEmpty() ? error : juce::String::fromUTF8("无法启动所选声卡 ASIO 驱动");
+            return lastError;
         }
-        return lastError;
+        lastError.clear();
+        return {};
     }
 
+    if (!isWindowsSharedType(typeName) || findType(typeName) == nullptr)
+        return juce::String::fromUTF8("所选声音驱动不可用");
     manager.setCurrentAudioDeviceType(typeName, true);
     lastError = manager.getCurrentAudioDeviceType() == typeName
         ? juce::String()
         : juce::String::fromUTF8("无法启用所选声音驱动");
-    if (lastError.isEmpty())
-    {
-        if (auto* settings = properties.getUserSettings())
-            settings->setValue("audioEngineEnabled", false);
-        saveSettings();
-    }
     return lastError;
-}
-
-bool AudioDeviceService::bridgeDependenciesAvailable()
-{
-   #if JUCE_WINDOWS
-    if (!audioengine::AudioEngineProcessController::isAvailable()) return false;
-    HKEY key = nullptr;
-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\ASIO", 0, KEY_READ | KEY_WOW64_64KEY, &key) != ERROR_SUCCESS) return false;
-    bool found = false;
-    wchar_t name[256]; DWORD length = 256;
-    for (DWORD index=0; RegEnumKeyExW(key,index,name,&length,nullptr,nullptr,nullptr,nullptr)==ERROR_SUCCESS; ++index,length=256)
-        if (juce::String(name).containsIgnoreCase("ASIO4ALL")) { found=true; break; }
-    RegCloseKey(key); return found;
-   #else
-    return false;
-   #endif
 }
 
 juce::String AudioDeviceService::applyOutputSetup(const juce::String& outputName,
                                                    double sampleRate,
                                                    int bufferSize)
 {
-    if (asioPanelOpen) return juce::String::fromUTF8("请先关闭 ASIO4ALL 面板，声音将自动恢复。");
    #if JUCE_WINDOWS
-    if (!engineProcess.isRunning() && isVirtualAudioOutput(outputName))
-        return juce::String::fromUTF8("请选择实际扬声器或耳机，不能将虚拟线缆作为最终声音输出。");
+    if (!isAsioType(manager.getCurrentAudioDeviceType()) && isVirtualAudioOutput(outputName))
+        return juce::String::fromUTF8("请选择实际扬声器、耳机或声卡。");
    #endif
-   #if JUCE_WINDOWS
-    if (engineProcess.isRunning())
-    {
-        if (bufferSize != 128 && bufferSize != 256 && bufferSize != 512)
-            return juce::String::fromUTF8("风吟低延迟模式仅支持 128、256 或 512 采样");
-        if (std::abs(sampleRate - static_cast<double>(audioengine::engineSampleRate)) > 0.5)
-            return juce::String::fromUTF8("风吟低延迟模式固定使用 48000 Hz");
-        const auto previousFrames = manager.getCurrentAudioDevice() != nullptr
-            ? manager.getCurrentAudioDevice()->getCurrentBufferSizeSamples() : 128;
-        manager.closeAudioDevice();
-        engineProcess.stop();
-        lastError = startIsolatedAudioEngine(bufferSize);
-        if (lastError.isEmpty())
-        {
-            if (auto* settings = properties.getUserSettings())
-            {
-                settings->setValue("audioEngineEnabled", true);
-                settings->setValue("audioEngineBuffer", bufferSize);
-                settings->setValue("audioSetupMode", "manual");
-            }
-            saveSettings();
-        }
-        else
-        {
-            const auto requestedError = lastError;
-            const auto recoveryError = startIsolatedAudioEngine(previousFrames);
-            lastError = requestedError + (recoveryError.isEmpty()
-                ? juce::String::fromUTF8("；已恢复原缓冲区")
-                : juce::String::fromUTF8("；恢复失败：") + recoveryError);
-        }
-        return lastError;
-    }
-   #endif
-    if (isAsioType(manager.getCurrentAudioDeviceType()) && ! isSupportedSharedAsioDevice(outputName))
-        return juce::String::fromUTF8("共享低延迟模式只能选择 KoordASIO");
     const auto previousSetup = manager.getAudioDeviceSetup();
-    const auto sharedAsioRequest = isAsioType(manager.getCurrentAudioDeviceType())
-        && isSupportedSharedAsioDevice(outputName);
     auto setup = previousSetup;
     setup.outputDeviceName = outputName;
     setup.inputDeviceName.clear();
@@ -599,10 +320,7 @@ juce::String AudioDeviceService::applyOutputSetup(const juce::String& outputName
         {
             lastError.clear();
             return juce::String::fromUTF8("新缓冲区 ") + juce::String(bufferSize)
-                + juce::String::fromUTF8(sharedAsioRequest
-                  ? " 无法启动，已保留 KoordASIO 并恢复原缓冲区。驱动返回："
-                  : " 无法启动，已恢复原缓冲区。驱动返回：")
-                + requestedError;
+                + juce::String::fromUTF8(" 无法启动，已恢复原缓冲区。驱动返回：") + requestedError;
         }
         lastError = requestedError + juce::String::fromUTF8("；恢复原声音设置失败：") + restoreError;
         return lastError;
@@ -621,8 +339,6 @@ juce::String AudioDeviceService::applyOutputSetup(const juce::String& outputName
 
 juce::String AudioDeviceService::applyBestInitialSetup()
 {
-    if (engineProcess.isRunning())
-        return juce::String::fromUTF8("风吟低延迟音频引擎已启动");
     auto* settings = properties.getUserSettings();
     const auto current = getStatus();
     const auto revision = settings != nullptr ? settings->getIntValue("audioSetupRevision", 0) : 0;
@@ -662,12 +378,12 @@ juce::String AudioDeviceService::applyBestInitialSetup()
     }
    #endif
     // 升级后迁移旧版误判的固定大缓冲，并强制废弃任何已保存的
-    // ASIO/独占路径；只保留用户亲自选择的 Windows 共享参数。
+    // 独占路径，保留用户手动选择的共享输出和声卡 ASIO。
     const auto legacyFixedBuffer = revision < currentAudioSetupRevision
         && current.deviceType.equalsIgnoreCase("Windows Audio")
         && current.bufferSize >= 512;
     const auto legacyExclusiveMode = revision < currentAudioSetupRevision
-        && ! isWindowsSharedType(current.deviceType) && ! isSharedAsioModeActive();
+        && !isWindowsSharedType(current.deviceType) && !isAsioType(current.deviceType);
     if (settings != nullptr && settings->getValue("audioSetupMode") == "manual"
         && ! legacyFixedBuffer && ! legacyExclusiveMode)
     {
@@ -737,8 +453,7 @@ juce::String AudioDeviceService::preferredLiveDeviceType()
     const auto types = getAvailableDeviceTypes();
    #if JUCE_WINDOWS
     for (const auto& type : types)
-        if (type != engineModeName && (type.containsIgnoreCase("Low Latency Mode")
-            || type.containsIgnoreCase(juce::String::fromUTF8("低延迟"))))
+        if (type == lowLatencySharedType)
             return type;
    #endif
     return {};

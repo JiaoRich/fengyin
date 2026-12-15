@@ -39,7 +39,7 @@ UninstallDisplayName=风吟
 Name: "chinesesimp"; MessagesFile: "{#ChineseMessages}"
 
 [Messages]
-FinishedRestartMessage=风吟已安装完成。音频驱动需要重启电脑后才能正常使用。请保存其他工作，然后重启；重启后再打开风吟。
+FinishedRestartMessage=风吟已安装完成。请重启电脑后再打开风吟。请保存其他工作，然后重启；重启后再打开风吟。
 
 [Tasks]
 Name: "desktopicon"; Description: "在桌面创建快捷方式"; GroupDescription: "快捷方式："; Flags: unchecked
@@ -55,12 +55,18 @@ Source: "{#SourceDir}\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; DestDir: "{
 
 [Icons]
 Name: "{group}\风吟"; Filename: "{app}\FengYin.exe"
-Name: "{group}\安装 ASIO4ALL 低延迟组件"; Filename: "{app}\components\ASIO4ALL\ASIO4ALL_2_22.exe"
-Name: "{group}\安装 VB-CABLE 网页声音组件"; Filename: "{app}\components\VB-CABLE\VBCABLE_Setup_x64.exe"
 Name: "{group}\安装 Fresh Air 音色效果器"; Filename: "{app}\components\Fresh Air\Setup Fresh Air v1.0.8.exe"
 Name: "{autodesktop}\风吟"; Filename: "{app}\FengYin.exe"; Tasks: desktopicon
 
 [InstallDelete]
+Type: files; Name: "{group}\安装 ASIO4ALL 低延迟组件.lnk"
+Type: files; Name: "{group}\安装 VB-CABLE 网页声音组件.lnk"
+Type: files; Name: "{app}\components\ASIO4ALL\ASIO4ALL_2_22.exe"
+Type: files; Name: "{app}\components\VB-CABLE\VBCABLE_Setup_x64.exe"
+Type: files; Name: "{app}\FengYinAudioEngine.exe"
+Type: files; Name: "{app}\FengYinAudioWatchdog.exe"
+Type: files; Name: "{app}\FengYinDriverSetup.exe"
+Type: files; Name: "{app}\AudioComponents.txt"
 Type: files; Name: "{group}\修复肯萨 KeySpace 组件.lnk"
 Type: files; Name: "{app}\components\KeySpace\KeySpace-1.0.4-Setup.exe"
 Type: files; Name: "{app}\components\KeySpace\Install-KeySpace.ps1"
@@ -79,13 +85,11 @@ Type: files; Name: "{app}\components\Recording\FengYinCapturePacketCopy.h"
 Filename: "{tmp}\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Parameters: "/silent /install"; StatusMsg: "正在安装视频与精美界面离线运行组件…"; Flags: waituntilterminated
 
 [Registry]
-Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "FengYinAudioRecovery"; ValueData: """{app}\FengYinAudioWatchdog.exe"" --login-recovery"; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "FengYinAudioRecovery"; Flags: deletevalue
 
 [Code]
 
 var
-  VBCableInstalledThisRun: Boolean;
-  AudioDriverRestartRequired: Boolean;
   DependencyInstallStarted: Boolean;
   DependencyInstallCompleted: Boolean;
   ScoreLibraryPage: TInputQueryWizardPage;
@@ -172,63 +176,6 @@ begin
   until False;
 end;
 
-procedure MarkAudioDriverRestart();
-begin
-  AudioDriverRestartRequired := True;
-end;
-
-function NeedsASIO4ALL(): Boolean;
-var
-  Names: TArrayOfString;
-  I: Integer;
-  ClassId, Server: String;
-begin
-  Result := True;
-  if RegGetSubkeyNames(HKLM64, 'SOFTWARE\ASIO', Names) then
-    for I := 0 to GetArrayLength(Names) - 1 do
-      if Pos('ASIO4ALL', Uppercase(Names[I])) > 0 then
-        if RegQueryStringValue(HKLM64, 'SOFTWARE\ASIO\' + Names[I], 'CLSID', ClassId) then
-          if RegQueryStringValue(HKLM64, 'SOFTWARE\Classes\CLSID\' + ClassId + '\InprocServer32', '', Server) then
-            if FileExists(RemoveQuotes(Server)) then
-            begin
-              Result := False;
-              Exit;
-            end;
-end;
-
-function NeedsVBCable(): Boolean;
-var
-  ResultCode: Integer;
-  Arguments: String;
-begin
-  { A service registry key can survive device removal. Check a present PnP
-    device instead; code 14 means installed but awaiting a restart. }
-  Arguments := '-NoProfile -NonInteractive -Command "try { ' +
-    '$d = Get-CimInstance Win32_PnPEntity -ErrorAction Stop | Where-Object { ' +
-    '$_.Present -eq $true -and $_.Service -in @(''VBAudioVACMME'',''VBAudioVACWDM'') ' +
-    '-and $_.ConfigManagerErrorCode -in @(0,14) }; ' +
-    'if ($d) { exit 0 } else { exit 1 } } catch { exit 2 }"';
-  Result := True;
-  if Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-          Arguments, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
-  begin
-    Log('VB-CABLE present-device check returned ' + IntToStr(ResultCode));
-    Result := ResultCode <> 0;
-  end;
-end;
-
-procedure ExplainVBCableInstall();
-begin
-  MsgBox('接下来安装随包 VB-CABLE。新安装请点击 Install Driver；若原厂窗口只有 Remove Driver，表示需要先移除旧版，再按后续提示重新安装。若要求重启，请保存工作后重启，再运行本安装包完成安装。不要仅关闭窗口。', mbInformation, MB_OK);
-end;
-
-procedure VerifyVBCableInstalled();
-begin
-  if NeedsVBCable() then
-    RaiseException('VB-CABLE 未完成安装。请在原厂窗口点击 Install Driver，不要直接关闭窗口。');
-  VBCableInstalledThisRun := True;
-end;
-
 function HasFreshAirBinary(Path: String): Boolean;
 begin
   { VST3 can be a flat DLL or a bundle. A directory alone is not proof of
@@ -306,19 +253,12 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
-  ResultCode: Integer;
   ScorePath: TArrayOfString;
 begin
   if CurStep <> ssPostInstall then Exit;
   DependencyInstallStarted := True;
   PrepareVCRuntime();
   PrepareFabFilter();
-  { Capture the interactive user's defaults, not the elevated administrator's. }
-  if not ExecAsOriginalUser(ExpandConstant('{app}\FengYinAudioWatchdog.exe'), '--snapshot-install', '',
-      SW_HIDE, ewWaitUntilTerminated, ResultCode) then
-    RaiseException('无法保存安装前的声音输出，请关闭风吟后重试。');
-  if ResultCode <> 0 then RaiseException('声音输出仍被占用或无法保存，请关闭风吟后重试。');
-  { Audio drivers remain bundled for explicit in-app opt-in only. }
   RunRequiredComponent('{app}\components\magic.CURVE\magic.CURVE-1.0.2-Windows-Setup.exe',
     '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LOG="{app}\components\magic.CURVE\install.log"', '');
   if not HasMagicCurveAt(ExpandConstant('{commoncf64}\VST3'), 4) then
@@ -350,9 +290,4 @@ function GetCustomSetupExitCode(): Integer;
 begin
   Result := 0;
   if DependencyInstallStarted and not DependencyInstallCompleted then Result := 1;
-end;
-
-function CanLaunchNow(): Boolean;
-begin
-  Result := not NeedRestart() and not NeedsASIO4ALL() and not NeedsVBCable();
 end;

@@ -11,8 +11,6 @@ $RequiredFiles = @(
     "components\Recording\versions.json",
     "components\Recording\miniaudio-license.txt",
     "components\Recording\miniaudio-0.11.23.h",
-    "FengYinAudioEngine.exe",
-    "FengYinAudioWatchdog.exe",
     "README.md",
     "THIRD_PARTY_NOTICES.md",
     "components\VLC\libvlc.dll",
@@ -29,14 +27,16 @@ $RequiredFiles = @(
     "components\VC-Runtime\vc-runtime.json",
     "components\VC-Runtime\Install-VCRuntime.ps1",
     "components\VC-Runtime\VCRuntimePolicy.ps1",
-    "components\ASIO4ALL\ASIO4ALL_2_22.exe",
-    "components\VB-CABLE\VBCABLE_Setup_x64.exe",
     "components\Fresh Air\Setup Fresh Air v1.0.8.exe"
 )
 foreach ($Name in $RequiredFiles) {
     $Path = Join-Path $PackageDir $Name
     if (-not (Test-Path $Path)) { throw "发布检查失败，缺少：$Name" }
 }
+$WithdrawnAudio = Get-ChildItem $PackageDir -Recurse -File | Where-Object {
+    $_.Name -match '^(ASIO4ALL.*\.exe|VBCABLE_Setup.*\.exe|FengYinAudioEngine\.exe|FengYinAudioWatchdog\.exe|FengYinDriverSetup\.exe)$'
+}
+if ($WithdrawnAudio) { throw 'Release contains withdrawn audio bridge or driver installers' }
 & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PackageDir 'components\VC-Runtime\Install-VCRuntime.ps1') -PackageDirectory (Join-Path $PackageDir 'components\VC-Runtime') -VerifyOnly
 if($LASTEXITCODE -ne 0){throw 'Release VC++ prerequisite signature/hash/version failed'}
 

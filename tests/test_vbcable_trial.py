@@ -39,9 +39,8 @@ class VBCableTrialTests(unittest.TestCase):
         self.assertNotIn("GetEnvironmentVariableW", header)
         self.assertIn("return true;", header)
 
-    def test_buffer_mismatch_rejected_and_previous_buffer_restored(self):
+    def test_archived_engine_still_rejects_a_buffer_mismatch(self):
         self.assertIn("actual != static_cast<int>(requestedFrames)", self.read("audio-engine/windows/Asio4AllOutput.cpp"))
-        self.assertIn("startIsolatedAudioEngine(previousFrames)", self.read("native/Source/AudioDeviceService.cpp"))
 
     def test_production_ui_has_no_test_buttons(self):
         html = self.read("prototype/index.html")
@@ -50,12 +49,11 @@ class VBCableTrialTests(unittest.TestCase):
         self.assertNotIn('id="download-asio4all"', html)
         self.assertIn('id="audio-buffer-select"', html)
 
-    def test_release_installer_cannot_silently_skip_vbcable(self):
+    def test_release_installer_only_removes_bundled_vbcable_files(self):
         installer = self.read("installer/FengYin.iss")
-        self.assertNotIn("RunRequiredComponent('{app}\\components\\VB-CABLE", installer)
-        self.assertNotIn('Name: "asiobridge"', installer)
-        self.assertIn("VerifyVBCableInstalled();", installer)
-        self.assertIn("RaiseException('VB-CABLE 未完成安装", installer)
+        self.assertIn(r'Type: files; Name: "{app}\components\VB-CABLE\VBCABLE_Setup_x64.exe"', installer)
+        self.assertNotIn('NeedsVBCable', installer)
+        self.assertNotIn('VerifyVBCableInstalled', installer)
 
 if __name__ == "__main__":
     unittest.main()

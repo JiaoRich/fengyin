@@ -54,4 +54,13 @@ foreach ($tone in $tones) {
     if ((Get-FileHash -LiteralPath $path).Hash -ne $tone.resource.sha256) { throw "Installed sample mismatch: $($tone.id)" }
 }
 "FENGYIN_CI_INSTALLED_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+$legacyAudioFiles = @(
+    'FengYinAudioEngine.exe', 'FengYinAudioWatchdog.exe', 'FengYinDriverSetup.exe',
+    'components\ASIO4ALL\ASIO4ALL_2_22.exe', 'components\VB-CABLE\VBCABLE_Setup_x64.exe'
+)
+foreach ($relative in $legacyAudioFiles) {
+    if (Test-Path -LiteralPath (Join-Path $exe.DirectoryName $relative)) {
+        throw "Retired audio component is still installed: $relative"
+    }
+}
 Write-Host "Verified installed $($exe.Name), exact SF2 samples and completed prerequisites."

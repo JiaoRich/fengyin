@@ -4,14 +4,14 @@ import unittest,json,zipfile,xml.etree.ElementTree as ET,hashlib
 ROOT=Path(__file__).resolve().parents[1]
 class Release113(unittest.TestCase):
     def read(self,p): return (ROOT/p).read_text(encoding='utf-8')
-    def test_optional_bridge_and_default_shared(self):
+    def test_removed_bridge_and_default_shared(self):
         installer=self.read('installer/FengYin.iss')
         self.assertNotIn("WizardIsTaskSelected('asiobridge')",installer)
         self.assertNotIn('Name: "asiobridge"',installer)
         service=self.read('native/Source/AudioDeviceService.cpp')
         self.assertIn('getBoolValue("audioEngineEnabled", false)',service)
         self.assertIn('sizes.contains(128)',service)
-        self.assertIn('bridgeDependenciesAvailable()',service)
+        self.assertNotIn('bridgeDependenciesAvailable()',service)
     def test_plugin_state_and_voice_switch(self):
         source=self.read('native/Source/PluginHostEngine.cpp')
         self.assertIn('KongProjectFile::readPluginComponentState(state)',source)
@@ -28,7 +28,7 @@ class Release113(unittest.TestCase):
         gate=source.split('if (safeValue == 0.0f',1)[1].split('// A direct depth',1)[0]
         self.assertNotIn('queue(',gate)
         js=self.read('prototype/app.js')
-        self.assertIn("$('#configure-asio4all').hidden = !asioBridge",js)
+        self.assertNotIn("$('#configure-asio4all')",js)
         self.assertIn("group.label = '采样音源 · Kontakt'",js)
         self.assertIn('option.value = String(index)',js)
     def test_original_tone_rename_and_manifest(self):

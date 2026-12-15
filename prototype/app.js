@@ -2776,6 +2776,7 @@ function updateBuiltinEffects() {
 ['#eq-tone','#reverb-mix'].forEach(id => $(id).addEventListener('input', updateBuiltinEffects));
 const audioControls = ['#audio-driver-select','#audio-output-select','#audio-rate-select','#audio-buffer-select'].map(id => $(id));
 let audioSettingsApplying = false;
+let audioSettingsSnapshot;
 
 function setAudioOptions(select, values, selected, label) {
   const items = Array.isArray(values) ? values : [];
@@ -2791,13 +2792,12 @@ function setAudioOptions(select, values, selected, label) {
 function setAudioControlsBusy(busy) {
   audioSettingsApplying = busy;
   audioControls.forEach(control => { control.disabled = busy; });
-  $('#configure-asio4all').disabled = busy;
   $('#audio-apply-status').classList.toggle('audio-saving', busy);
   if (busy) $('#audio-apply-status').textContent = '正在应用并保存声音设置…';
 }
 
 function applyInlineAudioSettings(driverChanged = false) {
-  if (audioSettingsApplying) return;
+  if (audioSettingsApplying || ($('#audio-driver-select').value === 'ASIO' && !$('#audio-output-select').value)) return;
   if (!window.__JUCE__?.backend?.emitEvent) return toast('原型模式：安装版会立即应用并保存');
   setAudioControlsBusy(true);
   nativeEvent('applyAudioSettings', {
@@ -2808,49 +2808,21 @@ function applyInlineAudioSettings(driverChanged = false) {
   });
 }
 
-$('#audio-driver-select').addEventListener('change', () => applyInlineAudioSettings(true));
-$('#configure-asio4all').addEventListener('click', () => nativeEvent('configureAsio4All'));
+$('#audio-driver-select').addEventListener('change', () => {
+  const driver = $('#audio-driver-select').value;
+  if (driver === 'ASIO' && audioSettingsSnapshot?.type !== 'ASIO') {
+    const output = $('#audio-output-select');
+    setAudioOptions(output, ['', ...(audioSettingsSnapshot?.asioOutputs || [])], '', name => name || '请选择 ASIO 驱动');
+    $('#audio-rate-select').disabled = true;
+    $('#audio-buffer-select').disabled = true;
+    return;
+  }
+  applyInlineAudioSettings(true);
+});
 
 
 ['#audio-output-select','#audio-rate-select','#audio-buffer-select'].forEach(id => $(id).addEventListener('change', () => applyInlineAudioSettings(false)));
 
-const superLatencyDialog = $('#super-latency-confirm-dialog');
-$('#super-latency-optimize').addEventListener('click', () => {
-  $('#super-latency-ack').checked = false;
-  $('#confirm-super-latency').disabled = true;
-  superLatencyDialog.hidden = false;
-});
-$('#super-latency-ack').addEventListener('change', event => {
-  $('#confirm-super-latency').disabled = !event.target.checked;
-});
-$('#cancel-super-latency').addEventListener('click', () => { superLatencyDialog.hidden = true; });
-$('#confirm-super-latency').addEventListener('click', () => {
-  if (!$('#super-latency-ack').checked) return;
-  superLatencyDialog.hidden = true;
-  $('#super-latency-optimize').disabled = true;
-  $('#super-latency-status').textContent = '正在请求管理员权限…';
-  if (!window.__JUCE__?.backend?.emitEvent) return toast('Windows 安装版才能修改系统驱动');
-  nativeEvent('startSuperLowLatencyOptimisation');
-});
-$('#restore-audio-driver').addEventListener('click', () => {
-  if (!window.confirm('恢复原声卡驱动后需重启电脑，确定继续？')) return;
-  $('#restore-audio-driver').disabled = true;
-  nativeEvent('restoreOriginalAudioDriver');
-});
-
-function renderSuperLowLatencyState(state = {}) {
-  const running = state.running === true || state.state === 'running';
-  const button = $('#super-latency-optimize');
-  button.disabled = running || state.supported === false || (state.eligibleDeviceFound === false && !state.canRestore);
-  button.textContent = running ? '正在优化…' : state.restartRequired ? '重启后生效' : '开始优化';
-  $('#restore-audio-driver').hidden = state.canRestore !== true;
-  $('#restore-audio-driver').disabled = running;
-  const message = state.message || (state.supported === false ? '仅支持 Windows 板载声卡' : '正在检查系统声卡…');
-  $('#super-latency-status').textContent = message;
-  $('#super-latency-status').classList.toggle('audio-error', state.state === 'error');
-}
-
-window.__JUCE__?.backend?.addEventListener('superLowLatencyState', renderSuperLowLatencyState);
 window.__JUCE__?.backend?.addEventListener('pauseForDriverChange', () => {
   videoWantsPlaying = false;
   ++videoPlayRequest;
@@ -3326,10 +3298,11 @@ window.__JUCE__?.backend?.addEventListener('videoAudioState', result => {
   if (result?.message) toast(result.message);
 });
 window.__JUCE__?.backend?.addEventListener('audioSettingsState', state => {
+  audioSettingsSnapshot = state;
   setAudioControlsBusy(false);
   setAudioOptions($('#audio-driver-select'), state?.types, state?.type, value => {
     const name = String(value);
-    if (name.includes('ASIO4ALL')) return name;
+    if (name === 'ASIO') return 'ASIO';
     if (name.includes('RAW Test Mode')) return 'Windows 音频（低延迟共享 · RAW）';
     if (/Low Latency|低延迟/i.test(name)) return `${name}（推荐·共享）`;
     return `${name}（共享）`;
@@ -3337,17 +3310,10 @@ window.__JUCE__?.backend?.addEventListener('audioSettingsState', state => {
   setAudioOptions($('#audio-output-select'), state?.outputs, state?.output, value => String(value));
   setAudioOptions($('#audio-rate-select'), state?.sampleRates, Number(state?.sampleRate), value => `${Math.round(Number(value))} Hz${Number(value) === 48000 ? '（推荐）' : ''}`);
   setAudioOptions($('#audio-buffer-select'), state?.bufferSizes, Number(state?.bufferSize), value => `${Number(value)}${Number(value) === 128 ? '（推荐）' : Number(value) === 256 ? '（更稳定）' : ''}`);
-  const asioBridge = String(state?.type || '').includes('ASIO4ALL');
   const actual = Number(state?.actualEnginePeriod);
   const previousActual = $('#audio-actual-period');
   previousActual.hidden = !(actual > 0);
   previousActual.textContent = actual > 0 ? `实际运行 ${actual} 帧` : '';
-  $('#audio-output-select').hidden = asioBridge;
-  // Keep the recovery entry available even after ASIO startup falls back.
-  $('#configure-asio4all').hidden = !asioBridge;
-  $('#configure-asio4all').innerHTML = '打开 ASIO4ALL 面板（选择输出端点） <span aria-hidden="true">↗</span>';
-  $('#configure-asio4all').style.marginTop = asioBridge ? '0' : '10px';
-  $('#audio-output-label').htmlFor = asioBridge ? 'configure-asio4all' : 'audio-output-select';
   const latency = Number(state?.latency);
   const latencyText = Number.isFinite(latency) && latency > 0 ? `${latency.toFixed(1)} ms · ${latency <= 10 ? '优秀' : latency <= 20 ? '良好' : '偏高'}` : '音频未运行 · 暂无延迟数据';
   $('#audio-latency-value').textContent = latencyText;
@@ -3382,7 +3348,6 @@ window.__JUCE__?.backend?.addEventListener('breathMatchReportResult', message =>
   if (message) toast(message);
 });
 nativeEvent('webReady',{videoSession:videoWebSession});
-nativeEvent('requestSuperLowLatencyStatus');
 renderSmartAdapter({});
 renderTechniqueMappings();
 clearInstrumentArtwork();

@@ -70,13 +70,11 @@ class Release112(unittest.TestCase):
         self.assertIn('install-retry.log',verify)
         self.assertIn('ewWaitUntilTerminated',verify)
 
-    def test_asio_output_has_action_instead_of_placeholder(self):
+    def test_asio_uses_the_standard_output_picker(self):
         html=(ROOT/'prototype/index.html').read_text(encoding='utf-8')
         source=(ROOT/'prototype/app.js').read_text(encoding='utf-8')
-        self.assertEqual(html.count('id="configure-asio4all"'),1)
-        self.assertNotIn('高级输出设备设置',html)
-        self.assertIn("$('#audio-output-select').hidden = asioBridge",source)
-        self.assertIn("$('#configure-asio4all').hidden = !asioBridge",source)
-        self.assertIn("$('#configure-asio4all').disabled = busy",source)
+        self.assertIn('id="audio-output-select"', html)
+        self.assertNotIn('id="configure-asio4all"',html)
+        self.assertNotIn("$('#audio-output-select').hidden",source)
 
 if __name__=='__main__': unittest.main()

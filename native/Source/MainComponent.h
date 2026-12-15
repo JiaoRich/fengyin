@@ -27,7 +27,6 @@
 #include "VideoFileChooser.h"
 #include "ScoreLibraryDemo.h"
 #include "VideoViewportGate.h"
-#include "WindowsLowLatencyOptimizer.h"
 #include "VoicePromptService.h"
 
 namespace fengyin::score_demo { class Browser; class VoiceInput; }
@@ -147,8 +146,6 @@ private:
     void emitAudioSettingsState(bool success = true, const juce::String& message = {});
     void logAudioDiagnostic(const fengyin::AudioDeviceStatus& status);
     void applyAudioSettingsFromWeb(const juce::var& payload);
-    void emitSuperLowLatencyState(const juce::String& overrideMessage = {});
-    void startSuperLowLatencyOptimisation(bool restore);
     void followSystemAudioOutputIfNeeded();
     void showMidiSetup();
     void startBreathDetection(const juce::String& deviceIdentifier, bool webOnly = false);
@@ -165,7 +162,6 @@ private:
     juce::String activeBluetoothId, desiredBluetoothId;
     juce::int64 activeBluetoothEpoch = 0;
     fengyin::AudioDeviceService audio;
-    fengyin::WindowsLowLatencyOptimizer windowsLowLatencyOptimizer;
     fengyin::AccompanimentAudioService accompaniment;
     fengyin::RecordingService recorder;
     fengyin::WindowRecordingService windowRecorder;
@@ -196,8 +192,6 @@ private:
     fengyin::LicenseService license;
     juce::String machineCode;
     int audioOutputSyncTicks = 0;
-    int superLowLatencyPollTicks = 0;
-    bool superLowLatencyRunning = false;
     double lastPerformanceActivityMs = 0.0;
     int lowLatencyMonitorTicks = 0;
     fengyin::MidiSnapshot snapshot;

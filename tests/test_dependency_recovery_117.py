@@ -48,9 +48,9 @@ int main() {
 
     def test_installer_and_scan_generation(self):
         source = read('installer/FengYin.iss')
-        self.assertIn('ExecAsOriginalUser', source)
-        self.assertIn('--snapshot-install', source)
-        self.assertIn('--login-recovery', source)  # formal upgrades retain the existing audio recovery entry
+        self.assertNotIn('--snapshot-install', source)
+        self.assertNotIn('--login-recovery', source)
+        self.assertIn('ValueName: "FengYinAudioRecovery"; Flags: deletevalue', source)
         self.assertIn('BA041761-FF1B-4F84-B055-AE70EC8C883B', source)
         self.assertIn('AlwaysRestart=yes', source)
         self.assertNotIn('postinstall skipifsilent', source)
