@@ -2,7 +2,7 @@ $ErrorActionPreference='Stop'
 # Execute the production Pascal wrapper in Inno, substituting only external
 # process/UI dependencies. No drivers, app files or shared runtimes are changed.
 $source=Get-Content installer/FengYin.iss -Raw -Encoding UTF8
-$procedure=[regex]::Match($source,'(?s)procedure PrepareVCRuntime\(\);.*?(?=procedure MarkAudioDriverRestart)').Value
+$procedure=[regex]::Match($source,'(?ms)^procedure PrepareVCRuntime\(\);.*?(?=^(?:procedure|function) )').Value
 if(-not $procedure){throw 'Production prerequisite wrapper missing'}
 $procedure=$procedure -replace '\bExec\(', 'MockExec(' -replace '\bMsgBox\(', 'MockMsgBox('
 $folder=Join-Path $env:TEMP ('fy-vc-inno-'+[guid]::NewGuid().ToString('N'))
