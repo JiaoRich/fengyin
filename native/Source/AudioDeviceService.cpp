@@ -474,7 +474,9 @@ juce::String AudioDeviceService::configureAutomaticType(const juce::String& type
         return juce::String::fromUTF8("没有可用的声音输出设备");
 
    #if JUCE_WINDOWS
-    if (typeName == "Windows Audio (Low Latency Mode)")
+    if (!isWindowsSharedType(typeName) || isVirtualAudioOutput(outputs[defaultIndex]))
+        return juce::String::fromUTF8("自动模式需要实际 Windows 共享输出");
+    if (typeName == lowLatencySharedType)
         return openLowLatencySharedOutput(outputs[defaultIndex]);
    #endif
     manager.setCurrentAudioDeviceType(typeName, true);
@@ -648,11 +650,11 @@ bool AudioDeviceService::followSystemDefaultOutput()
         return false;
 
     const auto defaultOutput = outputs[defaultIndex];
-    if (defaultOutput.isEmpty() || current->getName() == defaultOutput)
+    if (defaultOutput.isEmpty() || isVirtualAudioOutput(defaultOutput) || current->getName() == defaultOutput)
         return false;
 
     const bool wasRaw = current->getTypeName() == rawSharedType;
-    if (wasRaw || (isAutomaticMode() && !isVirtualAudioOutput(defaultOutput)))
+    if (wasRaw || isAutomaticMode())
     {
         lastError = openLowLatencySharedOutput(defaultOutput);
         if (lastError.isEmpty())
@@ -705,7 +707,8 @@ bool AudioDeviceService::systemDefaultOutputChanged()
     const auto outputs = type->getDeviceNames(false);
     const auto index = type->getDefaultDeviceIndex(false);
     return juce::isPositiveAndBelow(index, outputs.size())
-        && outputs[index].isNotEmpty() && outputs[index] != current->getName();
+        && outputs[index].isNotEmpty() && !isVirtualAudioOutput(outputs[index])
+        && outputs[index] != current->getName();
    #else
     return false;
    #endif

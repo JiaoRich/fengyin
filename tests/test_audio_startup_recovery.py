@@ -86,6 +86,20 @@ class AudioStartupRecovery(unittest.TestCase):
         apply = source.split('AudioDeviceService::applyOutputSetup', 1)[1]
         self.assertIn('isVirtualAudioOutput(outputName)', apply)
 
+    def test_windows_shared_auto_mode_does_not_follow_a_virtual_cable(self):
+        source = (ROOT / 'native/Source/AudioDeviceService.cpp').read_text(encoding='utf-8')
+        configure = source.split('AudioDeviceService::configureAutomaticType', 1)[1].split(
+            'AudioDeviceService::openLowLatencySharedOutput', 1)[0]
+        self.assertLess(configure.index('isVirtualAudioOutput(outputs[defaultIndex])'),
+                        configure.index('manager.setCurrentAudioDeviceType'))
+        follow = source.split('AudioDeviceService::followSystemDefaultOutput', 1)[1].split(
+            'AudioDeviceService::systemDefaultOutputChanged', 1)[0]
+        self.assertLess(follow.index('isVirtualAudioOutput(defaultOutput)'),
+                        follow.index('openLowLatencySharedOutput(defaultOutput)'))
+        detect = source.split('AudioDeviceService::systemDefaultOutputChanged', 1)[1].split(
+            'AudioDeviceService::hasSustainedRuntimeInstability', 1)[0]
+        self.assertIn('!isVirtualAudioOutput(outputs[index])', detect)
+
     def test_probe_buffers_are_checked_before_clear(self):
         source = (ROOT / 'scripts/patch-juce-wasapi-raw.cmake').read_text(encoding='utf-8')
         for index in (0, 1):
