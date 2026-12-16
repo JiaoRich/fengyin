@@ -24,6 +24,12 @@ inline PresetEffectResolution resolvePresetEffects(EffectChainStates& effects,
                 if (candidate.pluginFormatName != required.pluginFormatName
                     || candidate.uniqueId != required.uniqueId
                     || ! candidate.manufacturerName.trim().equalsIgnoreCase(required.manufacturerName.trim())) continue;
+                // A reinstall can leave another cached entry for the same VST3 ID.
+                // Ignore paths that the host can no longer open before comparing versions.
+                if (candidate.pluginFormatName == "VST3") {
+                    const auto file = juce::File::createFileWithoutCheckingPath(candidate.fileOrIdentifier);
+                    if (!file.hasFileExtension(".vst3") || !file.exists()) continue;
+                }
                 result.availableVersion = candidate.version;
                 const auto isVersion = [](const juce::String& value, const char* version) {
                     return value == version || value == juce::String(version) + ".0";

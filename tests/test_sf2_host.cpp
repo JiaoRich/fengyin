@@ -14,7 +14,9 @@ namespace sf2_test {
 static void verifyPortableEffectResolution() {
  juce::PluginDescription saved;saved.name="KeySpace";saved.manufacturerName="KeySolutions";saved.pluginFormatName="VST3";saved.uniqueId=123;saved.version="1.0.1";saved.fileOrIdentifier="C:\\old\\KeySpace.vst3";
  const fengyin::EffectChainState original{saved.createXml()->toString(),juce::MemoryBlock("unchanged",9),true};
- auto candidate=saved;candidate.version="1.0.4";candidate.fileOrIdentifier="C:\\new\\KeySpace.vst3";
+ const juce::TemporaryFile installedVst3(".vst3");
+ assert(installedVst3.getFile().create().wasOk());
+ auto candidate=saved;candidate.version="1.0.4";candidate.fileOrIdentifier=installedVst3.getFile().getFullPathName();
  auto check=[&](juce::PluginDescription installed,bool ok) {
     fengyin::EffectChainStates states{original};const auto result=fengyin::resolvePresetEffects(states,juce::Array<juce::PluginDescription>{installed},false);assert(result.success==ok);
     assert(states[0].state==original.state && states[0].bypassed);
@@ -23,11 +25,26 @@ static void verifyPortableEffectResolution() {
  check(candidate,true);auto wrong=candidate;wrong.version="1.0.5";check(wrong,false);
  wrong=candidate;wrong.uniqueId=124;check(wrong,false);wrong=candidate;wrong.manufacturerName="Other";check(wrong,false);
  candidate.version="1.0.0";check(candidate,false);candidate.version=saved.version;check(candidate,true);
- saved.name="Pro-R 2";saved.manufacturerName="FabFilter";saved.version="2.00";candidate=saved;candidate.version="2.06";
+ saved.name="Pro-R 2";saved.manufacturerName="FabFilter";saved.version="2.00";
+ candidate=saved;candidate.version="2.06";candidate.fileOrIdentifier=installedVst3.getFile().getFullPathName();
  for(bool allowed:{false,true}) {
     fengyin::EffectChainStates states{{saved.createXml()->toString(),original.state,false}};
     assert(fengyin::resolvePresetEffects(states,juce::Array<juce::PluginDescription>{candidate},allowed).success==allowed);
  }
+ const juce::TemporaryFile removedVst3(".vst3");
+ auto stale=candidate;
+ stale.fileOrIdentifier=removedVst3.getFile().getFullPathName();
+ assert(!removedVst3.getFile().exists());
+ saved.version=candidate.version;
+ const fengyin::EffectChainState required{saved.createXml()->toString(),original.state,false};
+ fengyin::EffectChainStates states{required};
+ const auto missing=fengyin::resolvePresetEffects(states,juce::Array<juce::PluginDescription>{stale},true);
+ assert(!missing.success && missing.availableVersion.isEmpty());
+ assert(states[0].descriptionXml==required.descriptionXml);
+ const auto moved=fengyin::resolvePresetEffects(states,juce::Array<juce::PluginDescription>{stale,candidate},true);
+ assert(moved.success);
+ assert(juce::parseXML(states[0].descriptionXml)->getStringAttribute("file")==candidate.fileOrIdentifier);
+ assert(states[0].state==required.state && states[0].bypassed==required.bypassed);
 }
 // A newer official runtime must restore the actual saved knob values, not
 // merely accept a nonempty state or render a default reverb preset.
