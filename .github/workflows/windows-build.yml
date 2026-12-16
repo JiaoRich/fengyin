@@ -8,8 +8,12 @@ on:
         description: Recheck the installer from this Windows build run without bundled FabFilter
         type: string
         default: ''
-      external_reverb_installer_sha256:
-        description: Expected SHA-256 of the Windows installer for the upgrade check
+      external_reverb_artifact_id:
+        description: Artifact ID for the Windows installer
+        type: string
+        default: ''
+      external_reverb_archive_sha256:
+        description: Expected SHA-256 of the GitHub installer archive
         type: string
         default: ''
       sf2_installed_test:
@@ -595,17 +599,31 @@ jobs:
       - uses: actions/checkout@v5
         with:
           lfs: false
-      - name: Download the exact completed Windows installer
-        uses: actions/download-artifact@v5
-        with:
-          name: 风吟-Windows-x64-安装包
-          path: dist/installer
-          run-id: ${{ inputs.external_reverb_installer_run }}
-          github-token: ${{ github.token }}
-      - name: Verify clean install without FabFilter and upgrade with a separately installed plugin
+      - name: Verify the compiled Windows installer archive
         shell: pwsh
         env:
-          FENGYIN_EXPECTED_INSTALLER_SHA256: ${{ inputs.external_reverb_installer_sha256 }}
+          GH_TOKEN: ${{ github.token }}
+          FENGYIN_ARTIFACT_ID: ${{ inputs.external_reverb_artifact_id }}
+          FENGYIN_BUILD_RUN: ${{ inputs.external_reverb_installer_run }}
+          FENGYIN_ARCHIVE_SHA256: ${{ inputs.external_reverb_archive_sha256 }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:FENGYIN_ARTIFACT_ID -notmatch '^[0-9]+$' -or $env:FENGYIN_BUILD_RUN -notmatch '^[0-9]+$' -or
+              $env:FENGYIN_ARCHIVE_SHA256 -notmatch '^[0-9a-f]{64}$') { throw 'Invalid artifact selection.' }
+          $uri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/actions/artifacts/$env:FENGYIN_ARTIFACT_ID"
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $artifact = Invoke-RestMethod -Uri $uri -Headers $headers
+          if ([string]$artifact.workflow_run.id -ne $env:FENGYIN_BUILD_RUN -or
+              $artifact.name -ne '风吟-Windows-x64-安装包' -or
+              $artifact.digest -ne "sha256:$env:FENGYIN_ARCHIVE_SHA256") { throw 'Wrong installer artifact.' }
+          $archive = Join-Path $env:RUNNER_TEMP 'verified-fengyin-installer.zip'
+          Invoke-WebRequest -Uri "$uri/zip" -Headers $headers -OutFile $archive
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $env:FENGYIN_ARCHIVE_SHA256) {
+              throw 'Downloaded archive SHA-256 mismatch.'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath 'dist/installer'
+      - name: Verify clean install without FabFilter and upgrade with a separately installed plugin
+        shell: pwsh
         run: ./scripts/test-external-reverb-installer.ps1
       - name: Save installation evidence
         if: always()

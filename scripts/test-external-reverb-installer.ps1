@@ -10,9 +10,6 @@ $setups = @(Get-ChildItem -LiteralPath 'dist/installer' -File -Filter '*.exe')
 if ($setups.Count -ne 1) { throw 'Expected one FengYin installer.' }
 $setup = $setups[0]
 $installerHash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($installerHash -ne $env:FENGYIN_EXPECTED_INSTALLER_SHA256) {
-    throw 'Downloaded installer SHA-256 does not match the selected release candidate.'
-}
 if ($setup.BaseName -notmatch '^(?<product>.+)-(?<version>[0-9]+\.[0-9]+\.[0-9]+)-Windows-x64$') {
     throw 'Unexpected installer name.'
 }
