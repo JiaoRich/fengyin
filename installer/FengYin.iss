@@ -48,7 +48,7 @@ Name: "desktopicon"; Description: "在桌面创建快捷方式"; GroupDescriptio
 Name: "C:\fengyin\SF2"; Permissions: users-modify; Flags: uninsneveruninstall
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "MicrosoftEdgeWebView2RuntimeInstallerX64.exe,sf2-resources\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "MicrosoftEdgeWebView2RuntimeInstallerX64.exe,sf2-resources\*,\components\FabFilter\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Hash-named submitted resources are shared with user SF2 imports. Keep on uninstall.
 Source: "{#SourceDir}\sf2-resources\*.sf2"; DestDir: "C:\fengyin\SF2"; Flags: ignoreversion uninsneveruninstall
 Source: "{#SourceDir}\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
@@ -70,6 +70,11 @@ Type: files; Name: "{app}\AudioComponents.txt"
 Type: files; Name: "{group}\修复肯萨 KeySpace 组件.lnk"
 Type: files; Name: "{app}\components\KeySpace\KeySpace-1.0.4-Setup.exe"
 Type: files; Name: "{app}\components\KeySpace\Install-KeySpace.ps1"
+Type: files; Name: "{app}\components\FabFilter\ffpror206x64.exe"
+Type: files; Name: "{app}\components\FabFilter\Install-FabFilter.ps1"
+Type: files; Name: "{app}\components\FabFilter\verified-source.json"
+Type: files; Name: "{app}\components\FabFilter\License-note.txt"
+Type: dirifempty; Name: "{app}\components\FabFilter"
 ; Remove only withdrawn application components on upgrade, never recordings.
 Type: files; Name: "{app}\FengYinScreenRecorder.exe"
 Type: files; Name: "{app}\Use-new-recording.cmd"
@@ -161,21 +166,6 @@ begin
   until False;
 end;
 
-procedure PrepareFabFilter();
-var
-  Code, Choice: Integer;
-  Args: String;
-begin
-  WizardForm.StatusLabel.Caption := '正在检查音色所需的 FabFilter Pro-R 2…';
-  Args := ExpandConstant('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{app}\components\FabFilter\Install-FabFilter.ps1" -PackageDirectory "{app}\components\FabFilter"');
-  repeat
-    Code := -1;
-    if Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Args, '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then Exit;
-    Choice := MsgBox(ExpandConstant('FabFilter Pro-R 2 未安装完成。请查看 {commonappdata}\FengYin\InstallLogs 中的记录，处理后重试。'), mbError, MB_RETRYCANCEL);
-    if Choice = IDCANCEL then RaiseException('音色效果器尚未准备完成，安装已停止。');
-  until False;
-end;
-
 function HasFreshAirBinary(Path: String): Boolean;
 begin
   { VST3 can be a flat DLL or a bundle. A directory alone is not proof of
@@ -258,7 +248,6 @@ begin
   if CurStep <> ssPostInstall then Exit;
   DependencyInstallStarted := True;
   PrepareVCRuntime();
-  PrepareFabFilter();
   RunRequiredComponent('{app}\components\magic.CURVE\magic.CURVE-1.0.2-Windows-Setup.exe',
     '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LOG="{app}\components\magic.CURVE\install.log"', '');
   if not HasMagicCurveAt(ExpandConstant('{commoncf64}\VST3'), 4) then

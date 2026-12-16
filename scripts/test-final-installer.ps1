@@ -17,6 +17,12 @@ $app = Join-Path $env:ProgramFiles $Matches.product
 $version = $Matches.version
 if (Test-Path -LiteralPath $app) { throw "Expected a fresh program directory: $app" }
 
+$fabFilterEvidence = Get-Content -LiteralPath 'fabfilter-install-test/first.json' -Raw | ConvertFrom-Json
+$proR = $fabFilterEvidence.plugin
+$proRHash = (Get-FileHash -LiteralPath $proR -Algorithm SHA256).Hash
+$fabFilterLog = Join-Path $env:ProgramData 'FengYin/InstallLogs/FabFilter-Pro-R-2.txt'
+$fabFilterLogHash = (Get-FileHash -LiteralPath $fabFilterLog -Algorithm SHA256).Hash
+
 $log = Join-Path $env:RUNNER_TEMP 'fengyin-setup-check.log'
 $argsForSetup = "/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$log`""
 $process = Start-Process -FilePath $setup.FullName -ArgumentList $argsForSetup -PassThru
@@ -46,6 +52,15 @@ foreach ($relative in @('dependencies-generation.txt', 'components/SF2/FengYin S
     }
 }
 if (Test-Path -LiteralPath (Join-Path $app 'components/KeySpace/KeySpace-1.0.4-Setup.exe')) { throw 'Unexpected bundled KeySpace setup.' }
+
+if (Test-Path -LiteralPath (Join-Path $app 'components/FabFilter')) {
+    throw 'FabFilter payload was copied into the installed application.'
+}
+if ((Get-FileHash -LiteralPath $proR -Algorithm SHA256).Hash -ne $proRHash -or
+    (Get-FileHash -LiteralPath $fabFilterLog -Algorithm SHA256).Hash -ne $fabFilterLogHash) {
+    throw 'FengYin Setup changed the shared FabFilter component or invoked its previous installer check.'
+}
+
 
 $tones = Get-Content -LiteralPath 'assets/sf2/catalog.json' -Raw -Encoding UTF8 | ConvertFrom-Json
 if ($tones.Count -ne 9) { throw 'Expected nine bundled SF2 sources.' }

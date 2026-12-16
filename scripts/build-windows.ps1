@@ -237,7 +237,6 @@ Copy-Item (Join-Path $ProjectRoot "THIRD_PARTY_NOTICES.md") $PackageDir -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $PackageDir "components\BluetoothMIDI") | Out-Null
 Copy-Item (Join-Path $ProjectRoot "third_party\ble-midi\LICENSE.txt") (Join-Path $PackageDir "components\BluetoothMIDI") -Force
 & (Join-Path $PSScriptRoot "prepare-fresh-air.ps1") -Destination (Join-Path $PackageDir "components\Fresh Air")
-& (Join-Path $PSScriptRoot "prepare-fabfilter.ps1") -Destination (Join-Path $PackageDir "components\FabFilter")
 $MagicDestination = Join-Path $PackageDir "components\magic.CURVE"
 Copy-Item -LiteralPath $VlcRoot -Destination (Join-Path $PackageDir "components\VLC") -Recurse -Force
 Invoke-Checked "Final private VLC plugin index" {

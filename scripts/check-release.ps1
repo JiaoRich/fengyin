@@ -33,6 +33,9 @@ foreach ($Name in $RequiredFiles) {
     $Path = Join-Path $PackageDir $Name
     if (-not (Test-Path $Path)) { throw "发布检查失败，缺少：$Name" }
 }
+if (Test-Path -LiteralPath (Join-Path $PackageDir 'components\FabFilter')) {
+    throw 'Release contains the external FabFilter installer directory.'
+}
 $WithdrawnAudio = Get-ChildItem $PackageDir -Recurse -File | Where-Object {
     $_.Name -match '^(ASIO4ALL.*\.exe|VBCABLE_Setup.*\.exe|FengYinAudioEngine\.exe|FengYinAudioWatchdog\.exe|FengYinDriverSetup\.exe)$'
 }
