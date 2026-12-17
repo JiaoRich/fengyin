@@ -5572,11 +5572,11 @@ void MainComponent::buildStageLayer(std::shared_ptr<fengyin::StageBank> bank,int
     const int block=device.bufferSize>0?device.bufferSize:128;
     const juce::Component::SafePointer<MainComponent> safe(this);
     if(group==int(bank->groups.size())){
-        for(const auto& effect:cachedEffectPlugins)if(effect.name=="Pro-R 2" && effect.manufacturerName.containsIgnoreCase("FabFilter")
-            && stageFormats.doesPluginStillExist(effect)){
-            stageFormats.createPluginInstanceAsync(effect,rate,block,[safe,bank,payload,ticket](auto fx,const juce::String& error){
+        if(const auto* effect=fengyin::selectStageReverb(cachedEffectPlugins,stageFormats)){
+            stageFormats.createPluginInstanceAsync(*effect,rate,block,[safe,bank,payload,ticket](auto fx,const juce::String& error){
                 if(!safe || safe->stageRequest!=ticket || !safe->isActivated)return;
                 if(!fx || !(bank->mix=fengyin::proR2MixParameter(*fx))){safe->sendStageResult(ticket,false,utf8("共享混响未就绪 ")+error);return;}
+                juce::Logger::writeToLog("Stage Pro-R 2 opened: "+fx->getPluginDescription().version);
                 bank->reverb=std::move(fx);auto& devices=safe->audio.getDeviceManager();
                 if(!devices.getCurrentAudioDevice()){safe->sendStageResult(ticket,false,utf8("请先选择可用的声音输出"));return;}
                 safe->midi.setPerformanceSink(nullptr);

@@ -2,6 +2,7 @@
 #include "PerformanceReverb.h"
 #include "PublishedToneCatalog.h"
 #include "DjSourceRouting.h"
+#include "PresetEffectResolution.h"
 #include <cassert>
 #include <cmath>
 #include <iostream>
@@ -85,9 +86,15 @@ void testPerformanceReverbPlugin(const juce::String& path,const juce::String& ou
             if(fx.bypassed || kind==fengyin::PerformanceReverbType::other)continue;
             ++targets;
             const bool isFab=kind==fengyin::PerformanceReverbType::proR2;
+            const auto& installed = isFab ? description : *keyTypes[0];
+            fengyin::EffectChainStates resolved{fx};
+            assert(fengyin::resolvePresetEffects(resolved, {installed},
+                   preset->djSource.enabled || preset->performanceReverb).success);
+            assert(resolved[0].descriptionXml == installed.createXml()->toString());
+            assert(resolved[0].state == fx.state && resolved[0].bypassed == fx.bypassed);
             auto& actual=isFab?*p:*keyPlugin;
-            assert(required.uniqueId==(isFab?description.uniqueId:keyTypes[0]->uniqueId));
-            actual.setStateInformation(fx.state.getData(),int(fx.state.getSize()));
+            const auto& state = resolved[0].state;
+            actual.setStateInformation(state.getData(),int(state.getSize()));
             auto* wet=fengyin::performanceMixParameter(required,actual);assert(wet);
             auto process=[&](){juce::AudioBuffer<float> data(2,128);data.clear();juce::MidiBuffer events;actual.processBlock(data,events);};
             process();
@@ -104,9 +111,9 @@ void testPerformanceReverbPlugin(const juce::String& path,const juce::String& ou
             }
             auto response=[&](float wetValue){
                 // Fresh plugin instance per measurement excludes previous tails.
-                auto instance=formats.createPluginInstance(isFab?description:*keyTypes[0],48000,128,error);assert(instance);
+                auto instance=formats.createPluginInstance(installed,48000,128,error);assert(instance);
                 instance->setPlayConfigDetails(2,2,48000,128);instance->prepareToPlay(48000,128);
-                instance->setStateInformation(fx.state.getData(),int(fx.state.getSize()));
+                instance->setStateInformation(state.getData(),int(state.getSize()));
                 auto* param=fengyin::performanceMixParameter(required,*instance);assert(param);
                 param->setValueNotifyingHost(wetValue);
                 std::vector<float> signal;juce::MidiBuffer events;juce::AudioBuffer<float> audio(2,128);
@@ -120,11 +127,18 @@ void testPerformanceReverbPlugin(const juce::String& path,const juce::String& ou
                 }
                 instance->releaseResources();return signal;
             };
-            auto dry=response(0),room=response(.8f);double difference=0;
-            for(size_t j=0;j<dry.size();++j){assert(std::isfinite(dry[j]) && std::isfinite(room[j]));difference+=std::pow(double(dry[j])-room[j],2);}
-            assert(difference>1e-6);
+            auto dry=response(0),room=response(.8f);
+            double difference=0, dryEnergy=0, wetEnergy=0;
+            for(size_t j=0;j<dry.size();++j){
+                assert(std::isfinite(dry[j]) && std::isfinite(room[j]));
+                difference+=std::pow(double(dry[j])-room[j],2);
+                dryEnergy+=double(dry[j])*dry[j];
+                wetEnergy+=double(room[j])*room[j];
+            }
+            assert(difference>1e-6 && dryEnergy>1e-6 && wetEnergy>1e-6);
             juce::DynamicObject::Ptr row=new juce::DynamicObject();
             row->setProperty("id",juce::String(tone.id.data()));row->setProperty("effect",required.name);row->setProperty("pcmDifference",difference);
+            row->setProperty("installedVersion",installed.version);
             results.add(juce::var(row.get()));
             std::cout << "Verified " << tone.id << ", wet/dry PCM difference " << difference << std::endl;
             if(isFab)++fabCount;else ++keyCount;

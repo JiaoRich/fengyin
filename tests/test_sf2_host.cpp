@@ -45,6 +45,61 @@ static void verifyPortableEffectResolution() {
  assert(moved.success);
  assert(juce::parseXML(states[0].descriptionXml)->getStringAttribute("file")==candidate.fileOrIdentifier);
  assert(states[0].state==required.state && states[0].bypassed==required.bypassed);
+
+ // Prefer Pro-R 2.01 for 2.06 VST3 states. Unrelated plug-ins and
+ // arbitrary downgrades must retain the existing version checks.
+ const juce::TemporaryFile otherVst3(".vst3");
+ assert(otherVst3.getFile().create().wasOk());
+ auto earlier = candidate;
+ earlier.fileOrIdentifier = otherVst3.getFile().getFullPathName();
+ saved.version = "2.0.6.0";
+ candidate.version = saved.version;
+ const fengyin::EffectChainState from206{saved.createXml()->toString(), original.state, true};
+ auto resolve = [&](const juce::Array<juce::PluginDescription>& scan, bool allowForward,
+                    const juce::PluginDescription* expected) {
+    fengyin::EffectChainStates chain{from206};
+    const auto result = fengyin::resolvePresetEffects(chain, scan, allowForward);
+    assert(result.success == (expected != nullptr));
+    assert(chain[0].state == from206.state && chain[0].bypassed == from206.bypassed);
+    assert(chain[0].descriptionXml == (expected ? expected->createXml()->toString() : from206.descriptionXml));
+ };
+ for (const auto* version : {"2.01", "2.0.1", "2.0.1.0"}) {
+    earlier.version = version;
+    resolve({earlier}, true, &earlier);
+    resolve({earlier}, false, &earlier);
+    resolve({earlier, candidate}, true, &earlier);
+    resolve({candidate, earlier}, true, &earlier);
+    resolve({candidate, earlier}, false, &earlier);
+ }
+ stale.version = saved.version;
+ resolve({stale, earlier}, true, &earlier);
+ auto forward = candidate;
+ forward.version = "2.0.7.0";
+ resolve({earlier, forward}, true, &earlier);
+ resolve({candidate}, true, &candidate);
+ auto stale201 = earlier;
+ stale201.fileOrIdentifier = stale.fileOrIdentifier;
+ resolve({stale201, candidate}, true, &candidate);
+
+ juce::AudioPluginFormatManager formats;
+ juce::addDefaultFormatsToManager(formats);
+ auto stageVersion = [&](const juce::Array<juce::PluginDescription>& scan) {
+    const auto* selected = fengyin::selectStageReverb(scan, formats);
+    return selected ? selected->version : juce::String{};
+ };
+ assert(stageVersion({candidate, earlier}) == earlier.version);
+ assert(stageVersion({earlier, candidate}) == earlier.version);
+ assert(stageVersion({stale201, candidate}) == candidate.version);
+ assert(stageVersion({candidate}) == candidate.version);
+ assert(stageVersion({stale201}).isEmpty());
+ wrong = earlier; wrong.uniqueId++; resolve({wrong}, true, nullptr);
+ wrong = earlier; wrong.manufacturerName = "Other"; resolve({wrong}, true, nullptr);
+ wrong = earlier; wrong.name = "Pro-R"; resolve({wrong}, true, nullptr);
+ wrong = earlier; wrong.pluginFormatName = "VST"; resolve({wrong}, true, nullptr);
+ for (const auto* version : {"2.00", "2.05", "2.0.1-beta", "3.0.1.0"}) {
+    earlier.version = version;
+    resolve({earlier}, true, nullptr);
+ }
 }
 // A newer official runtime must restore the actual saved knob values, not
 // merely accept a nonempty state or render a default reverb preset.

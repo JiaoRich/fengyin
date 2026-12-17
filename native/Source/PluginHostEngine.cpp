@@ -657,6 +657,8 @@ void PluginHostEngine::loadSf2Async(const juce::PluginDescription& description,d
                 [prepared,valid,fail,next,index,options](std::unique_ptr<juce::AudioPluginInstance> effect,const juce::String& error){
                     if(!valid())return;
                     if(!effect){fail(juce::String::fromUTF8("SF2 效果器无法加载，原音色保留：")+error);return;}
+                    if(performanceReverbType(prepared->descriptions[index])==PerformanceReverbType::proR2)
+                        juce::Logger::writeToLog("SF2 Pro-R 2 opened: "+effect->getPluginDescription().version);
                     const auto& state=options.effects[index].state;
                     if(state.getSize())effect->setStateInformation(state.getData(),int(state.getSize()));
                     if(effect->getTotalNumInputChannels()<1 || effect->getTotalNumOutputChannels()<1){fail(juce::String::fromUTF8("SF2 效果器通道不兼容，原音色保留"));return;}
@@ -1292,6 +1294,8 @@ void PluginHostEngine::restoreEffectChain(const EffectChainStates& states, doubl
                     if (pending->completion) pending->completion(false, pending->descriptions[index].name + ": " + error);
                     return;
                 }
+                if(performanceReverbType(pending->descriptions[index])==PerformanceReverbType::proR2)
+                    juce::Logger::writeToLog("Preset Pro-R 2 opened: "+instance->getPluginDescription().version);
                 const auto& state = pending->states[index].state;
                 if (state.getSize() > 0) instance->setStateInformation(state.getData(), static_cast<int>(state.getSize()));
                 pending->instances.push_back(std::move(instance));
