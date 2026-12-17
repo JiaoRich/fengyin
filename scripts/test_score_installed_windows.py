@@ -204,14 +204,31 @@ def check_bilibili_click(app, log_file, dest):
 
 
 def check_practice_controls(app, dest):
+    from win32gui import GetForegroundWindow
+
+    main = max(app.desktop.windows(process=app.process.pid, visible_only=True),
+               key=lambda window: window.rectangle().width() * window.rectangle().height())
+    # The folder chooser is a native window. Give the application the focus
+    # back explicitly before interacting with WebView2 by physical pointer.
+    if GetForegroundWindow() != main.handle:
+        main.set_focus()
+    until("performance window is foreground", lambda: GetForegroundWindow() == main.handle, 5)
+
     def click_visible(control):
         button = app.control(auto_id=control, timeout=12)
         point = button.rectangle().mid_point()
-        click(coords=(point.x, point.y))
+        print(f"Clicking {control} at {(point.x, point.y)}, foreground HWND {GetForegroundWindow()}", flush=True)
+        button.click_input()
 
     try:
         click_visible("mix-open")
-        app.control(auto_id="mix-close", timeout=12)
+        try:
+            app.control(auto_id="mix-close", timeout=5)
+        except AssertionError:
+            ImageGrab.grab().save(dest / "practice-first-click.png")
+            if not app.matching(auto_id="mix-close"):
+                click_visible("mix-open")
+            app.control(auto_id="mix-close", timeout=12)
         app.control(auto_id="mix-reset", timeout=12)
         ImageGrab.grab().save(dest / "practice-mixer.png")
         click_visible("mix-close")

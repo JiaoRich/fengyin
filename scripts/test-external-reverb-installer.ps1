@@ -76,6 +76,7 @@ if ((Get-FileHash -LiteralPath $kept).Hash -ne $keptHash -or
     (Get-FileHash -LiteralPath $logFile).Hash -ne $logHash) {
     throw 'Upgrade changed a user file or the separately installed shared reverb.'
 }
+"FENGYIN_CI_INSTALLED_EXE=$(Join-Path $app 'FengYin.exe')" >> $env:GITHUB_ENV
 [ordered]@{
     installerSha256 = $installerHash
     installedVersion = $version
