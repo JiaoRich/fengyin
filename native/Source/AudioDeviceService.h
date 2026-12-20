@@ -55,7 +55,9 @@ private:
     juce::String restorePhysicalSharedOutput();
     juce::AudioIODeviceType* findType(const juce::String& typeName);
     juce::String preferredLiveDeviceType();
-    juce::String openLowLatencySharedOutput(const juce::String& outputName, int maximumFrames = 0, bool allowRaw = true);
+    enum class SharedOutputMode { automatic, standardOnly, rawOnly };
+    juce::String openLowLatencySharedOutput(const juce::String& outputName, int maximumFrames = 0,
+                                           SharedOutputMode mode = SharedOutputMode::automatic);
     juce::String configureAutomaticType(const juce::String& typeName);
     juce::String selectAutomaticBuffer(bool rememberChoice);
     juce::String currentDeviceSignature() const;

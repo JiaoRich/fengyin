@@ -5103,6 +5103,8 @@ void MainComponent::applyAudioSettingsFromWeb(const juce::var& payload)
 
     const bool switchingAsio = requestedType == "ASIO"
         && (requestedType != previous.deviceType || requestedOutput != previous.deviceName);
+    const bool useOpenedFormat = switchingAsio
+        || (requestedType == "Windows Audio (RAW Test Mode)" && requestedType != previous.deviceType);
     auto error = (requestedType != previous.deviceType || switchingAsio)
         ? audio.selectDeviceType(requestedType, requestedOutput) : juce::String();
     if (error.isEmpty())
@@ -5112,7 +5114,7 @@ void MainComponent::applyAudioSettingsFromWeb(const juce::var& payload)
         if (! outputs.contains(output) && ! outputs.isEmpty()) output = outputs[0];
 
         const auto current = audio.getStatus();
-        auto sampleRate = switchingAsio ? current.sampleRate : requestedRate > 0.0 ? requestedRate : 48000.0;
+        auto sampleRate = useOpenedFormat ? current.sampleRate : requestedRate > 0.0 ? requestedRate : 48000.0;
         const auto rates = audio.getAvailableSampleRates();
         if (! rates.isEmpty() && ! rates.contains(sampleRate))
         {
@@ -5121,7 +5123,7 @@ void MainComponent::applyAudioSettingsFromWeb(const juce::var& payload)
                 if (std::abs(candidate - requestedRate) < std::abs(sampleRate - requestedRate)) sampleRate = candidate;
         }
 
-        auto bufferSize = switchingAsio ? current.bufferSize : requestedBuffer > 0 ? requestedBuffer : 128;
+        auto bufferSize = useOpenedFormat ? current.bufferSize : requestedBuffer > 0 ? requestedBuffer : 128;
         const auto buffers = audio.getAvailableBufferSizes();
         if (! buffers.isEmpty() && ! buffers.contains(bufferSize))
         {

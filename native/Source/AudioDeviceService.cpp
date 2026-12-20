@@ -121,7 +121,7 @@ juce::String AudioDeviceService::initialise()
     lastError = saved != nullptr ? manager.initialise(0, 2, saved.get(), false)
                                 : restorePhysicalSharedOutput();
     if (lastError.isNotEmpty() && saved != nullptr && saved->getStringAttribute("deviceType") == rawSharedType)
-        lastError = openLowLatencySharedOutput(saved->getStringAttribute("audioOutputDeviceName"), 0, false);
+        lastError = openLowLatencySharedOutput(saved->getStringAttribute("audioOutputDeviceName"), 0, SharedOutputMode::standardOnly);
     if (lastError.isNotEmpty() || manager.getCurrentAudioDevice() == nullptr)
     {
         lastError = restorePhysicalSharedOutput();
@@ -214,8 +214,7 @@ juce::StringArray AudioDeviceService::getAvailableDeviceTypes()
     juce::StringArray names;
     for (auto* type : manager.getAvailableDeviceTypes())
     {
-        if (isWindowsSharedType(type->getTypeName()) && (type->getTypeName() != rawSharedType
-            || manager.getCurrentAudioDeviceType() == rawSharedType))
+        if (isWindowsSharedType(type->getTypeName()))
             names.add(type->getTypeName());
         else if (isAsioType(type->getTypeName()) && !getAvailableOutputDevices(type->getTypeName()).isEmpty())
             names.add(type->getTypeName());
@@ -283,6 +282,22 @@ juce::String AudioDeviceService::selectDeviceType(const juce::String& typeName, 
         lastError.clear();
         return {};
     }
+
+   #if JUCE_WINDOWS
+    if (typeName == rawSharedType)
+    {
+        const auto outputs = getAvailableOutputDevices(typeName);
+        if (outputs.isEmpty()) return juce::String::fromUTF8("没有可用的 RAW 低延迟输出设备");
+        const auto previousOutput = manager.getAudioDeviceSetup().outputDeviceName;
+        const auto selected = outputs.contains(outputName) ? outputName
+            : outputs.contains(previousOutput) ? previousOutput : outputs.getFirst();
+        const auto error = openLowLatencySharedOutput(selected, 0, SharedOutputMode::rawOnly);
+        if (error.isEmpty()) { lastError.clear(); return {}; }
+
+        lastError = getStatus().ready ? juce::String{} : restorePhysicalSharedOutput();
+        return juce::String::fromUTF8("无法启用 RAW 低延迟：") + error;
+    }
+   #endif
 
     if (!isWindowsSharedType(typeName) || findType(typeName) == nullptr)
         return juce::String::fromUTF8("所选声音驱动不可用");
@@ -501,7 +516,8 @@ juce::String AudioDeviceService::configureAutomaticType(const juce::String& type
     return lastError;
 }
 
-juce::String AudioDeviceService::openLowLatencySharedOutput(const juce::String& outputName, int maximumFrames, bool allowRaw)
+juce::String AudioDeviceService::openLowLatencySharedOutput(const juce::String& outputName, int maximumFrames,
+                                                           SharedOutputMode mode)
 {
   #if JUCE_WINDOWS
     const auto previous = manager.createStateXml();
@@ -547,31 +563,41 @@ juce::String AudioDeviceService::openLowLatencySharedOutput(const juce::String& 
         return 0;
     };
 
-    const int ordinary = open(lowLatencySharedType, 0);
-    const auto ordinaryState = ordinary != 0 ? manager.createStateXml() : nullptr;
-    if (allowRaw && ordinary > 128 && rawRejectedOutput != outputName)
+    if (mode == SharedOutputMode::rawOnly)
     {
-        const auto rawLimit = maximumFrames > 0 ? std::min(maximumFrames, ordinary - 1) : ordinary - 1;
-        if (open(rawSharedType, rawLimit) > 0) return {};
-        juce::Logger::writeToLog("WASAPI RAW fallback: no verified improvement on " + outputName);
+        error = juce::String::fromUTF8("此输出不支持 RAW 低延迟");
+        if (open(rawSharedType, maximumFrames) != 0) return {};
     }
-    if (ordinary != 0 && (maximumFrames == 0 || (ordinary > 0 && ordinary <= maximumFrames)))
+    else
     {
-        if (auto* active = manager.getCurrentAudioDevice(); active == nullptr || active->getTypeName() != lowLatencySharedType)
-            if (ordinaryState != nullptr)
-                error = manager.initialise(0, 2, ordinaryState.get(), false);
-        if (auto* active = manager.getCurrentAudioDevice(); active != nullptr && active->isOpen()
-            && active->getTypeName() == lowLatencySharedType && active->getName() == outputName)
-            return {};
+        const int ordinary = open(lowLatencySharedType, 0);
+        const auto ordinaryState = ordinary != 0 ? manager.createStateXml() : nullptr;
+        if (mode == SharedOutputMode::automatic && ordinary > 128 && rawRejectedOutput != outputName)
+        {
+            const auto rawLimit = maximumFrames > 0 ? std::min(maximumFrames, ordinary - 1) : ordinary - 1;
+            if (open(rawSharedType, rawLimit) > 0) return {};
+            juce::Logger::writeToLog("WASAPI RAW fallback: no verified improvement on " + outputName);
+        }
+        if (ordinary != 0 && (maximumFrames == 0 || (ordinary > 0 && ordinary <= maximumFrames)))
+        {
+            if (auto* active = manager.getCurrentAudioDevice(); active == nullptr || active->getTypeName() != lowLatencySharedType)
+                if (ordinaryState != nullptr)
+                    error = manager.initialise(0, 2, ordinaryState.get(), false);
+            if (auto* active = manager.getCurrentAudioDevice(); active != nullptr && active->isOpen()
+                && active->getTypeName() == lowLatencySharedType && active->getName() == outputName)
+                return {};
+        }
     }
     if (previous != nullptr)
     {
         const auto restore = manager.initialise(0, 2, previous.get(), false);
         juce::Logger::writeToLog("WASAPI previous-output restore: " + restore);
     }
-    return error.isNotEmpty() ? error : juce::String::fromUTF8("原输出没有更小的共享周期");
+    if (error.isNotEmpty()) return error;
+    return juce::String::fromUTF8(mode == SharedOutputMode::rawOnly
+        ? "此输出不支持 RAW 低延迟" : "原输出没有更小的共享周期");
   #else
-    juce::ignoreUnused(outputName, maximumFrames, allowRaw);
+    juce::ignoreUnused(outputName, maximumFrames, mode);
     return {};
   #endif
 }
@@ -583,7 +609,7 @@ bool AudioDeviceService::recoverUnstableRawOutput()
     if (current.deviceType != rawSharedType || current.deviceName.isEmpty()) return false;
     rawRejectedOutput = current.deviceName;
     juce::Logger::writeToLog("WASAPI RAW fallback after stream instability: " + current.deviceName);
-    lastError = openLowLatencySharedOutput(current.deviceName, 0, false);
+    lastError = openLowLatencySharedOutput(current.deviceName, 0, SharedOutputMode::standardOnly);
     if (lastError.isNotEmpty()) return false;
     if (auto* settings = properties.getUserSettings())
         settings->setValue("automaticAudioDevice", currentDeviceSignature());

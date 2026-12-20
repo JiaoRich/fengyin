@@ -338,6 +338,37 @@ def choose_recording_location(app, location, settings, require_top=True):
     app.control(str(location), role="Text")
 
 
+def check_settings_cards_and_modes(page):
+    page.locator('button[data-page="settings"]').click()
+    cards = page.locator('#page-settings .advanced-grid > section')
+    assert cards.locator('h3').filter(has_text='授权与激活').count() == 1
+    assert page.locator('#page-audio #license-title').count() == 0
+
+    standard = 'Windows Audio (Low Latency Mode)'
+    raw = 'Windows Audio (RAW Test Mode)'
+    options = [standard, raw, 'Windows Audio', 'ASIO']
+    select = page.locator('#audio-driver-select')
+
+    def response(active):
+        page.evaluate("state=>window.fixtureReply('audioSettingsState',state)", {
+            "types": options, "type": active, "output": "Speakers", "outputs": ["Speakers"],
+            "sampleRates": [48000], "sampleRate": 48000, "bufferSizes": [128, 240], "bufferSize": 128,
+            "actualEnginePeriod": 128, "latency": 2.7, "success": True, "asioOutputs": ["Example ASIO"],
+        })
+        assert select.input_value() == active
+        assert select.locator('option').evaluate_all('(options) => options.map(option => option.value)') == options
+
+    response(raw)
+    for mode in (standard, raw):
+        select.select_option(mode)
+        assert page.evaluate("window.fixtureEvents.findLast(x=>x.event==='applyAudioSettings').data.type") == mode
+        response(mode)
+    page.reload()
+    page.locator('button[data-page="settings"]').click()
+    response(standard)
+    page.locator('button[data-page="play"]').click()
+
+
 def installed_web_assets(profile):
     # Browser checks run on the exact UI files extracted by the newly
     # installed executable. Simulated callbacks cover otherwise unreliable
@@ -366,6 +397,7 @@ def installed_web_assets(profile):
               };
             """)
             page.goto(file.as_uri())
+            check_settings_cards_and_modes(page)
             field = page.locator("#score-query")
             page.locator("#score-local-tab").click()
             page.evaluate("""songs=>window.fixtureReply('scoreLibraryState',{

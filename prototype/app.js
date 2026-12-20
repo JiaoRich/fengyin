@@ -3303,8 +3303,9 @@ window.__JUCE__?.backend?.addEventListener('audioSettingsState', state => {
   setAudioOptions($('#audio-driver-select'), state?.types, state?.type, value => {
     const name = String(value);
     if (name === 'ASIO') return 'ASIO';
-    if (name.includes('RAW Test Mode')) return 'Windows 音频（低延迟共享 · RAW）';
-    if (/Low Latency|低延迟/i.test(name)) return `${name}（推荐·共享）`;
+    if (name === 'Windows Audio (RAW Test Mode)') return 'Windows 低延迟（RAW 共享）';
+    if (name === 'Windows Audio (Low Latency Mode)') return 'Windows 低延迟（推荐·共享）';
+    if (name === 'Windows Audio') return 'Windows 音频（兼容·共享）';
     return `${name}（共享）`;
   });
   setAudioOptions($('#audio-output-select'), state?.outputs, state?.output, value => String(value));
