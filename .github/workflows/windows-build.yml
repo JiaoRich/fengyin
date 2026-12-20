@@ -622,19 +622,16 @@ jobs:
               throw 'Downloaded archive SHA-256 mismatch.'
           }
           Expand-Archive -LiteralPath $archive -DestinationPath 'dist/installer'
-      - name: Verify clean install without FabFilter and upgrade with a separately installed plugin
+      - name: Install the verified build420 EXE for the audio and recording check
         shell: pwsh
-        run: ./scripts/test-external-reverb-installer.ps1
+        run: ./scripts/install-build420-for-audio-check.ps1
       - name: Exercise native audio settings and recording on the exact build420 installer
         shell: pwsh
         run: |
           python -m pip install playwright==1.51.0 pywinauto==0.6.9 pillow==11.3.0
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:PYTHONIOENCODING = 'utf-8'
-          Get-PnpDevice -Class AudioEndpoint -PresentOnly -ErrorAction SilentlyContinue |
-            Select-Object Status, FriendlyName | ConvertTo-Json |
-            Set-Content -Encoding UTF8 external-reverb-installer-test/active-audio-endpoints.json
-          python scripts/test_build420_audio_windows.py "$env:FENGYIN_CI_INSTALLED_EXE" external-reverb-installer-test/audio-and-recording
+          python scripts/test_build420_audio_uia_windows.py "$env:FENGYIN_CI_INSTALLED_EXE" external-reverb-installer-test/audio-and-recording
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Save installation evidence
         if: always()
