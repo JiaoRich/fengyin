@@ -5228,14 +5228,20 @@ mountPerformanceMixer();
   themeCard.append(panel);
   const entry=q('#metro-entry'), close=q('#metro-close'), main=q('#metro-play'), stop=q('#metro-quick-stop');
   const volume=q('#metro-volume'), beatRow=q('#metro-beats'), tapButton=q('#metro-tap');
-  let running=false, paintedMeter='', taps=[], tapTimeout;
+  let running=false, latestBeat=0, paintedMeter='', taps=[], tapTimeout;
   function applyCurrent() {
     nativeEvent('setMetronome',{running,bpm:config.bpm,meter:meters.indexOf(config.meter),volume:config.volume});
   }
-  window.__JUCE__?.backend?.addEventListener('backendState', state=>{
-    const beat=Number(state.metronomeBeat)||0;
-    if(running && beat) paint(meters[Math.floor((beat-1)/8)],(beat-1)%8);
+  window.__JUCE__?.backend?.addEventListener('metronomeBeat', beat=>{
+    latestBeat=running ? Number(beat)||0 : 0;
+    if(!panel.hidden) paintBeat();
   });
+  function paintBeat() {
+    if(running && latestBeat) {
+      const beat=latestBeat-1;
+      paint(meters[Math.floor(beat/8)],beat%8);
+    } else paint(config.meter,-1);
+  }
   function paint(meter,index) {
     if(paintedMeter!==meter){
       paintedMeter=meter;
@@ -5259,11 +5265,12 @@ mountPerformanceMixer();
     stop.hidden=!running;
     main.textContent=running?'停止':'开始';
     panel.querySelectorAll('[data-metro-meter]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.metroMeter===config.meter)));
-    if(!running) paint(config.meter,-1);
+    paintBeat();
   }
   function show(open,focus=false) {
     if(open && !mixer.hidden) q('#mix-close').click();
     panel.hidden=!open;
+    if(open) paintBeat();
     entry.setAttribute('aria-expanded',String(open));
     for(const child of themeCard.children) {
       if(child!==panel && child!==mixer) child.inert=open || !mixer.hidden;
@@ -5323,8 +5330,8 @@ mountPerformanceMixer();
     config.volume=Number(volume.value);
     save();applyCurrent();render();
   });
-  function stopMeter(){ running=false; applyCurrent(); render(); }
-  main.addEventListener('click',()=>{ running=!running; applyCurrent(); render(); });
-  stop.addEventListener('click',stopMeter);
+  function setRunning(value){ running=value; latestBeat=0; applyCurrent(); render(); }
+  main.addEventListener('click',()=>setRunning(!running));
+  stop.addEventListener('click',()=>setRunning(false));
   render();
 })();

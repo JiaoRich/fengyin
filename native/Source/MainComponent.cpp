@@ -399,6 +399,7 @@ void MainComponent::setWebPresentationVisible(bool visible)
     }
     invalidateVlcViewport();
     lastWebStateAtMs = 0; // Restore gets a complete current snapshot, not stale deltas.
+    lastWebMetronomeBeat = -1;
     if (webInterface && webInterfaceReady)
         webInterface->evaluateJavascript(visible ? "window.fengyinSetPresentationVisible?.(true);"
                                                : "window.fengyinSetPresentationVisible?.(false);");
@@ -485,6 +486,7 @@ void MainComponent::setupWebInterface()
         .withEventListener("webReady", [this](juce::var payload)
         {
             webInterfaceReady = true;
+            lastWebMetronomeBeat = -1;
             const auto file = favoriteFile();
             auto saved = juce::JSON::parse(file.loadFileAsString());
             if (file.existsAsFile() && !validFavorites(saved))
@@ -888,6 +890,7 @@ void MainComponent::setupWebInterface()
         {
             const bool enabled = isActivated && bool(message["running"]);
             masterOutput.practice().setMetronome(enabled, int(message["bpm"]), int(message["meter"]), int(message["volume"]));
+            if (!enabled) lastWebMetronomeBeat = -1;
         })
         .withEventListener("setPerformanceReverb", [this](juce::var payload)
         {
@@ -2094,6 +2097,17 @@ void MainComponent::releaseNextStageLayer()
 
 void MainComponent::timerCallback()
 {
+    // The audio callback advances this value at the click. Send a small update
+    // on the UI timer; the once-per-second settings snapshot can skip beats.
+    if (webPresentationVisible && webInterface && webInterfaceReady)
+    {
+        const auto beat = masterOutput.practice().beat();
+        if (beat != lastWebMetronomeBeat)
+        {
+            lastWebMetronomeBeat = beat;
+            webInterface->emitEventIfBrowserIsVisible("metronomeBeat", juce::var(beat));
+        }
+    }
     releaseNextStageLayer();
     if(webInterface && webInterfaceReady){
         if(stage.active() && lastStageGroup!=stage.selected()){
@@ -2435,7 +2449,6 @@ void MainComponent::timerCallback()
         state->setProperty("reverbAvailable",externalReverb?pluginHost.performanceReverbAvailable():true);
         state->setProperty("reverbMix",effectiveReverb);
         state->setProperty("globalReverb",globalReverb);
-        state->setProperty("metronomeBeat", masterOutput.practice().beat());
         state->setProperty("masterVolume",masterOutput.getGain());
         state->setProperty("videoVolume",webVideoVolume);
         if(stage.active()){state->setProperty("reverbAvailable",true);state->setProperty("externalReverb",true);}

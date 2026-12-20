@@ -371,6 +371,7 @@ private:
     bool webPresentationVisible = true;
     double lastWebStateAtMs = 0;
     double lastWebMeterAtMs = 0;
+    int lastWebMetronomeBeat = -1;
     std::array<int,6> lastWebControlFlags {-1,-1,-1,-1,-1,-1};
     double nextAudioDiagnosticMs = 0;
 public:

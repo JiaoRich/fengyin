@@ -2,6 +2,35 @@
 #include <array>
 #include <cmath>
 #include <iostream>
+#include <vector>
+
+// Poll the real click generator at the 30 Hz UI cadence. At maximum 6/8
+// speed each subdivision is only about 83 ms, so a slow snapshot loses beats.
+static bool checkBeatIndicators(int meter, int bpm, int subdivisions, int interval) {
+    fengyin::PracticeOutput output;
+    output.prepare(48000);
+    output.setMetronome(true,bpm,meter,40);
+    constexpr int uiInterval=1600;
+    std::vector<int> dotFrames;
+    int lastBeat=0;
+    for (int frame=0;frame<2*subdivisions*interval;++frame) {
+        float sample=0;
+        float* channels[]{&sample};
+        output.mixMetronome(channels,1,1);
+        const int expected=1+8*meter+frame/interval%subdivisions;
+        if (output.beat()!=expected) return false;
+        if (frame%interval==12 && std::abs(sample)<.0001f) return false;
+        if ((frame+1)%uiInterval==0 && output.beat()!=lastBeat) {
+            lastBeat=output.beat();
+            if (lastBeat!=1+8*meter+int(dotFrames.size())%subdivisions) return false;
+            dotFrames.push_back(frame);
+        }
+    }
+    if (dotFrames.size()!=size_t(2*subdivisions)) return false;
+    for (size_t i=0;i<dotFrames.size();++i)
+        if (dotFrames[i]-int(i)*interval >= uiInterval) return false;
+    return true;
+}
 
 int main() {
     fengyin::PracticeOutput output;
@@ -36,5 +65,7 @@ int main() {
     data.fill(0);
     output.mixMetronome(channels,1,128);
     if (output.beat()!=0 || std::any_of(data.begin(),data.end(),[](auto value){return value!=0;})) return 4;
-    std::cout << "Neutral EQ, 2.1 dB at 2 kHz, 120 BPM sample intervals and stop passed\n";
+    if (!checkBeatIndicators(0,120,2,24000) || !checkBeatIndicators(1,120,3,24000)
+        || !checkBeatIndicators(2,120,4,24000) || !checkBeatIndicators(3,240,6,4000)) return 5;
+    std::cout << "Neutral EQ, metronome sample intervals, 30 Hz beat indicators for all meters and stop passed\n";
 }
