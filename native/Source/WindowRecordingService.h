@@ -17,9 +17,10 @@ public:
     bool wasCancelled() const noexcept {return cancelled;}
     bool hasCleanupWarning() const noexcept {return cleanupWarning;}
     bool hasVideoQualityWarning() const noexcept {return videoQualityWarning;}
-    bool wasVideoTailTrimmed() const noexcept {return videoTailTrimmed;}
+    bool savedWithIncompleteAudio() const noexcept {return incompleteAudio;}
+    bool savedWithoutAudio() const noexcept {return videoOnly;}
     bool hasRecoverableVideo() const {return screen && sessionFolder.getChildFile("alignment.txt").existsAsFile()
-        && sessionFolder.getChildFile("audio.wav").existsAsFile() && sessionFolder.getChildFile("video.partial.mp4").existsAsFile();}
+        && sessionFolder.getChildFile("video.partial.mp4").existsAsFile();}
     bool generateVideo();
     bool resumeScreenSession(const juce::File& folder);
     bool needsVideoGeneration() const noexcept {return captured;}
@@ -41,14 +42,14 @@ private:
     juce::File temporaryFolder() const;
     bool createSession();
     void cleanCompletedSession();
-    bool publishFiles();
+    bool publishFiles(bool onlyVideo);
     bool publishCompletedRecording(const juce::String& status);
     juce::String lastError;
     RecordingStartupGuard startupGuard;
     bool running=false,finishing=false,ready=false,completed=false;
     bool screen=false,captured=false,muxing=false;
     bool armed=false,cancelled=false,cleanupWarning=false,videoQualityWarning=false;
-    bool videoTailTrimmed=false;
+    bool incompleteAudio=false,videoOnly=false;
     double startedAt=0,stoppedAt=0,lastPollAt=0;
 };
 }

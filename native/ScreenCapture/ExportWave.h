@@ -21,7 +21,7 @@ inline std::int64_t readCaptureWaveFrames(std::ifstream& in, const std::filesyst
 }
 inline std::int64_t coveredCaptureDuration(const std::filesystem::path& source,std::int64_t trim,std::int64_t duration){
     std::ifstream in(source,std::ios::binary);
-    return coveredRecordingDuration(trim,duration,readCaptureWaveFrames(in,source));
+    return coveredAudioDuration(trim,duration,readCaptureWaveFrames(in,source));
 }
 // Copy exactly the same sample range used by the MP4 mux.
 inline void exportWave(const std::filesystem::path& source,const std::filesystem::path& target,

@@ -83,7 +83,10 @@ static void record(HWND hwnd,const std::filesystem::path& folder,HANDLE parent,i
               <<"\nmaxNewFrameAge100ns="<<maxNewFrameAge<<"\nmaxAcquire100ns="<<maxAcquire
               <<"\nmaxSubmit100ns="<<maxSubmit<<"\nqualityWarning="<<video->health().degraded()
               <<"\nvideoFirstQpc="<<origin<<"\naudioFirstQpc="<<audio->firstQpc()
-              <<"\naudioEndQpc="<<audio->endQpc()<<"\naudioFrames="<<audio->frames()<<"\n";
+              <<"\naudioEndQpc="<<audio->endQpc()<<"\naudioFrames="<<audio->frames()
+              <<"\naudioInterrupted="<<audio->hasFailed()
+              <<"\naudioClockDelta100ns="<<audio->endQpc()-audio->firstQpc()-std::int64_t(audio->frames())*second/audioRate
+              <<"\n";
         report.flush();if(!report)throw std::runtime_error("Cannot save session metrics");
     };
     ULONGLONG nextStopCheck=0;bool requestedStop=false;
@@ -95,7 +98,10 @@ static void record(HWND hwnd,const std::filesystem::path& folder,HANDLE parent,i
     status(folder,"starting");
     try{
         while(!stop()){
-            audio->checkError();
+            if(audio->hasFailed()) {
+                if(!origin)audio->checkError();
+                break; // Finish the usable capture if the output device drops out.
+            }
             if(origin && qpc()<next){Sleep(1);continue;}
             std::int64_t time=0,submitted=0;
             try{
@@ -141,12 +147,9 @@ static void record(HWND hwnd,const std::filesystem::path& folder,HANDLE parent,i
         const auto duration=end-origin,trim=origin-audio->firstQpc();
         const auto audioRange=alignedAudioRange(trim,duration);
         // Wait for the same samples that the mux will use after removing pre-roll.
-        while(audio->frames()<std::uint64_t(audioRange.end())&&qpc()<waitUntil){audio->checkError();Sleep(3);}
-        audio->stop();audio->checkError();video->close();
+        while(audio->frames()<std::uint64_t(audioRange.end())&&!audio->hasFailed()&&qpc()<waitUntil)Sleep(3);
+        audio->stop();video->close();
         writeMetrics();
-        const auto audioSpan=audio->endQpc()-audio->firstQpc();
-        const auto sampleSpan=std::int64_t(audio->frames())*second/audioRate;
-        if(std::abs(audioSpan-sampleSpan)>second/100)throw std::runtime_error("Audio clock drift exceeds 10ms; automatic mux withheld");
         std::ofstream alignment(folder/L"alignment.txt");alignment<<trim<<" "<<duration<<"\n";
         alignment.flush();if(!alignment)throw std::runtime_error("Cannot save alignment");
         status(folder,"captured; run --mux-session after returning to idle");
@@ -209,18 +212,32 @@ int wmain(int argc,wchar_t** argv){
         if(argc==7&&std::wstring(argv[1])==L"--mux-existing"){
             // CI/diagnostics only: independently generated fixtures, including
             // an explicit trim to exercise exact PCM sample alignment.
-            mux(argv[2],argv[3],argv[4],std::stoll(argv[5]),std::stoll(argv[6]));return 0;
+            const auto duration=std::stoll(argv[6]);
+            mux(argv[2],argv[3],argv[4],std::stoll(argv[5]),duration,duration);return 0;
         }
         if(argc==3&&std::wstring(argv[1])==L"--mux-session"){
             folder=argv[2];std::ifstream alignment(folder/L"alignment.txt");std::int64_t trim=0,duration=0;
             if(!(alignment>>trim>>duration))throw std::runtime_error("Missing capture alignment");
+            alignedAudioRange(trim,duration); // Reject invalid metadata even if the audio is unreadable.
             SetPriorityClass(GetCurrentProcess(),BELOW_NORMAL_PRIORITY_CLASS);
             status(folder,"finalizing");
-            const auto source=folder/L"audio.wav";
-            const auto covered=coveredCaptureDuration(source,trim,duration);
-            mux(folder/L"video.partial.mp4",source,folder/L"recording.mp4",trim,covered);
+            const auto video=folder/L"video.partial.mp4", source=folder/L"audio.wav";
+            const auto output=folder/L"recording.mp4";
+            std::int64_t covered=0;
+            try{covered=coveredCaptureDuration(source,trim,duration);}
+            catch(const std::exception& error){std::cerr<<"Capture WAV unavailable: "<<error.what()<<"\n";}
+            if(!covered) {
+                copyCapturedVideo(video,output);
+                status(folder,"saved-video-only");
+                return 0;
+            }
+            mux(video,source,output,trim,duration,covered);
             exportWave(source,folder/L"recording.wav",trim,covered);
-            status(folder,covered<duration?"saved-trimmed":"saved");
+            std::ifstream metrics(folder/L"metrics.txt");
+            bool interrupted=false;
+            for(std::string line;std::getline(metrics,line);)
+                if(line=="audioInterrupted=1"){interrupted=true;break;}
+            status(folder,interrupted || covered<duration?"saved-incomplete-audio":"saved");
             return 0;
         }
         if((argc!=5&&argc!=6&&argc!=7)||std::wstring(argv[1])!=L"--capture")throw std::runtime_error("Use --capture <HWND hex> <new session directory> <parent PID> [seconds] [--armed]");

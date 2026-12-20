@@ -7,7 +7,9 @@
 #endif
 namespace fengyin {
 namespace {
-bool isSavedRecording(const juce::String& status) {return status=="saved" || status=="saved-trimmed";}
+bool isSavedRecording(const juce::String& status) {
+    return status=="saved" || status=="saved-incomplete-audio" || status=="saved-video-only";
+}
 }
 juce::File WindowRecordingService::audioFolder() const {return baseFolder==juce::File()?RecordingPaths::audio():baseFolder.getChildFile("audio");}
 juce::File WindowRecordingService::videoFolder() const {return baseFolder==juce::File()?RecordingPaths::video():baseFolder.getChildFile("video");}
@@ -43,7 +45,8 @@ WindowRecordingService::~WindowRecordingService() {
 }
 bool WindowRecordingService::startAudio(bool prepareOnly) {
     poll();if(busy())return false;
-    screen=false;captured=false;muxing=false;armed=prepareOnly;cancelled=false;videoQualityWarning=false;videoTailTrimmed=false;
+    screen=false;captured=false;muxing=false;armed=prepareOnly;cancelled=false;videoQualityWarning=false;
+    incompleteAudio=videoOnly=false;
     lastError.clear();completed=false;finishing=false;ready=false;startupGuard.reset();lastPollAt=0;
    #if JUCE_WINDOWS
     const auto executable=juce::File::getSpecialLocation(juce::File::currentApplicationFile)
@@ -72,7 +75,8 @@ bool WindowRecordingService::startAudio(bool prepareOnly) {
 }
 bool WindowRecordingService::startScreen(std::uintptr_t window,bool prepareOnly) {
     poll();if(busy())return false;
-    screen=true;captured=false;muxing=false;armed=prepareOnly;cancelled=false;completed=false;finishing=false;ready=false;lastError.clear();videoQualityWarning=false;videoTailTrimmed=false;
+    screen=true;captured=false;muxing=false;armed=prepareOnly;cancelled=false;completed=false;finishing=false;ready=false;lastError.clear();videoQualityWarning=false;
+    incompleteAudio=videoOnly=false;
     startupGuard.reset();
    #if JUCE_WINDOWS
     const auto executable=juce::File::getSpecialLocation(juce::File::currentApplicationFile).getSiblingFile("FengYinScreenCapture.exe");
@@ -105,14 +109,13 @@ bool WindowRecordingService::beginCapture() {
 }
 bool WindowRecordingService::resumeScreenSession(const juce::File& folder) {
     if(busy())return false;
-    if(!folder.getChildFile("alignment.txt").existsAsFile() || !folder.getChildFile("audio.wav").existsAsFile()
-        || !folder.getChildFile("video.partial.mp4").existsAsFile()){
-        lastError=juce::String::fromUTF8("请选择包含alignment.txt、audio.wav和video.partial.mp4的录屏会话文件夹");return false;
+    if(!folder.getChildFile("alignment.txt").existsAsFile() || !folder.getChildFile("video.partial.mp4").existsAsFile()){
+        lastError=juce::String::fromUTF8("请选择包含原始视频和对齐记录的录屏临时文件夹");return false;
     }
     if(videoFolder().createDirectory().failed()){lastError=juce::String::fromUTF8("无法创建录屏文件目录，原始素材未改动");return false;}
     screen=true;captured=true;muxing=false;armed=false;cancelled=false;cleanupWarning=false;completed=false;finishing=false;ready=false;lastError.clear();sessionFolder=folder;
     videoQualityWarning=folder.getChildFile("metrics.txt").loadFileAsString().contains("qualityWarning=1");
-    videoTailTrimmed=false;
+    incompleteAudio=videoOnly=false;
     stateFile=folder.getChildFile("state.txt");stopFile=folder.getChildFile("stop");
     partialFile=folder.getChildFile("recording.mp4");
     // Audio-only recordings have their own sequence. A recovered video's WAV
@@ -121,9 +124,9 @@ bool WindowRecordingService::resumeScreenSession(const juce::File& folder) {
     destination=name.getSiblingFile(name.getFileNameWithoutExtension()+"-"+juce::Uuid().toString().substring(0,8)+".mp4");
     return true;
 }
-bool WindowRecordingService::publishFiles() {
+bool WindowRecordingService::publishFiles(bool onlyVideo) {
     if(partialFile.getSize()<=1024||destination.exists())return false;
-    if(!screen)return partialFile.moveFileTo(destination);
+    if(!screen || onlyVideo)return partialFile.moveFileTo(destination);
     const auto wave=sessionFolder.getChildFile("recording.wav");
     const auto target=audioFolder().getChildFile(destination.getFileNameWithoutExtension()+".wav");
     if(wave.getSize()<=44||audioFolder().createDirectory().failed()||target.exists())return false;
@@ -135,10 +138,12 @@ bool WindowRecordingService::publishFiles() {
     return false;
 }
 bool WindowRecordingService::publishCompletedRecording(const juce::String& status) {
-    if(!isSavedRecording(status) || !publishFiles())return false;
-    videoTailTrimmed=screen && status=="saved-trimmed";
+    const bool onlyVideo=screen && status=="saved-video-only";
+    if(!isSavedRecording(status) || !publishFiles(onlyVideo))return false;
+    videoOnly=onlyVideo;
+    incompleteAudio=screen && status=="saved-incomplete-audio";
     lastError.clear();
-    if(!videoTailTrimmed)cleanCompletedSession();
+    if(!incompleteAudio && !videoOnly)cleanCompletedSession();
     return true;
 }
 bool WindowRecordingService::generateVideo() {

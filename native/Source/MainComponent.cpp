@@ -2138,8 +2138,8 @@ void MainComponent::timerCallback()
     if(windowRecorder.needsVideoGeneration())windowRecorder.generateVideo();
     updateRecordingPerformanceGate();
     if(windowRecorder.takeCompleted() && webInterface) {
-        const auto savedMessage=windowRecorder.wasVideoTailTrimmed()
-            ?utf8("录屏已保存。末尾缺声的画面已裁去，原始素材保留在临时文件夹")
+        const auto savedMessage=windowRecorder.savedWithoutAudio()?utf8("画面已保存。本次没有录到可用声音，原始素材已保留")
+            :windowRecorder.savedWithIncompleteAudio()?utf8("录屏已保存。部分声音未录到，原始素材已保留")
             :utf8(windowRecorder.isAudioOnly()?"录制成功！在这里查看录音文件":"录制成功！在这里查看录屏文件");
         const auto message=recordingPromptError.isNotEmpty()?recordingPromptError:windowRecorder.wasCancelled()?utf8("已取消录制准备")
             :windowRecorder.error().isEmpty()?savedMessage:windowRecorder.error();

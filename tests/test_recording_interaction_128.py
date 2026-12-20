@@ -54,7 +54,10 @@ class RecordingInteraction128(unittest.TestCase):
         for token in ['getParentDirectory()!=temporaryFolder()','isSymbolicLink()','fengyin-session-v2','owned.contains(name)']:
             self.assertIn(token,cleanup)
         self.assertNotIn('deleteRecursively',cleanup)
-        self.assertIn('publishFiles()){lastError.clear();cleanCompletedSession();}',service)
+        publish=service.split('bool WindowRecordingService::publishCompletedRecording',1)[1].split('bool WindowRecordingService::generateVideo',1)[0]
+        self.assertIn('if(!isSavedRecording(status) || !publishFiles(onlyVideo))return false;',publish)
+        self.assertIn('incompleteAudio=screen && status=="saved-incomplete-audio";',publish)
+        self.assertIn('if(!incompleteAudio && !videoOnly)cleanCompletedSession();',publish)
         self.assertIn('if(!wave.moveFileTo(target))return false;',service)
         for folder in ['录音文件','录屏文件','临时文件']:
             self.assertIn(folder,read('native/Source/RecordingPaths.h'))

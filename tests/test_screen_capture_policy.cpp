@@ -54,12 +54,10 @@ int main(){
     const auto range=alignedAudioRange(trim,requested);
     require(range.first==9600 && range.count==480000 && range.end()==489600);
     for(const auto missing:{1,240,2400}) {
-        const auto shorter=coveredRecordingDuration(trim,requested,range.end()-missing);
+        const auto shorter=coveredAudioDuration(trim,requested,range.end()-missing);
         require(shorter<requested && alignedAudioRange(trim,shorter).end()==range.end()-missing);
     }
-    require(coveredRecordingDuration(trim,requested,range.end())==requested);
-    require(coveredRecordingDuration(trim,requested,range.end()+480)==requested);
-    rejected=false;
-    try{coveredRecordingDuration(trim,requested,range.first);}catch(const std::runtime_error&){rejected=true;}
-    require(rejected);
+    require(coveredAudioDuration(trim,requested,range.end())==requested);
+    require(coveredAudioDuration(trim,requested,range.end()+480)==requested);
+    require(coveredAudioDuration(trim,requested,range.first)==0);
 }

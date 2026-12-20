@@ -104,13 +104,25 @@ int main() try {
         require(original.getChildFile("short-audio").replaceWithText("short-audio"));
         require(service.generateVideo());
         wait(service,[&]{return !service.busy();});
-        require(service.takeCompleted()&&service.error().isEmpty()&&service.wasVideoTailTrimmed());
+        require(service.takeCompleted()&&service.error().isEmpty()&&service.savedWithIncompleteAudio()&&!service.savedWithoutAudio());
         require(service.lastFile().getSize()==4096);
         require(root.getChildFile("audio").getChildFile(service.lastFile().getFileNameWithoutExtension()+".wav").getSize()==4096);
         require(original.getChildFile("audio.wav").getSize()==4096);
         require(original.getChildFile("video.partial.mp4").getSize()==4096);
         require(original.getChildFile("alignment.txt").existsAsFile());
         require(original.deleteRecursively());
+    }
+    {
+        const auto external=root.getChildFile("video-only");require(external.createDirectory().wasOk());
+        require(external.getChildFile("video.partial.mp4").replaceWithText(juce::String::repeatedString("v",4096)));
+        require(external.getChildFile("alignment.txt").replaceWithText("0 20000000"));
+        WindowRecordingService recovery(root);require(recovery.resumeScreenSession(external));
+        require(recovery.generateVideo());
+        wait(recovery,[&]{return !recovery.busy();});
+        require(recovery.takeCompleted()&&recovery.error().isEmpty()&&recovery.savedWithoutAudio());
+        require(recovery.lastFile().getSize()==4096);
+        require(!root.getChildFile("audio").getChildFile(recovery.lastFile().getFileNameWithoutExtension()+".wav").exists());
+        require(external.getChildFile("video.partial.mp4").getSize()==4096);
     }
     {
         // A user-selected recovery directory is never recursively cleaned.

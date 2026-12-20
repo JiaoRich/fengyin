@@ -16,11 +16,11 @@ inline AudioSampleRange alignedAudioRange(std::int64_t trim, std::int64_t durati
         throw std::runtime_error("Invalid audio/video alignment");
     return {(trim*audioRate+second/2)/second, duration*audioRate/second};
 }
-inline std::int64_t coveredRecordingDuration(std::int64_t trim, std::int64_t duration,
-                                             std::int64_t recordedFrames) {
+inline std::int64_t coveredAudioDuration(std::int64_t trim, std::int64_t duration,
+                                        std::int64_t recordedFrames) {
     const auto range=alignedAudioRange(trim,duration);
     const auto available=recordedFrames-range.first;
-    if(available<=0 || range.count<=0)throw std::runtime_error("No audio covers the start of the recording");
+    if(available<=0 || range.count<=0)return 0;
     if(available>=range.count)return duration;
     // Use the first timestamp that maps back to exactly this many samples.
     return (available*second+audioRate-1)/audioRate;

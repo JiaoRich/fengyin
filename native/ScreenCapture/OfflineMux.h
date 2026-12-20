@@ -4,11 +4,26 @@
 #include <cstring>
 
 namespace fengyin::screen {
+inline void copyCapturedVideo(const std::filesystem::path& video,const std::filesystem::path& destination) {
+    ComPtr<IMFSourceReader> reader;
+    checked(MFCreateSourceReaderFromURL(video.c_str(),nullptr,&reader));
+    for(;;){
+        ComPtr<IMFSample> sample;DWORD flags=0;
+        checked(reader->ReadSample(MF_SOURCE_READER_FIRST_VIDEO_STREAM,0,nullptr,&flags,nullptr,&sample));
+        if(flags&MF_SOURCE_READERF_ERROR)throw std::runtime_error("No usable screen video");
+        if(sample)break;
+        if(flags&MF_SOURCE_READERF_ENDOFSTREAM)throw std::runtime_error("No usable screen video");
+    }
+    reader.Reset();
+    std::filesystem::copy_file(video,destination);
+}
 // Called only after capture ends. H264 is copied as compressed samples; only
 // PCM -> AAC is encoded here. Never remove source files on success or failure.
 inline void mux(const std::filesystem::path& video,const std::filesystem::path& wave,
-                const std::filesystem::path& destination,std::int64_t audioTrim,std::int64_t duration){
-    const auto range=alignedAudioRange(audioTrim,duration);
+                const std::filesystem::path& destination,std::int64_t audioTrim,std::int64_t duration,
+                std::int64_t audioDuration){
+    if(audioDuration>duration)throw std::runtime_error("Invalid audio/video alignment");
+    const auto range=alignedAudioRange(audioTrim,audioDuration);
     if(std::filesystem::exists(destination))throw std::runtime_error("Refusing to overwrite recording");
     ComPtr<IMFSourceReader> picture,sound;
     checked(MFCreateSourceReaderFromURL(video.c_str(),nullptr,&picture));
