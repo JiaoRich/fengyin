@@ -11,8 +11,8 @@ if ($hash -ne 'a541f47c9e097d8616e7642fc84790dfda4a8aa8a30f99564e328a28b0d8154a'
 $name = $setup[0].BaseName -replace '-1\.3\.1-Windows-x64$', ''
 $exe = Join-Path (Join-Path $env:ProgramFiles $name) 'FengYin.exe'
 $log = Join-Path $out.FullName 'installation.log'
-$args = "/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$log`""
-$process = Start-Process -FilePath $setup[0].FullName -ArgumentList $args -PassThru
+$setupArguments = "/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$log`""
+$process = Start-Process -FilePath $setup[0].FullName -ArgumentList $setupArguments -PassThru
 if (-not $process.WaitForExit(360000) -or $process.ExitCode -notin @(0, 3010) -or !(Test-Path -LiteralPath $exe)) {
     throw 'Build420 did not install successfully.'
 }

@@ -67,20 +67,34 @@ def choose_mode(app, label, index, expected, profile, dest):
     return until(f'native result after choosing {label}', outcome, 18)
 
 
-def test_eq(app, restore=False):
-    app.click(auto_id='mix-open')
-    for label, key, value in [('高音', '{END}', 12), ('中音', '{HOME}', -12), ('低音', '{END}', 12)]:
-        dial = app.control(label, role='Slider')
-        if not restore:
-            dial.set_focus()
-            send_keys(key)
-        until(f'{label} shows {value} dB',
-              lambda: app.control(label, role='Slider').iface_range_value.CurrentValue == value, 8)
+def test_eq(app, destination, restore=False):
+    from win32gui import GetForegroundWindow
+
+    main = max(app.desktop.windows(process=app.process.pid, visible_only=True),
+               key=lambda window: window.rectangle().width() * window.rectangle().height())
+    if GetForegroundWindow() != main.handle:
+        main.set_focus()
+    until('mix window has focus', lambda: GetForegroundWindow() == main.handle, 5)
+    app.control(auto_id='mix-open').click_input()
+    try:
+        app.control(auto_id='mix-close', timeout=5)
+    except AssertionError:
+        app.control(auto_id='mix-open').click_input()
+        app.control(auto_id='mix-close', timeout=8)
     if not restore:
-        preset = next(button for button in app.document().descendants(control_type='Button')
-                      if button.window_text().startswith('预设1，空'))
-        app.press(preset)
-    app.click(auto_id='mix-close')
+        app.control(auto_id='mix-reset').click_input()
+    for label, value in [('高音', 12), ('中音', -12), ('低音', 12)]:
+        if not restore:
+            direction = '提高' if value > 0 else '降低'
+            step = app.control(direction + label, timeout=8)
+            for _ in range(abs(value)):
+                app.press(step)
+        app.control(f'{label} {value:.1f} dB，点击归零', timeout=9)
+    if not restore:
+        app.click('预设1，空，点击保存当前参数')
+        app.control('预设1，已保存，点击调用', timeout=8)
+    ImageGrab.grab().save(destination / ('mix-after-restart.png' if restore else 'mix-saved.png'))
+    app.control(auto_id='mix-close').click_input()
 
 
 def test_recorder(app, directory, expect_audio):
@@ -132,7 +146,6 @@ def run(exe, dest):
             report['recommendedAgain'] = choose_mode(app, MODE_LABELS[1], 1, STANDARD, profile, dest)
             show_performance(app)
 
-            test_eq(app)
             metro = app.control(auto_id='metro-entry')
             width = metro.rectangle().width()
             metro.click_input()
@@ -147,6 +160,9 @@ def run(exe, dest):
             app.click(auto_id='metro-entry')
             app.control('停止', auto_id='metro-play').click_input()
             app.control('节拍器', auto_id='metro-entry')
+            app.control(auto_id='metro-close').click_input()
+            test_eq(app, dest)
+            report['mixerSetAndSaved'] = 'passed'
             app.close()
         finally:
             app.cleanup()
@@ -154,11 +170,13 @@ def run(exe, dest):
         app = ScoreAppWindow(exe, exe.parent)
         try:
             open_performance(app)
-            test_eq(app, restore=True)
             app.click('高级设置')
             app.control(str(recordings), role='Text')
-            report['restart'] = {'mixerPresetAndRecordingPath': 'passed'}
+            report['restart'] = {'recordingPath': 'passed'}
             report['restart']['rawChoice'] = choose_mode(app, MODE_LABELS[2], 2, RAW, profile, dest)
+            show_performance(app)
+            test_eq(app, dest, restore=True)
+            report['restart']['mixerPreset'] = 'passed'
             app.close()
         finally:
             app.cleanup()
