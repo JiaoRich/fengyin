@@ -2574,8 +2574,10 @@ void MainComponent::timerCallback()
             item->setProperty("relevant", true);
             const auto actualRole=role.role==fengyin::PerformanceTechnique::mute
                 ? fengyin::simpleOther(currentInstrumentKey.toStdString()) : role.role;
-            item->setProperty("pluginSupported", fengyin::simpleRoleSupported(currentInstrumentKey.toStdString(),role.role)
-                && pluginHost.hasIndependentTechniqueRoute(actualRole));
+            item->setProperty("pluginSupported", role.role == fengyin::PerformanceTechnique::vibrato
+                ? pluginHost.hasVibratoRoute()
+                : fengyin::simpleRoleSupported(currentInstrumentKey.toStdString(), role.role)
+                    && pluginHost.hasIndependentTechniqueRoute(actualRole));
             if (role.role == fengyin::PerformanceTechnique::growl && pluginHost.usesSwamBreathGrowl())
                 item->setProperty("presetBreathControl", true);
             item->setProperty("hardwareAvailable", true);

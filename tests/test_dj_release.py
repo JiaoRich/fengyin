@@ -43,7 +43,7 @@ class DjRelease(unittest.TestCase):
  def test_separate_identity_and_original_packages(self):
   catalog=(R/'native/Source/PublishedToneCatalog.h').read_text(encoding='utf-8')
   names=re.findall(r'\{ "((?!sf2-)[^"]+)",\s*"([^"]+)",\s*"([^"]+)"',catalog)
-  self.assertEqual(len(names),60)
+  self.assertEqual(len(names),61)
   rows=json.loads((R/'assets/tone-packages/release-144-audit.json').read_text(encoding='utf-8'))['tones']
   self.assertEqual([n[0] for n in names if not n[0].startswith('dj-source-')],[r['id'] for r in release_order(list(CURRENT.values())) if not r['id'].startswith('dj-source-')])
   changes={r['id']:r for r in json.loads((R/'assets/tone-packages/test-edition-audit.json').read_text(encoding='utf-8'))}

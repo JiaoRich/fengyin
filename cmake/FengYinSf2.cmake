@@ -108,7 +108,9 @@ if(BUILD_TESTING)
     add_dependencies(FengYinSf2LayerTests FengYinLayerFixture)
     add_test(NAME sf2_layer_pcm COMMAND FengYinSf2LayerTests "${CMAKE_BINARY_DIR}/sf2-layers.sf2")
     set_tests_properties(sf2_layer_pcm PROPERTIES LABELS fengyin)
-    add_test(NAME sf2_voice_pcm COMMAND FengYinSf2VoiceTests "${CMAKE_BINARY_DIR}/sf2-fixture.sf2" "${CMAKE_BINARY_DIR}/sf2-fast-attack.sf2")
+    add_test(NAME sf2_voice_pcm COMMAND FengYinSf2VoiceTests "${CMAKE_BINARY_DIR}/sf2-fixture.sf2"
+        "${CMAKE_BINARY_DIR}/sf2-fast-attack.sf2"
+        "${CMAKE_SOURCE_DIR}/assets/sf2/747986ecdfc068c1b9c5f66caf49fc36343e20bc92b969680bd0d1bf754357be.sf2")
     add_test(NAME sf2_production_host COMMAND FengYinDjHostTests --sf2
         "$<GENEX_EVAL:$<TARGET_PROPERTY:FengYinSF2_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>" "${CMAKE_BINARY_DIR}/sf2-fixture.sf2")
     set_tests_properties(sf2_production_host PROPERTIES TIMEOUT 120)

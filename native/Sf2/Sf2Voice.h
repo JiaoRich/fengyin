@@ -2,6 +2,7 @@
 #include <fluidsynth.h>
 #include "Sf2VelocityRegions.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <stdexcept>
@@ -11,6 +12,7 @@
 namespace fengyin::sf2
 {
 struct Preset { int bank = 0, program = 0; std::string name; };
+inline constexpr const char* factoryPanFluteHash = "747986ecdfc068c1b9c5f66caf49fc36343e20bc92b969680bd0d1bf754357be";
 
 // One synth, no audio/MIDI driver, sequencer, thread or built-in effects. Its
 // owner serialises configuration and rendering; all allocation happens before
@@ -18,7 +20,7 @@ struct Preset { int bank = 0, program = 0; std::string name; };
 class Voice final
 {
 public:
-    explicit Voice(double sampleRate)
+    explicit Voice(double sampleRate, bool usePanFluteLegato = false) : panFluteLegato(usePanFluteLegato)
     {
         if (!std::isfinite(sampleRate) || sampleRate < 8000 || sampleRate > 192000)
             throw std::runtime_error("Unsupported sample rate");
@@ -36,6 +38,12 @@ public:
         setting(fluid_settings_setint(settings.get(), "synth.dynamic-sample-loading", 0));
         synth.reset(new_fluid_synth(settings.get()));
         if (!synth) throw std::bad_alloc();
+        if (panFluteLegato) {
+            setting(fluid_synth_reset_basic_channel(synth.get(), -1));
+            setting(fluid_synth_set_basic_channel(synth.get(), 0, FLUID_CHANNEL_MODE_OMNIOFF_MONO, 1));
+            setting(fluid_synth_set_legato_mode(synth.get(), 0, FLUID_CHANNEL_LEGATO_MODE_MULTI_RETRIGGER));
+            releaseGrace = std::max(1, int(std::round(sampleRate * .008)));
+        }
         // Wind instruments sustain a phrase with CC11, not the velocity at
         // the instant a key is pressed. Remove only the engine's two default
         // amplitude modulators; SoundFont-authored modulators remain intact.
@@ -72,6 +80,7 @@ public:
     void reset(int bend = 2) noexcept
     {
         bendRange = bend;
+        latestKey = pendingRelease = -1; releaseRemaining = 0;
         previousVelocity = -1; repeatedVelocity = 0;
         fluid_synth_all_sounds_off(synth.get(), 0);
         fluid_synth_cc(synth.get(), 0, 121, 0);
@@ -101,16 +110,28 @@ public:
                     attack = repeatedVelocity >= 7 && targetBreath > 0.f
                         ? std::clamp(int(std::lround(targetBreath * 127.f)), 1, 127) : b;
                 }
+                if (panFluteLegato && (a == pendingRelease || targetBreath == 0.f)) releasePendingNote();
+                const auto connected = panFluteLegato && latestKey >= 0 && latestKey != a && targetBreath > 0.f;
+                // FluidSynth reuses voices within a sample's key range. A new
+                // sample zone still needs a voice, so identify its new voices
+                // and enter after the recorded breath transient.
+                std::array<unsigned int, 128> previousVoices;
+                const auto previousCount = connected ? currentVoiceIds(previousVoices) : 0;
                 fluid_synth_noteon(synth.get(), 0, a, attack);
-                softenNewNote(a);
+                if (panFluteLegato) {
+                    releasePendingNote();
+                    latestKey = a;
+                }
+                softenNewNote(a, connected, previousVoices.data(), previousCount);
             }
-            else fluid_synth_noteoff(synth.get(), 0, a);
-        } else if (kind == 0x80 && size == 3) fluid_synth_noteoff(synth.get(), 0, a);
+            else noteOff(a);
+        } else if (kind == 0x80 && size == 3) noteOff(a);
         else if (kind == 0xe0 && size == 3) fluid_synth_pitch_bend(synth.get(), 0, a | (b << 7));
         else if (kind == 0xb0 && size == 3) {
             // SF2 capability v1: expression and release only. Program/bank,
             // CC7, mod-wheel and unknown hardware CC cannot rewrite a preset.
             if (a == 11) {
+                if (b == 0) releasePendingNote();
                 const auto target = float(b) / 127.f;
                 if (target != targetBreath) {
                     targetBreath = target; breathRemaining = rampSamples;
@@ -120,13 +141,27 @@ public:
                 // continuous amplitude path replaces the default attenuation.
                 fluid_synth_cc(synth.get(), 0, a, b);
             }
-            else if (a == 64 || a == 120 || a == 123) fluid_synth_cc(synth.get(), 0, a, b);
+            else if (a == 64 || a == 120 || a == 123) {
+                if (a != 64 && panFluteLegato) {
+                    releasePendingNote();
+                    latestKey = -1;
+                }
+                fluid_synth_cc(synth.get(), 0, a, b);
+            }
             else if (a == 121) reset(bendRange);
         }
     }
     void render(float* left, float* right, int samples) noexcept
     {
-        fluid_synth_write_float(synth.get(), samples, left, 0, 1, right, 0, 1);
+        if (pendingRelease >= 0 && releaseRemaining <= samples) {
+            const auto remaining = releaseRemaining;
+            fluid_synth_write_float(synth.get(), remaining, left, 0, 1, right, 0, 1);
+            releasePendingNote();
+            fluid_synth_write_float(synth.get(), samples - remaining, left, remaining, 1, right, remaining, 1);
+        } else {
+            fluid_synth_write_float(synth.get(), samples, left, 0, 1, right, 0, 1);
+            if (pendingRelease >= 0) releaseRemaining -= samples;
+        }
         for (int i = 0; i < samples; ++i) {
             if (breathRemaining > 0) {
                 breath += breathStep;
@@ -157,6 +192,26 @@ public:
         fluid_synth_pitch_wheel_sens(synth.get(), 0, bendRange);
     }
 private:
+    void noteOff(int key) noexcept
+    {
+        if (panFluteLegato && key == latestKey && targetBreath > 0.f) {
+            // Some wind controllers send the old note-off a few milliseconds
+            // before the new note-on even though the player is still blowing.
+            pendingRelease = key; releaseRemaining = releaseGrace;
+            return;
+        }
+        fluid_synth_noteoff(synth.get(), 0, key);
+        if (key == latestKey) latestKey = -1;
+    }
+
+    void releasePendingNote() noexcept
+    {
+        if (pendingRelease < 0) return;
+        fluid_synth_noteoff(synth.get(), 0, pendingRelease);
+        if (pendingRelease == latestKey) latestKey = -1;
+        pendingRelease = -1; releaseRemaining = 0;
+    }
+
     void disableDefaultAttenuation(int source, int sourceKind)
     {
         auto* mod = new_fluid_mod();
@@ -168,17 +223,36 @@ private:
         delete_fluid_mod(mod);
         if (result != FLUID_OK) throw std::runtime_error("SF2 wind response setup failed");
     }
-    void softenNewNote(int key) noexcept
+    int currentVoiceIds(std::array<unsigned int, 128>& ids) noexcept
+    {
+        fluid_voice_t* voices[128]{};
+        fluid_synth_get_voicelist(synth.get(), voices, 128, -1);
+        int count = 0;
+        for (auto* voice : voices) {
+            if (!voice) break;
+            ids[static_cast<size_t>(count++)] = fluid_voice_get_id(voice);
+        }
+        return count;
+    }
+
+    void softenNewNote(int key, bool connected, const unsigned int* previous, int previousCount) noexcept
     {
         // Bounded stack storage, no allocation. Only voices started by this
         // note are on for this key: earlier same-key voices have noteoff set.
         // Do not restart the envelope or dip the mix of an existing legato note.
         fluid_voice_t* voices[128]{};
         fluid_synth_get_voicelist(synth.get(), voices, 128, -1);
-        constexpr float minimumAttackTimecents = -8358.941f; // 8 ms
+        const auto minimumAttackTimecents = !panFluteLegato ? -8358.941f // 8 ms
+            : connected ? -7160.0f : -6680.0f; // about 16 ms for zone changes, 21 ms for the first note
         for (auto* voice : voices) {
             if (!voice) break;
             if (fluid_voice_get_key(voice) != key || !fluid_voice_is_on(voice)) continue;
+            if (connected) {
+                if (std::find(previous, previous + previousCount, fluid_voice_get_id(voice)) != previous + previousCount) continue;
+                constexpr float panFluteTransientFrames = 2400.f; // 54 ms in the approved 44.1 kHz samples
+                fluid_voice_gen_set(voice, GEN_STARTADDROFS, fluid_voice_gen_get(voice, GEN_STARTADDROFS) + panFluteTransientFrames);
+                fluid_voice_update_param(voice, GEN_STARTADDROFS);
+            }
             if (fluid_voice_gen_get(voice, GEN_VOLENVATTACK) < minimumAttackTimecents) {
                 fluid_voice_gen_set(voice, GEN_VOLENVATTACK, minimumAttackTimecents);
                 fluid_voice_update_param(voice, GEN_VOLENVATTACK);
@@ -196,6 +270,8 @@ private:
     std::unique_ptr<fluid_synth_t, SynthDeleter> synth;
     std::set<int> layeredPresets;
     bool velocityRegions = false;
+    const bool panFluteLegato;
+    int latestKey = -1, pendingRelease = -1, releaseRemaining = 0, releaseGrace = 0;
     int previousVelocity = -1, repeatedVelocity = 0;
     int soundfont = -1;
     int bendRange = 2;

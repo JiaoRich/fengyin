@@ -44,7 +44,7 @@ if (@($proR204).Count -ne 1) { throw 'Expected exactly one installed Pro-R 2.04 
 $env:FENGYIN_KEYSPACE_VST3 = (Get-Content -LiteralPath 'keyspace-install-test/installed.json' -Raw | ConvertFrom-Json).plugin
 & ./build-windows/Release/FengYinDjHostTests.exe --reverb-plugin $proR204 $evidence
 if ($LASTEXITCODE -ne 0) { throw 'Real Pro-R 2.04 preset and audio regression failed.' }
-$results = Get-Content -LiteralPath (Join-Path $evidence 'all-69-reverb.json') -Raw | ConvertFrom-Json
+$results = Get-Content -LiteralPath (Join-Path $evidence 'all-70-reverb.json') -Raw | ConvertFrom-Json
 $verified = @($results | Where-Object { $_.effect -eq 'Pro-R 2' -and $_.installedVersion -match '^2\.(04|0\.4(\.\d+)?)$' })
-if ($verified.Count -ne 63) { throw 'Expected 63 presets verified with the scanned Pro-R 2.04 runtime.' }
+if ($verified.Count -ne 65) { throw 'Expected 65 presets verified with the scanned Pro-R 2.04 runtime.' }
 Write-Host "Verified $($verified.Count) factory presets with scanned Pro-R 2 version $($verified[0].installedVersion)."

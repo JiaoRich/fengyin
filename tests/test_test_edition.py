@@ -36,7 +36,7 @@ class TestEdition(unittest.TestCase):
  def test_names_voice_and_identity(self):
   catalog=(R/'native/Source/PublishedToneCatalog.h').read_text(encoding='utf-8')
   names=re.findall(r'\{ "(dj-source-\d+)", "([^"]+)"',catalog)
-  self.assertEqual(len(names),16);app=(R/'prototype/app.js').read_text(encoding='utf-8')
+  self.assertEqual(len(names),17);app=(R/'prototype/app.js').read_text(encoding='utf-8')
   v=json.loads((R/'prototype/voice-catalog.js').read_text(encoding='utf-8').split('=',1)[1].strip().rstrip(';'))
   voices={i['id']:i for i in v['items']}
   for ident,name in names:
@@ -46,7 +46,7 @@ class TestEdition(unittest.TestCase):
    self.assertEqual(voices[voice]['voice'],'x6_lingyuyan_pro')
    # Old clips remain for historical prompts; the current card now gets its
    # own rerecorded exact-name announcement, checked as a complete batch in 149.
-   current_voice='TONE_149_'+ident.replace('-','_').upper()
+   current_voice=voice if ident=='dj-source-08' else 'TONE_149_'+ident.replace('-','_').upper()
    self.assertRegex(app,re.escape('"'+ident+'"')+r':\s*\{[^}]*'+re.escape('"'+current_voice+'"'))
    with wave.open(str(R/'assets/voice'/f'{voice}.wav')) as w:
     self.assertEqual(w.getframerate(),24000);self.assertEqual(w.getnchannels(),1);self.assertGreater(w.getnframes(),12000)

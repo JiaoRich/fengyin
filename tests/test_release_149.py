@@ -1,6 +1,7 @@
 """Protect exact approved tuning and installed SF2 resource identities."""
 import hashlib,importlib.util,json,re,struct,unittest,wave,zipfile
 from release120_fidelity import legacy_sha, release_order
+from test_release_140 import ASSET_OVERRIDES, URBAN
 from pathlib import Path
 import xml.etree.ElementTree as E
 R=Path(__file__).resolve().parents[1]
@@ -24,8 +25,10 @@ class Release149(unittest.TestCase):
 
  def test_complete_catalogue_and_59_untouched_packages(self):
   actual=re.findall(r'\{ "([^"]+)", "([^"]+)", "[^"]+", "[^"]+", PublishedToneKind::\w+, "([^"]+)"',(R/'native/Source/PublishedToneCatalog.h').read_text(encoding='utf-8'))
-  self.assertEqual(len(actual),69);self.assertEqual(actual,[(r['id'],r['name'].lstrip('#'),r['asset']) for r in release_order(audit['rows'])])
-  self.assertEqual(len({i for i,_,_ in actual}),69)
+  expected=[(r['id'],r['name'].lstrip('#'),ASSET_OVERRIDES.get(r['id'],r['asset'])) for r in release_order(audit['rows'])]
+  expected.insert(next(i for i,t in enumerate(expected) if t[0]=='dj-source-07')+1,URBAN)
+  self.assertEqual(actual,expected)
+  self.assertEqual(len({i for i,_,_ in actual}),70)
   for row in audit['rows']:
    data=(R/'assets/tone-packages'/row['asset']).read_bytes();self.assertEqual(legacy_sha(data),row['sha256'])
    if not row['id'].startswith('sf2-') and row['id']!='kontakt-kensa':self.assertEqual(row['sha256'],row['baseSha256'])

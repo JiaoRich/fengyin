@@ -147,8 +147,8 @@ void testPerformanceReverbPlugin(const juce::String& path,const juce::String& ou
         }
         assert(targets==1);
     }
-    assert(fabCount==63 && keyCount==6 && results.size()==69);
-    assert(out.getChildFile("all-69-reverb.json").replaceWithText(juce::JSON::toString(juce::var(results))));
+    assert(fabCount==65 && keyCount==5 && results.size()==70);
+    assert(out.getChildFile("all-70-reverb.json").replaceWithText(juce::JSON::toString(juce::var(results))));
     keyPlugin->releaseResources();
     p->releaseResources();
     testActualReverbHost(description,roundtrip);

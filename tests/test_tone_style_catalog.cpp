@@ -99,7 +99,7 @@ int main()
         std::cout<<"DSP first RMS="<<first<<" second RMS="<<second<<" ratio="<<ratio<<"\n";
         assert(std::isfinite(ratio) && ratio>.8 && ratio<1.25);
     }
-    static_assert(fengyin::publishedToneCatalog.size() == 69);
+    static_assert(fengyin::publishedToneCatalog.size() == 70);
     constexpr auto catalog = [] {
         std::array<fengyin::PublishedToneDefinition,44> original{};size_t index=0;
         for(const auto& row:fengyin::publishedToneCatalog)if(!row.id.starts_with("dj-source-")&&!row.id.starts_with("sf2-"))original[index++]=row;

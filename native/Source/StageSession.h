@@ -73,6 +73,7 @@ public:
     void pitchBendChanged(float,double) noexcept override;
     void channelPressureChanged(int,double) noexcept override;
     void techniqueChanged(PerformanceTechnique,float) noexcept override;
+    bool hasVibratoRoute() const noexcept override { return active(); } // Each playing layer checks its own route.
     void automaticVibratoChanged(float,float) noexcept override;
     void resetPerformance() noexcept override;
     void allSoundOff(double) noexcept override {resetPerformance();}
@@ -88,6 +89,7 @@ private:
     std::atomic<uint32_t> epoch{1};
     std::atomic<float> mix{.2f};
     float breath=0, bend=0, vibratoInput=0, vibratoFade=0;
+    bool automaticVibrato = false;
     int pressure=0;
     std::array<float,size_t(PerformanceTechnique::count)> techniques{};
 };

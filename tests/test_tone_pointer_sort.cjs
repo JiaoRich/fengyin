@@ -23,7 +23,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
  const cards=page.locator('#preset-grid [data-card-key]');
  const order=()=>cards.evaluateAll(ns=>ns.map(n=>n.dataset.cardKey));
  const original=await order();
- assert.equal(original.length,69);
+ assert.equal(original.length,70);
  const cdp=await page.context().newCDPSession(page);
  for(const method of ['touch','mouse']){
   const previous=await order();
@@ -43,6 +43,6 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   const saved=await order();
   await page.reload();await setup();await library.click();assert.deepEqual(await order(),saved);
  }
- assert.deepEqual(errors,[]);console.log('69 cards: touch and mouse reorder, placeholder and reload passed');
+ assert.deepEqual(errors,[]);console.log('70 cards: touch and mouse reorder, placeholder and reload passed');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

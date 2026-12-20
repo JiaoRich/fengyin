@@ -126,6 +126,7 @@ public:
     bool usesDjSource() const noexcept { return djSourceActive.load(); }
     void attachTo(juce::AudioDeviceManager& deviceManager);
     void detach();
+    bool hasVibratoRoute() const noexcept override { return hasIndependentTechniqueRoute(PerformanceTechnique::vibrato); }
     [[nodiscard]] bool hasIndependentTechniqueRoute(PerformanceTechnique technique) const noexcept
     {
         if (sf2Mode.load()) return false; // capabilities are explicit, never guessed from a bank

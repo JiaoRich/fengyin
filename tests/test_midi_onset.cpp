@@ -72,6 +72,8 @@ struct Sink : fengyin::MidiPerformanceSink {
     struct Event { char type; float value; double time; };
     std::vector<Event> events;
     std::vector<int> onNotes, offNotes;
+    bool vibratoRoute = false;
+    bool hasVibratoRoute() const noexcept override { return vibratoRoute; }
     void noteOn(int n, float v, double t) noexcept override { onNotes.push_back(n); events.push_back({'N',v,t}); }
     void noteOff(int n, double t) noexcept override { offNotes.push_back(n); events.push_back({'O',0,t}); }
     void breathChanged(float v, double t) noexcept override { events.push_back({'B',v,t}); }
@@ -984,6 +986,20 @@ int main() {
         cc(0,45.2+mode);service.tickTechniqueAutomation();assert(sink.events.back().value==0);
     }
     assert(fengyin::simpleGrowl("alto-sax") && !fengyin::simpleGrowl("soprano-sax"));
+    // A verified sampler/secondary layer still receives the global automatic
+    // envelope when the selected instrument family has no static role entry.
+    service.setTechniqueContext("container:kong-v3:winds");
+    note(70,80,49);cc(127,49.1);
+    fengyin::MidiInputServiceTestAccess::elapsed(service,2000);
+    sink.events.clear();
+    service.tickTechniqueAutomation(); assert(sink.events.empty());
+    sink.vibratoRoute = true;
+    service.tickTechniqueAutomation(); assert(sink.events.back().type=='T' && sink.events.back().value==1);
+    mapping.mode=fengyin::TechniqueControlMode::off;
+    service.setTechniqueMappings({mapping});
+    sink.events.clear();
+    service.tickTechniqueAutomation(); assert(sink.events.empty());
+    sink.vibratoRoute = false;
     assert(fengyin::simpleOther("kong-pipa")==fengyin::PerformanceTechnique::flutter);
     assert(fengyin::simpleOther("violin")==fengyin::PerformanceTechnique::tremolo);
     assert(fengyin::simpleOther("cello")==fengyin::PerformanceTechnique::tremolo);

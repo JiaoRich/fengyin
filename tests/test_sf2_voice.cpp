@@ -4,7 +4,7 @@
 
 int main(int argc, char** argv)
 {
-    if (argc != 2 && argc != 3) return 2;
+    if (argc < 2 || argc > 4) return 2;
     int failures = 0;
     auto check = [&](bool ok, const char* reason) { if (!ok) { ++failures; std::cerr << reason << '\n'; } };
     for (double rate : {44100., 48000., 96000.}) for (int block : {64, 128, 480, 512})
@@ -80,7 +80,7 @@ int main(int argc, char** argv)
         send(0xb0,11,1); check(level()>0,"Deepest dynamics still has no positive threshold");
         send(0xb0,11,0);check(level()==0,"Deepest dynamics reaches exact zero");
     }
-    if (argc == 3) for (double rate : {44100.,48000.,96000.}) {
+    if (argc >= 3) for (double rate : {44100.,48000.,96000.}) {
         fengyin::sf2::Voice v(rate);v.load(argv[2]);check(v.select(0,0),"Fast attack fixture");
         auto send=[&](int s,int a,int b){unsigned char d[]{(unsigned char)s,(unsigned char)a,(unsigned char)b};v.midi(d,3);};
         std::vector<float> l(size_t(rate/10)),r(l.size());
@@ -93,6 +93,42 @@ int main(int argc, char** argv)
         // A new legato note does not reapply a phrase-wide attack to the old voice.
         send(0x90,71,100);v.render(l.data(),r.data(),int(l.size()));
         check(rms(0,int(rate*.002))>steady*.5,"Legato does not dip the existing voice");
+    }
+    if (argc == 4) for (const double rate : {44100., 48000., 96000.}) {
+        const auto continuity = [&](bool legato) {
+            fengyin::sf2::Voice flute(rate, legato);
+            const auto presets = flute.load(argv[3]);
+            check(presets.size() == 1 && flute.select(0, 75), "Original factory pan flute loads");
+            const auto send = [&](unsigned char status, unsigned char a, unsigned char b) {
+                const unsigned char msg[]{status,a,b}; flute.midi(msg,3);
+            };
+            const auto level = [&](double seconds) {
+                double power = 0; const auto count = int(rate * seconds);
+                std::array<float,128> left{}, right{};
+                for (int i = 0; i < count; i += int(left.size())) {
+                    const int frames = std::min(int(left.size()),count-i);
+                    flute.render(left.data(),right.data(),frames);
+                    for (int j = 0; j < frames; ++j) power += double(left[j])*left[j];
+                }
+                return std::sqrt(power / count);
+            };
+            send(0xb0,11,100); send(0x90,64,90);
+            check(level(.2) > .001, "Pan flute first note sounds");
+            send(0x80,64,0); level(.002); send(0x90,65,90);
+            level(.025); const auto withinZone = level(.035);
+            level(.14); send(0x90,72,90); send(0x80,65,0);
+            check(level(.16) > .001, "Pan flute still sounds across sample zones");
+            send(0xb0,11,0); send(0x80,72,0); level(.015);
+            check(level(.04) == 0, "Breath release silences pan flute");
+            send(0xb0,11,100); send(0x90,64,90);
+            check(level(.2) > .001, "Next pan flute phrase sounds after release");
+            send(0x80,64,0); send(0xb0,120,0); level(.015);
+            check(level(.04) == 0, "Stop clears pan flute voices and pending release");
+            return withinZone;
+        };
+        const auto original = continuity(false), connected = continuity(true);
+        std::cout << "Factory pan flute " << rate << " Hz finger change RMS " << original << " -> " << connected << '\n';
+        check(connected > original * 2, "Pan flute retains the sustained body across a finger change");
     }
     std::cout << "SF2 PCM tests failures=" << failures << '\n';
     return failures ? 1 : 0;

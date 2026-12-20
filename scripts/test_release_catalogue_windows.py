@@ -126,7 +126,7 @@ def decode_artwork(profile):
               }
               return rows.length;
             }""")
-            assert result == 69
+            assert result == 70
             return result
         finally:
             browser.close()

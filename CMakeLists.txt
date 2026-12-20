@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(FengYin VERSION 1.3.1 LANGUAGES C CXX)
+project(FengYin VERSION 1.4.0 LANGUAGES C CXX)
 option(FENGYIN_ARCHIVED_VIDEO_RECORDING "Build archived video-recording diagnostics, never for release" OFF)
 add_compile_definitions(FENGYIN_RELEASE_VERSION="${PROJECT_VERSION}")
 
@@ -100,6 +100,7 @@ juce_add_binary_data(FengYinWebAssets SOURCES
     assets/tone-packages/dj-source-05.fytonepack
     assets/tone-packages/dj-source-06.fytonepack
     assets/tone-packages/dj-source-07.fytonepack
+    assets/tone-packages/tone140-dj-source-08.fytonepack
     assets/tone-packages/dj-source-10.fytonepack
     assets/tone-packages/dj-source-13.fytonepack
     assets/tone-packages/dj-source-14.fytonepack
@@ -108,7 +109,7 @@ juce_add_binary_data(FengYinWebAssets SOURCES
     assets/tone-packages/dj-source-18.fytonepack
     assets/tone-packages/dj-source-19.fytonepack
     assets/tone-packages/dj-source-20.fytonepack
-    assets/tone-packages/dj-source-27.fytonepack
+    assets/tone-packages/tone140-dj-source-27.fytonepack
     assets/tone-packages/dj-source-28.fytonepack
     assets/tone-packages/dj-source-35.fytonepack
     assets/tone-packages/soprano-kenny.fytonepack
@@ -124,9 +125,9 @@ juce_add_binary_data(FengYinWebAssets SOURCES
     assets/tone-packages/tenor-air-pocket.fytonepack
     assets/tone-packages/tone137-tenor-silky.fytonepack
     assets/tone-packages/tenor-breath-growl.fytonepack
-    assets/tone-packages/trumpet.fytonepack
-    assets/tone-packages/tone137-trumpet-2.fytonepack
-    assets/tone-packages/piccolo-trumpet.fytonepack
+    assets/tone-packages/tone140-trumpet.fytonepack
+    assets/tone-packages/tone140-tone137-trumpet-2.fytonepack
+    assets/tone-packages/tone140-piccolo-trumpet.fytonepack
     assets/tone-packages/alto-trombone.fytonepack
     assets/tone-packages/bass-trombone.fytonepack
     assets/tone-packages/flute.fytonepack
@@ -135,7 +136,7 @@ juce_add_binary_data(FengYinWebAssets SOURCES
     assets/tone-packages/tone137-kong-clarinet-2.fytonepack
     assets/tone-packages/oboe.fytonepack
     assets/tone-packages/tone137-kong-oboe-2.fytonepack
-    assets/tone-packages/violin-soft.fytonepack
+    assets/tone-packages/tone140-violin-soft.fytonepack
     assets/tone-packages/tone137-kong-violin-2.fytonepack
     assets/tone-packages/cello.fytonepack
     assets/tone-packages/folk-erhu.fytonepack
@@ -154,7 +155,7 @@ juce_add_binary_data(FengYinWebAssets SOURCES
     assets/tone-packages/tone137-kong-dongxiao.fytonepack
     assets/tone-packages/folk-bangdi.fytonepack
     assets/tone-packages/folk-jinghu.fytonepack
-    assets/tone-packages/kontakt-kensa.fytonepack
+    assets/tone-packages/tone140-kontakt-kensa.fytonepack
     assets/tone-packages/sf2-trombone.fytonepack
     assets/tone-packages/sf2-whistle.fytonepack
     assets/tone-packages/sf2-panflute.fytonepack

@@ -197,7 +197,7 @@ void Processor::run()
            #endif
             if(cancelled())continue;
             auto candidate = std::make_unique<Candidate>();
-            candidate->voice = std::make_unique<Voice>(r.rate);
+            candidate->voice = std::make_unique<Voice>(r.rate, hash == factoryPanFluteHash);
             candidate->voice->load(resourceFile(hash).getFullPathName().toStdString());
             if (!candidate->voice->select(r.state.bank, r.state.program, r.state.bend)) throw std::runtime_error("SF2 预设已不存在");
             candidate->state = r.state; candidate->state.error.clear(); candidate->presets=report["presets"]; candidate->generation = r.generation; candidate->rate = r.rate;

@@ -100,7 +100,7 @@ void StageSession::selectLocked(int next)
         layer.host.resetPerformance();
         layer.host.breathChanged(breath);layer.host.pitchBendChanged(bend);layer.host.channelPressureChanged(pressure);
         for(size_t i=0;i<techniques.size();++i) if(techniques[i]!=0)layer.host.techniqueChanged(PerformanceTechnique(i),techniques[i]);
-        layer.host.automaticVibratoChanged(vibratoInput,vibratoFade);
+        if (automaticVibrato) layer.host.automaticVibratoChanged(vibratoInput, vibratoFade);
     });
 }
 void StageSession::select(int n) {const juce::SpinLock::ScopedLockType lock(input);selectLocked(n);}
@@ -148,12 +148,28 @@ void StageSession::noteOff(int note,double time) noexcept
 void StageSession::breathChanged(float v,double t) noexcept {const juce::SpinLock::ScopedLockType l(input);breath=v;eachLocked([=](StageLayer& x){x.host.breathChanged(v,t);});}
 void StageSession::pitchBendChanged(float v,double t) noexcept {const juce::SpinLock::ScopedLockType l(input);bend=v;eachLocked([=](StageLayer& x){x.host.pitchBendChanged(v,t);});}
 void StageSession::channelPressureChanged(int v,double t) noexcept {const juce::SpinLock::ScopedLockType l(input);pressure=v;eachLocked([=](StageLayer& x){x.host.channelPressureChanged(v,t);});}
-void StageSession::techniqueChanged(PerformanceTechnique k,float v) noexcept {const juce::SpinLock::ScopedLockType l(input);if(size_t(k)>=techniques.size())return;techniques[size_t(k)]=v;eachLocked([=](StageLayer& x){x.host.techniqueChanged(k,v);});}
-void StageSession::automaticVibratoChanged(float v,float f) noexcept {const juce::SpinLock::ScopedLockType l(input);vibratoInput=v;vibratoFade=f;eachLocked([=](StageLayer& x){x.host.automaticVibratoChanged(v,f);});}
+void StageSession::techniqueChanged(PerformanceTechnique role, float value) noexcept
+{
+    const juce::SpinLock::ScopedLockType lock(input);
+    if (size_t(role) >= techniques.size()) return;
+    if (role == PerformanceTechnique::vibrato) automaticVibrato = false;
+    techniques[size_t(role)] = value;
+    eachLocked([=](StageLayer& layer) { layer.host.techniqueChanged(role, value); });
+}
+
+void StageSession::automaticVibratoChanged(float inputValue, float fade) noexcept
+{
+    const juce::SpinLock::ScopedLockType lock(input);
+    techniques[size_t(PerformanceTechnique::vibrato)] = 0.f;
+    automaticVibrato = true;
+    vibratoInput = inputValue;
+    vibratoFade = fade;
+    eachLocked([=](StageLayer& layer) { layer.host.automaticVibratoChanged(inputValue, fade); });
+}
 void StageSession::resetPerformance() noexcept
 {
     const juce::SpinLock::ScopedLockType l(input);
-    breath=bend=vibratoInput=vibratoFade=0;pressure=0;techniques.fill(0);
+    breath=bend=vibratoInput=vibratoFade=0;pressure=0;techniques.fill(0);automaticVibrato=false;
     eachLocked([](StageLayer& x){x.host.resetPerformance();x.sounding.fill(-1);});epoch.fetch_add(1);
 }
 bool StageSession::render(float* const* out,int channels,int samples,const juce::AudioIODeviceCallbackContext& context) noexcept

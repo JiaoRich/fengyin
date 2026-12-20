@@ -800,7 +800,8 @@ void MidiInputService::setTechniqueContext(const juce::String& instrumentFamily)
         const juce::SpinLock::ScopedLockType lock(techniqueLock);
         if (auto* sink=performanceSink.load(std::memory_order_acquire))
             for (const auto& mapping:techniqueMappings)
-                if (simpleRoleSupported(techniqueContext.toRawUTF8(),mapping.technique))
+                if (simpleRoleSupported(techniqueContext.toRawUTF8(),mapping.technique)
+                    || (mapping.technique == PerformanceTechnique::vibrato && sink->hasVibratoRoute()))
                     sink->techniqueChanged(targetForRole(mapping.technique),0.0f);
         techniqueContext = next;
         if (isEwiSolo()) refreshEwiSoloGlideGate();
@@ -1095,8 +1096,9 @@ bool MidiInputService::handleTechniqueMessage(const juce::MidiMessage& message, 
     if (ewiSoloConnected) dispatchEwiSoloGlideState();
     for (const auto& mapping : techniqueMappings)
     {
-        if (!simpleRoleSupported(techniqueContext.toRawUTF8(), mapping.technique)
-            || mapping.mode != TechniqueControlMode::hardware) continue;
+        if (mapping.mode != TechniqueControlMode::hardware) continue;
+        const bool routedVibrato = mapping.technique == PerformanceTechnique::vibrato && sink && sink->hasVibratoRoute();
+        if (!routedVibrato && !simpleRoleSupported(techniqueContext.toRawUTF8(), mapping.technique)) continue;
         if (mapping.sourceType != sourceType || (sourceType == TechniqueSourceType::controller && mapping.sourceNumber != sourceNumber)
             || (sourceType == TechniqueSourceType::note && mapping.sourceNumber != sourceNumber))
             continue;
@@ -1413,8 +1415,9 @@ void MidiInputService::tickTechniqueAutomation()
     const auto key = techniqueContext.toRawUTF8();
     for (const auto& mapping : techniqueMappings)
     {
-        if (!simpleRoleSupported(key, mapping.technique)) continue;
         if (mapping.mode != TechniqueControlMode::breath && mapping.mode != TechniqueControlMode::automatic) continue;
+        const bool routedVibrato = mapping.technique == PerformanceTechnique::vibrato && sink->hasVibratoRoute();
+        if (!routedVibrato && !simpleRoleSupported(key, mapping.technique)) continue;
         const auto b = breath.load(std::memory_order_relaxed);
         const bool playing = lastNote.load(std::memory_order_relaxed) >= 0 && b > 0.0f;
         if (mapping.technique == PerformanceTechnique::vibrato)

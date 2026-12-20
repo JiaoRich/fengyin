@@ -580,6 +580,11 @@ window.FENGYIN_TONE_MEDIA = {
     "artwork": "instrument_alto_sax.png",
     "voiceId": "TONE_149_DJ_SOURCE_07"
   },
+  "dj-source-08": {
+    "name": "都市中萨",
+    "artwork": "instrument_alto_sax.png",
+    "voiceId": "TONE_TEST_08"
+  },
   "tenor-mellow": {
     "name": "醇厚次中萨",
     "artwork": "instrument_tenor_sax.png",
@@ -3352,7 +3357,7 @@ nativeEvent('webReady',{videoSession:videoWebSession});
 renderSmartAdapter({});
 renderTechniqueMappings();
 clearInstrumentArtwork();
-$('.prototype-note').textContent = '风吟 1.3.1 · 本地运行，不会上传个人资料。';
+$('.prototype-note').textContent = '风吟 1.4.0 · 本地运行，不会上传个人资料。';
 if (!window.__JUCE__?.backend?.emitEvent) {
   availableInstruments = [
     {name:'SWAM Violin',label:'SWAM Violin',chineseName:'小提琴',instrumentKey:'violin',brand:'swam',isSwam:true},

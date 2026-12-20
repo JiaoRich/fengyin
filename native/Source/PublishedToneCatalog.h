@@ -30,8 +30,8 @@ struct PublishedToneDefinition
 
 // The release catalogue is deliberately explicit. Installing another plug-in
 // must never make an unreviewed tone appear in the customer-facing library.
-inline constexpr std::array<PublishedToneDefinition, 69> publishedToneCatalog {{
-    { "kontakt-kensa", "肯萨", "kontakt-kensa", "release", PublishedToneKind::kontaktPackage, "kontakt-kensa.fytonepack" },
+inline constexpr std::array<PublishedToneDefinition, 70> publishedToneCatalog {{
+    { "kontakt-kensa", "肯萨", "kontakt-kensa", "release", PublishedToneKind::kontaktPackage, "tone140-kontakt-kensa.fytonepack" },
     { "soprano-kenny", "原声高萨", "soprano-sax", "kenny", PublishedToneKind::swamPackage, "soprano-kenny.fytonepack" },
     { "soprano-pop", "明亮高萨", "soprano-sax", "pop-high", PublishedToneKind::swamPackage, "soprano-pop.fytonepack" },
     { "dj-source-02", "清韵高萨", "soprano-sax", "dj-source", PublishedToneKind::swamPackage, "dj-source-02.fytonepack" },
@@ -45,6 +45,7 @@ inline constexpr std::array<PublishedToneDefinition, 69> publishedToneCatalog {{
     { "dj-source-05", "明亮中萨", "alto-sax", "dj-source", PublishedToneKind::swamPackage, "dj-source-05.fytonepack" },
     { "dj-source-06", "温润中萨", "alto-sax", "dj-source", PublishedToneKind::swamPackage, "dj-source-06.fytonepack" },
     { "dj-source-07", "丝滑中萨", "alto-sax", "dj-source", PublishedToneKind::swamPackage, "dj-source-07.fytonepack" },
+    { "dj-source-08", "都市中萨", "alto-sax", "dj-source", PublishedToneKind::swamPackage, "tone140-dj-source-08.fytonepack" },
     { "tenor-mellow", "醇厚次中萨", "tenor-sax", "mellow", PublishedToneKind::swamPackage, "tenor-mellow.fytonepack" },
     { "tenor-warm", "温暖次中萨", "tenor-sax", "warm", PublishedToneKind::swamPackage, "tenor-warm.fytonepack" },
     { "tenor-silky", "浪漫次中萨", "tenor-sax", "release", PublishedToneKind::swamPackage, "tone137-tenor-silky.fytonepack" },
@@ -58,9 +59,9 @@ inline constexpr std::array<PublishedToneDefinition, 69> publishedToneCatalog {{
     { "dj-source-18", "浓郁气包次中萨", "tenor-sax", "dj-source", PublishedToneKind::swamPackage, "dj-source-18.fytonepack" },
     { "dj-source-19", "浑厚低萨", "baritone-sax", "dj-source", PublishedToneKind::swamPackage, "dj-source-19.fytonepack" },
     { "dj-source-20", "丝滑低萨", "baritone-sax", "dj-source", PublishedToneKind::swamPackage, "dj-source-20.fytonepack" },
-    { "trumpet", "小号1", "trumpet", "natural", PublishedToneKind::swamPackage, "trumpet.fytonepack" },
-    { "trumpet-2", "小号2", "trumpet", "release", PublishedToneKind::swamPackage, "tone137-trumpet-2.fytonepack" },
-    { "piccolo-trumpet", "高音小号", "piccolo-trumpet", "natural", PublishedToneKind::swamPackage, "piccolo-trumpet.fytonepack" },
+    { "trumpet", "小号1", "trumpet", "natural", PublishedToneKind::swamPackage, "tone140-trumpet.fytonepack" },
+    { "trumpet-2", "小号2", "trumpet", "release", PublishedToneKind::swamPackage, "tone140-tone137-trumpet-2.fytonepack" },
+    { "piccolo-trumpet", "高音小号", "piccolo-trumpet", "natural", PublishedToneKind::swamPackage, "tone140-piccolo-trumpet.fytonepack" },
     { "alto-trombone", "中音长号", "alto-trombone", "natural", PublishedToneKind::swamPackage, "alto-trombone.fytonepack" },
     { "bass-trombone", "低音长号", "bass-trombone", "natural", PublishedToneKind::swamPackage, "bass-trombone.fytonepack" },
     { "sf2-trombone", "长号2", "sf2-engine", "release", PublishedToneKind::sf2Package, "sf2-trombone.fytonepack" },
@@ -79,9 +80,9 @@ inline constexpr std::array<PublishedToneDefinition, 69> publishedToneCatalog {{
     { "kong-clarinet-2", "单簧管2", "container:kong-v3:khka_woodwinds", "release", PublishedToneKind::kongPackage, "tone137-kong-clarinet-2.fytonepack" },
     { "oboe", "双簧管1", "oboe", "natural", PublishedToneKind::swamPackage, "oboe.fytonepack" },
     { "kong-oboe-2", "双簧管2", "container:kong-v3:khka_woodwinds", "release", PublishedToneKind::kongPackage, "tone137-kong-oboe-2.fytonepack" },
-    { "violin-soft", "小提琴1", "violin", "natural", PublishedToneKind::swamPackage, "violin-soft.fytonepack" },
+    { "violin-soft", "小提琴1", "violin", "natural", PublishedToneKind::swamPackage, "tone140-violin-soft.fytonepack" },
     { "kong-violin-2", "小提琴2", "container:kong-v3:khka_strings", "release", PublishedToneKind::kongPackage, "tone137-kong-violin-2.fytonepack" },
-    { "dj-source-27", "小提琴3", "violin", "dj-source", PublishedToneKind::swamPackage, "dj-source-27.fytonepack" },
+    { "dj-source-27", "小提琴3", "violin", "dj-source", PublishedToneKind::swamPackage, "tone140-dj-source-27.fytonepack" },
     { "cello", "大提琴1", "cello", "natural", PublishedToneKind::swamPackage, "cello.fytonepack" },
     { "dj-source-28", "大提琴2", "cello", "dj-source", PublishedToneKind::swamPackage, "dj-source-28.fytonepack" },
     { "sf2-accordion", "手风琴", "sf2-engine", "release", PublishedToneKind::sf2Package, "sf2-accordion.fytonepack" },
