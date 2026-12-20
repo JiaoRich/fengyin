@@ -590,7 +590,7 @@ jobs:
           path: diagnostic/FengYin-Crash-Capture.zip
   external-reverb-installer-check:
     if: ${{ inputs.external_reverb_installer_run != '' }}
-    runs-on: windows-2022
+    runs-on: windows-2025
     timeout-minutes: 25
     permissions:
       contents: read
