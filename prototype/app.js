@@ -4908,10 +4908,11 @@ function mountPerformanceMixer(){
   panel.id = 'mix-card';
   panel.hidden = true;
   panel.setAttribute('aria-labelledby','mix-title');
+  const eqLimitDb = 12;
   const controlSpecs = [
-    { key:'high', frequency:'8 kHz', label:'高音', min:-6, max:6, step:1, initial:0 },
-    { key:'mid', frequency:'2 kHz', label:'中音', min:-6, max:6, step:1, initial:0 },
-    { key:'low', frequency:'150 Hz', label:'低音', min:-6, max:6, step:1, initial:0 },
+    { key:'high', frequency:'8 kHz', label:'高音', min:-eqLimitDb, max:eqLimitDb, step:1, initial:0 },
+    { key:'mid', frequency:'2 kHz', label:'中音', min:-eqLimitDb, max:eqLimitDb, step:1, initial:0 },
+    { key:'low', frequency:'150 Hz', label:'低音', min:-eqLimitDb, max:eqLimitDb, step:1, initial:0 },
     { key:'reverb', label:'混响', min:0, max:100, step:1, initial:20 },
   ];
   const tile = ({key,label,min,max,frequency=''})=>`<div class="mix-control" data-key="${key}">
@@ -5210,10 +5211,12 @@ mountPerformanceMixer();
     }
   } catch {}
   const save=()=>{try{localStorage.setItem(storage,JSON.stringify(config));}catch{}};
-  const transport=document.createElement('div');
-  transport.id='metro-transport';
-  transport.innerHTML=`<button type="button" id="metro-entry" aria-controls="metro-card" aria-expanded="false">节拍器</button><button type="button" id="metro-quick-stop" hidden>停止</button>`;
-  mixerEntry.before(transport);
+  const entry=document.createElement('button');
+  entry.type='button';
+  entry.id='metro-entry';
+  entry.setAttribute('aria-controls','metro-card');
+  entry.setAttribute('aria-expanded','false');
+  mixerEntry.before(entry);
   const panel=document.createElement('section');
   panel.id='metro-card';
   panel.setAttribute('aria-labelledby','metro-title');
@@ -5226,7 +5229,7 @@ mountPerformanceMixer();
     <label class="metro-volume" for="metro-volume"><span>节拍音量</span><input type="range" id="metro-volume" min="0" max="100" step="1"><output id="metro-volume-readout"></output></label>
     <button type="button" id="metro-play" class="primary-button">开始</button>`;
   themeCard.append(panel);
-  const entry=q('#metro-entry'), close=q('#metro-close'), main=q('#metro-play'), stop=q('#metro-quick-stop');
+  const close=q('#metro-close'), main=q('#metro-play');
   const volume=q('#metro-volume'), beatRow=q('#metro-beats'), tapButton=q('#metro-tap');
   let running=false, latestBeat=0, paintedMeter='', taps=[], tapTimeout;
   function applyCurrent() {
@@ -5261,8 +5264,8 @@ mountPerformanceMixer();
     q('#metro-unit').textContent=config.meter==='6/8'?'大拍/分':'拍/分';
     q('#metro-volume-readout').textContent=`${config.volume}%`;
     volume.value=config.volume;
-    entry.textContent=running?`节拍器 ${config.bpm}`:'节拍器';
-    stop.hidden=!running;
+    entry.textContent=running?String(config.bpm):'节拍器';
+    entry.setAttribute('aria-label',running?`节拍器，${config.bpm}${q('#metro-unit').textContent}`:'节拍器');
     main.textContent=running?'停止':'开始';
     panel.querySelectorAll('[data-metro-meter]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.metroMeter===config.meter)));
     paintBeat();
@@ -5332,6 +5335,5 @@ mountPerformanceMixer();
   });
   function setRunning(value){ running=value; latestBeat=0; applyCurrent(); render(); }
   main.addEventListener('click',()=>setRunning(!running));
-  stop.addEventListener('click',()=>setRunning(false));
   render();
 })();

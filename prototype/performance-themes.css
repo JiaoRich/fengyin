@@ -454,9 +454,8 @@ body .record-control #record:is([data-record-state=menu],[data-record-state=reco
   #mix-zero-popover { bottom: 46px; }
 }
 
-#metro-transport { display: inline-flex; gap: 4px; flex: none; }
-#page-play #metro-transport button { min-height: 44px; padding: 0 11px; font-weight: 650; white-space: nowrap; }
-#page-play #metro-quick-stop { min-width: 44px; color: var(--text); background: var(--nav); }
+#page-play #metro-entry { flex: none; box-sizing: border-box; inline-size: calc(3em + 24px); min-height: 44px; padding: 0 11px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#page-play #metro-entry[aria-expanded=true] { background: var(--accent) !important; color: var(--on) !important; }
 #page-play .global-controls { gap: 10px !important; }
 #metro-card {
   position: absolute; inset: 0; z-index: 4; overflow: auto; container: metronome / size;
@@ -486,7 +485,7 @@ body .record-control #record:is([data-record-state=menu],[data-record-state=reco
 .metro-volume input { width:100%; min-width:0; }
 .metro-volume output { text-align:right; font-variant-numeric:tabular-nums; }
 #metro-play { margin-top:auto; min-height:47px; font-size:16px; font-weight:750; }
-#metro-card button:focus-visible, #metro-transport button:focus-visible { outline:2px solid var(--slider); outline-offset:2px; }
+#metro-card button:focus-visible, #metro-entry:focus-visible { outline:2px solid var(--slider); outline-offset:2px; }
 @media (max-height: 795px) {
   #metro-card { padding:10px 14px; gap:6px; }
   .metro-tempo { padding-top:0; }

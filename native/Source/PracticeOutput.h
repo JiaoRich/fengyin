@@ -10,9 +10,10 @@ namespace fengyin {
 class PracticeOutput {
 public:
     void setEqualizer(int high, int mid, int low) noexcept {
-        targets[0].store(std::clamp(low, -60, 60));
-        targets[1].store(std::clamp(mid, -60, 60));
-        targets[2].store(std::clamp(high, -60, 60));
+        constexpr int maximumTenthsDb = 120;
+        targets[0].store(std::clamp(low, -maximumTenthsDb, maximumTenthsDb));
+        targets[1].store(std::clamp(mid, -maximumTenthsDb, maximumTenthsDb));
+        targets[2].store(std::clamp(high, -maximumTenthsDb, maximumTenthsDb));
     }
 
     void setMetronome(bool enabled, int bpm, int meter, int volume) noexcept {

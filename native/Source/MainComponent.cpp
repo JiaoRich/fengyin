@@ -2097,17 +2097,6 @@ void MainComponent::releaseNextStageLayer()
 
 void MainComponent::timerCallback()
 {
-    // The audio callback advances this value at the click. Send a small update
-    // on the UI timer; the once-per-second settings snapshot can skip beats.
-    if (webPresentationVisible && webInterface && webInterfaceReady)
-    {
-        const auto beat = masterOutput.practice().beat();
-        if (beat != lastWebMetronomeBeat)
-        {
-            lastWebMetronomeBeat = beat;
-            webInterface->emitEventIfBrowserIsVisible("metronomeBeat", juce::var(beat));
-        }
-    }
     releaseNextStageLayer();
     if(webInterface && webInterfaceReady){
         if(stage.active() && lastStageGroup!=stage.selected()){
@@ -2323,6 +2312,17 @@ void MainComponent::timerCallback()
         int(pluginLoading),int(effectLoading),activeTechniqueLearn,int(isActivated)};
     if(controlFlags!=lastWebControlFlags) {
         lastWebControlFlags=controlFlags;lastWebStateAtMs=0;
+    }
+    // The audio callback advances this value at the click. Send a small update
+    // on the UI timer; the once-per-second settings snapshot can skip beats.
+    if (webPresentationVisible && webInterface && webInterfaceReady)
+    {
+        const auto beat = masterOutput.practice().beat();
+        if (beat != lastWebMetronomeBeat)
+        {
+            lastWebMetronomeBeat = beat;
+            webInterface->emitEventIfBrowserIsVisible("metronomeBeat", juce::var(beat));
+        }
     }
     if(webPresentationVisible && webInterface && webInterfaceReady
         && webNow-lastWebMeterAtMs>=(webActive ? (videoPlaybackActive ? 200.0 : 100.0) : 1000.0)) {

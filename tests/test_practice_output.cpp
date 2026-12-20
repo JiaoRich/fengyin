@@ -4,6 +4,22 @@
 #include <iostream>
 #include <vector>
 
+static double measureEq(fengyin::PracticeOutput& output, double frequency) {
+    std::array<float,128> data{};
+    float* channels[]{data.data()};
+    double inputEnergy=0;
+    double outputEnergy=0;
+    for (int block=0;block<400;++block) {
+        for (int i=0;i<128;++i) {
+            data[i]=static_cast<float>(.05*std::sin(2*3.141592653589793*frequency*(block*128+i)/48000));
+            if (block>=350) inputEnergy+=data[i]*data[i];
+        }
+        output.applyEQ(channels,1,128);
+        if (block>=350) for (float value:data) outputEnergy+=value*value;
+    }
+    return 10*std::log10(outputEnergy/inputEnergy);
+}
+
 // Poll the real click generator at the 30 Hz UI cadence. At maximum 6/8
 // speed each subdivision is only about 83 ms, so a slow snapshot loses beats.
 static bool checkBeatIndicators(int meter, int bpm, int subdivisions, int interval) {
@@ -41,13 +57,7 @@ int main() {
     output.applyEQ(channels,1,128);
     if (data.front()!=.1f || data.back()!=.1f) return 1;
     output.setEqualizer(0,21,0);
-    double accumulation=0;
-    for(int block=0;block<400;++block) {
-        for(int i=0;i<128;++i) data[i]=static_cast<float>(.1*std::sin(2*3.141592653589793*2000*(block*128+i)/48000));
-        output.applyEQ(channels,1,128);
-        if(block>=350) for(float value:data) accumulation+=value*value;
-    }
-    const auto gain=20*std::log10(std::sqrt(accumulation/6400)/(.1/std::sqrt(2.0)));
+    const auto gain=measureEq(output,2000);
     if(std::abs(gain-2.1)>.06) return 2;
     output.setMetronome(true,120,2,40);
     std::array<int,3> onsets{};
@@ -67,5 +77,24 @@ int main() {
     if (output.beat()!=0 || std::any_of(data.begin(),data.end(),[](auto value){return value!=0;})) return 4;
     if (!checkBeatIndicators(0,120,2,24000) || !checkBeatIndicators(1,120,3,24000)
         || !checkBeatIndicators(2,120,4,24000) || !checkBeatIndicators(3,240,6,4000)) return 5;
-    std::cout << "Neutral EQ, metronome sample intervals, 30 Hz beat indicators for all meters and stop passed\n";
+
+    // Test the plateaus of the two shelves and the center of the peaking band.
+    const std::array<double,3> frequencies{19000,2000,25};
+    for (size_t band=0;band<frequencies.size();++band) {
+        for (int target : {-150,-120,119,120,150}) {
+            std::array<int,3> levels{};
+            levels[band]=target;
+            output.setEqualizer(levels[0],levels[1],levels[2]);
+            const auto measured=measureEq(output,frequencies[band]);
+            const auto expected=std::clamp(target,-120,120)*.1;
+            if (!std::isfinite(measured) || std::abs(measured-expected)>.4) {
+                std::cerr << "EQ at " << frequencies[band] << " Hz expected " << expected
+                          << " dB, measured " << measured << " dB\n";
+                return 6;
+            }
+        }
+    }
+    output.setEqualizer(0,0,0);
+    if (std::abs(measureEq(output,2000))>.001) return 7;
+    std::cout << "EQ +/-12 dB, neutral restore, metronome sample intervals and beat indicators passed\n";
 }

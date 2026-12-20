@@ -233,15 +233,23 @@ def check_practice_controls(app, dest):
         ImageGrab.grab().save(dest / "practice-mixer.png")
         click_visible("mix-close")
 
+        idle_button = app.control("节拍器", auto_id="metro-entry", timeout=12).rectangle()
         click_visible("metro-entry")
-        app.control(auto_id="metro-play", timeout=12)
+        app.control("开始", auto_id="metro-play", timeout=12)
         click_visible("metro-play")
-        app.control(auto_id="metro-quick-stop", timeout=12)
+        app.control("停止", auto_id="metro-play", timeout=12)
+        running_button = app.control(auto_id="metro-entry", timeout=12).rectangle()
+        assert (running_button.width(), running_button.top) == (idle_button.width(), idle_button.top)
+        assert not app.matching(auto_id="metro-quick-stop")
         ImageGrab.grab().save(dest / "practice-metronome.png")
         click_visible("metro-close")
-        click_visible("metro-quick-stop")
-        until("metronome stopped from the performance bar",
-              lambda: not app.matching(auto_id="metro-quick-stop"), 12)
+        until("metronome panel closed", lambda: not app.matching(auto_id="metro-play"), 12)
+        click_visible("metro-entry")
+        app.control("停止", auto_id="metro-play", timeout=12)
+        click_visible("metro-play")
+        app.control("开始", auto_id="metro-play", timeout=12)
+        app.control("节拍器", auto_id="metro-entry", timeout=12)
+        click_visible("metro-close")
     except AssertionError:
         ImageGrab.grab().save(dest / "practice-timeout.png")
         (dest / "practice-controls.txt").write_text(
