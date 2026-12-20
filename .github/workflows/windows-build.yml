@@ -625,13 +625,16 @@ jobs:
       - name: Verify clean install without FabFilter and upgrade with a separately installed plugin
         shell: pwsh
         run: ./scripts/test-external-reverb-installer.ps1
-      - name: Recheck the installed Windows interface
+      - name: Exercise native audio settings and recording on the exact build420 installer
         shell: pwsh
         run: |
           python -m pip install playwright==1.51.0 pywinauto==0.6.9 pillow==11.3.0
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:PYTHONIOENCODING = 'utf-8'
-          python scripts/test_score_installed_windows.py "$env:FENGYIN_CI_INSTALLED_EXE" external-reverb-installer-test/score-installed
+          Get-PnpDevice -Class AudioEndpoint -PresentOnly -ErrorAction SilentlyContinue |
+            Select-Object Status, FriendlyName | ConvertTo-Json |
+            Set-Content -Encoding UTF8 external-reverb-installer-test/active-audio-endpoints.json
+          python scripts/test_build420_audio_windows.py "$env:FENGYIN_CI_INSTALLED_EXE" external-reverb-installer-test/audio-and-recording
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Save installation evidence
         if: always()
