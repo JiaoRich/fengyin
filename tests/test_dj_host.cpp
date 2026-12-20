@@ -313,5 +313,5 @@ int main(int argc,char** argv){
     }
     { fengyin::SoundPreset plain;auto ordinary=std::make_unique<fengyin::PluginHostEngine>();
       fengyin::DjHostTestAccess::install(*ordinary,plain);fengyin::DjHostTestAccess::checkOrdinary(*ordinary); }
-    assert(count==16 && standardCount==24);std::cout<<"24 original states: high resolution breath, queue retry, legacy reload, techniques and original DSP passed\n";std::cout<<"16 retained source states: production host routing, 7/14-bit delivery, legacy normalizers blocked, bus protection, capture passed\n";
+    assert(count==17 && standardCount==24);std::cout<<"24 original states: high resolution breath, queue retry, legacy reload, techniques and original DSP passed\n";std::cout<<"17 retained source states: production host routing, 7/14-bit delivery, legacy normalizers blocked, bus protection, capture passed\n";
 }

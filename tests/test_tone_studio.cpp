@@ -356,8 +356,8 @@ int main()
     }
     const auto bundled=juce::File(juce::String::fromUTF8(__FILE__)).getParentDirectory().getParentDirectory().getChildFile("assets/tone-packages");
     const auto files=bundled.findChildFiles(juce::File::findFiles,false,"*.fytonepack");
-    // All 80 current and historical packages must remain import/export compatible.
-    assert(files.size()==89);
+    // All current and historical packages must remain import/export compatible.
+    assert(files.size()==96);
     const auto gainAudit=juce::JSON::parse(bundled.getChildFile("kong-headroom-134-audit.json"));
     assert(gainAudit["targets"].isArray() && gainAudit["targets"].size()==13);
     int routedFolkPackages=0, breathGrowlPackages=0, freshAirPackages=0;
