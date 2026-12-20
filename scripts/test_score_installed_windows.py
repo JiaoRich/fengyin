@@ -470,6 +470,8 @@ def run(exe, dest):
             choose_recording_location(app, location, settings)
             show_performance(app)
             practice = check_practice_controls(app, dest)
+            installed_web_assets(profile)
+            print("Installed settings layout, audio mode choices and score fixtures passed", flush=True)
             navigation = check_live_navigation(app, log)
             clicked_player = check_bilibili_click(app, log, dest)
             check_exit_dialog(app, dest)
@@ -486,11 +488,11 @@ def run(exe, dest):
         finally:
             app.cleanup()
 
-        installed_web_assets(profile)
         result = {
             "recordingFolderChooserAndRestart": True, "continuousInitials": True,
             "musicalKeyFiltering": True, "onlineLoadingStates": True, "liveNavigation": navigation,
             "bilibiliPointerOpenedPlayer": clicked_player, "practiceControls": practice, "themedExitDialog": True,
+            "settingsCardsAndAudioModeFlow": True,
             "minimisedExitCentred": True,
             "realSitePlaybackAccepted": False, "microphoneAccepted": False,
         }
