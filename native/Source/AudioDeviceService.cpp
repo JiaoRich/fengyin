@@ -290,7 +290,7 @@ juce::String AudioDeviceService::selectDeviceType(const juce::String& typeName, 
         if (outputs.isEmpty()) return juce::String::fromUTF8("没有可用的 RAW 低延迟输出设备");
         const auto previousOutput = manager.getAudioDeviceSetup().outputDeviceName;
         const auto selected = outputs.contains(outputName) ? outputName
-            : outputs.contains(previousOutput) ? previousOutput : outputs.getFirst();
+            : outputs.contains(previousOutput) ? previousOutput : outputs[0];
         const auto error = openLowLatencySharedOutput(selected, 0, SharedOutputMode::rawOnly);
         if (error.isEmpty()) { lastError.clear(); return {}; }
 
