@@ -16,6 +16,8 @@ void testPerformanceReverbPlugin(const juce::String& path,const juce::String& ou
     const auto& description=*types[0];
     assert(description.manufacturerName=="FabFilter" && description.name.containsIgnoreCase("Pro-R 2"));
     juce::AudioPluginFormatManager formats;formats.addFormat(std::make_unique<juce::VST3PluginFormat>());
+    const juce::Array<juce::PluginDescription> scan{description};
+    assert(fengyin::selectStageReverb(scan, formats) == &scan.getReference(0));
     juce::String error;auto p=formats.createPluginInstance(description,48000,128,error);
     assert(p);
     auto* mix=fengyin::proR2MixParameter(*p);

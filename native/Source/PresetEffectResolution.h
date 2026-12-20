@@ -15,24 +15,34 @@ inline bool isProR2Vst3(const juce::PluginDescription& plugin)
         && plugin.manufacturerName.trim().equalsIgnoreCase("FabFilter");
 }
 
-inline bool isPreferredProR2(const juce::PluginDescription& plugin)
+enum class ProR2Preference { fallback, version204, version201 };
+
+inline ProR2Preference proR2Preference(const juce::PluginDescription& plugin)
 {
-    if (!isProR2Vst3(plugin)) return false;
-    const auto version = proR2Version(plugin.version);
-    return version && (*version)[1] == 0 && (*version)[2] == 1;
+    const auto version = isProR2Vst3(plugin) ? proR2Version(plugin.version) : std::nullopt;
+    if (version && (*version)[1] == 0) {
+        if ((*version)[2] == 1) return ProR2Preference::version201;
+        if ((*version)[2] == 4) return ProR2Preference::version204;
+    }
+    return ProR2Preference::fallback;
 }
 
 inline const juce::PluginDescription* selectStageReverb(const juce::Array<juce::PluginDescription>& installed,
                                                        const juce::AudioPluginFormatManager& formats)
 {
-    const juce::PluginDescription* first = nullptr;
+    const juce::PluginDescription* match = nullptr;
+    auto bestPreference = ProR2Preference::fallback;
     for (const auto& candidate : installed) {
         if (candidate.name != "Pro-R 2" || !candidate.manufacturerName.containsIgnoreCase("FabFilter")
             || !formats.doesPluginStillExist(candidate)) continue;
-        if (isPreferredProR2(candidate)) return &candidate;
-        if (!first) first = &candidate;
+        const auto preference = proR2Preference(candidate);
+        if (preference == ProR2Preference::version201) return &candidate;
+        if (!match || preference > bestPreference) {
+            match = &candidate;
+            bestPreference = preference;
+        }
     }
-    return first;
+    return match;
 }
 
 // Resolve metadata against the installed scan. Never transform opaque sound
@@ -46,9 +56,10 @@ inline PresetEffectResolution resolvePresetEffects(EffectChainStates& effects,
         const juce::PluginDescription* match = nullptr;
         if (xml && result.required.loadFromXml(*xml)) {
             const auto& required = result.required;
-            const bool preferProR201 = isProR2Vst3(required);
-            const auto savedVersion = preferProR201 ? proR2Version(required.version) : std::nullopt;
-            const bool accepts201For206 = savedVersion == std::array{2, 0, 6, 0};
+            const bool isProR2 = isProR2Vst3(required);
+            const auto savedVersion = isProR2 ? proR2Version(required.version) : std::nullopt;
+            const bool savedWith206 = savedVersion == std::array{2, 0, 6, 0};
+            auto bestPreference = ProR2Preference::fallback;
             for (const auto& candidate : installed) {
                 if (candidate.pluginFormatName != required.pluginFormatName
                     || candidate.uniqueId != required.uniqueId
@@ -66,11 +77,15 @@ inline PresetEffectResolution resolvePresetEffects(EffectChainStates& effects,
                 const bool keySpaceForward = required.name == "KeySpace" && candidate.name == "KeySpace"
                     && required.manufacturerName.trim().equalsIgnoreCase("KeySolutions")
                     && isVersion(required.version, "1.0.1") && isVersion(candidate.version, "1.0.4");
-                const bool preferred = preferProR201 && isPreferredProR2(candidate);
-                if ((preferred && accepts201For206) || candidate.version == required.version || keySpaceForward
+                const auto preference = isProR2 ? proR2Preference(candidate) : ProR2Preference::fallback;
+                const bool acceptsOlderProR2 = savedWith206 && preference != ProR2Preference::fallback;
+                if (acceptsOlderProR2 || candidate.version == required.version || keySpaceForward
                     || (allowProRMigration && djEffectVersionCompatible(required, candidate))) {
-                    if (!match || preferred) match = &candidate;
-                    if (!preferProR201 || preferred) break;
+                    if (!match || preference > bestPreference) {
+                        match = &candidate;
+                        bestPreference = preference;
+                    }
+                    if (!isProR2 || preference == ProR2Preference::version201) break;
                 }
             }
         }

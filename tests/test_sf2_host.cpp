@@ -46,7 +46,7 @@ static void verifyPortableEffectResolution() {
  assert(juce::parseXML(states[0].descriptionXml)->getStringAttribute("file")==candidate.fileOrIdentifier);
  assert(states[0].state==required.state && states[0].bypassed==required.bypassed);
 
- // Prefer Pro-R 2.01 for 2.06 VST3 states. Unrelated plug-ins and
+ // Prefer Pro-R 2.01, then 2.04, for 2.06 VST3 states. Unrelated plug-ins and
  // arbitrary downgrades must retain the existing version checks.
  const juce::TemporaryFile otherVst3(".vst3");
  assert(otherVst3.getFile().create().wasOk());
@@ -81,6 +81,24 @@ static void verifyPortableEffectResolution() {
  stale201.fileOrIdentifier = stale.fileOrIdentifier;
  resolve({stale201, candidate}, true, &candidate);
 
+ const juce::TemporaryFile proR204Vst3(".vst3");
+ assert(proR204Vst3.getFile().create().wasOk());
+ auto proR204 = candidate;
+ proR204.fileOrIdentifier = proR204Vst3.getFile().getFullPathName();
+ for (const auto* version : {"2.0.4", "2.04", "2.0.4.0"}) {
+    proR204.version = version;
+    resolve({proR204}, true, &proR204);
+    resolve({proR204}, false, &proR204);
+    resolve({candidate, proR204}, true, &proR204);
+    resolve({proR204, candidate}, true, &proR204);
+    resolve({proR204, candidate, earlier}, true, &earlier);
+    resolve({earlier, candidate, proR204}, false, &earlier);
+    resolve({stale201, candidate, proR204}, true, &proR204);
+ }
+ auto stale204 = proR204;
+ stale204.fileOrIdentifier = stale.fileOrIdentifier;
+ resolve({stale204, candidate}, true, &candidate);
+
  juce::AudioPluginFormatManager formats;
  juce::addDefaultFormatsToManager(formats);
  auto stageVersion = [&](const juce::Array<juce::PluginDescription>& scan) {
@@ -90,6 +108,12 @@ static void verifyPortableEffectResolution() {
  assert(stageVersion({candidate, earlier}) == earlier.version);
  assert(stageVersion({earlier, candidate}) == earlier.version);
  assert(stageVersion({stale201, candidate}) == candidate.version);
+ assert(stageVersion({proR204}) == proR204.version);
+ assert(stageVersion({candidate, proR204}) == proR204.version);
+ assert(stageVersion({proR204, candidate}) == proR204.version);
+ assert(stageVersion({candidate, proR204, earlier}) == earlier.version);
+ assert(stageVersion({stale201, candidate, proR204}) == proR204.version);
+ assert(stageVersion({stale204, candidate}) == candidate.version);
  assert(stageVersion({candidate}) == candidate.version);
  assert(stageVersion({stale201}).isEmpty());
  wrong = earlier; wrong.uniqueId++; resolve({wrong}, true, nullptr);

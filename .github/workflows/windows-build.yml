@@ -614,7 +614,7 @@ jobs:
           $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
           $artifact = Invoke-RestMethod -Uri $uri -Headers $headers
           if ([string]$artifact.workflow_run.id -ne $env:FENGYIN_BUILD_RUN -or
-              $artifact.name -notin @('风吟-Windows-x64-安装包', 'Windows-未通过实装验收的诊断安装包') -or
+              $artifact.name -ne '风吟-Windows-x64-安装包' -or
               $artifact.digest -ne "sha256:$env:FENGYIN_ARCHIVE_SHA256") { throw 'Wrong installer artifact.' }
           $archive = Join-Path $env:RUNNER_TEMP 'verified-fengyin-installer.zip'
           Invoke-WebRequest -Uri "$uri/zip" -Headers $headers -OutFile $archive
@@ -625,14 +625,6 @@ jobs:
       - name: Verify clean install without FabFilter and upgrade with a separately installed plugin
         shell: pwsh
         run: ./scripts/test-external-reverb-installer.ps1
-      - name: Recheck the installed Windows interface
-        shell: pwsh
-        run: |
-          python -m pip install playwright==1.51.0 pywinauto==0.6.9 pillow==11.3.0
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $env:PYTHONIOENCODING = 'utf-8'
-          python scripts/test_score_installed_windows.py "$env:FENGYIN_CI_INSTALLED_EXE" external-reverb-installer-test/score-installed
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Save installation evidence
         if: always()
         uses: actions/upload-artifact@v5
@@ -756,6 +748,11 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python scripts/test_score_installed_windows.py "$env:FENGYIN_CI_INSTALLED_EXE" build-windows/evidence/score-installed
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Verify official Pro-R 2.04 with real FengYin presets and audio
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        shell: powershell
+        run: ./scripts/test-fabfilter-204.ps1
 
       - name: Cache verified release WebView2 installer
         if: always() && steps.release-webview-cache.outputs.cache-hit != 'true' && hashFiles('ci-webview-runtime.json') != ''
