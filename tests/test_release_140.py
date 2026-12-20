@@ -1,4 +1,5 @@
 """Verify authorized native edits and unchanged state for the restored tones."""
+import json
 from pathlib import Path
 import re
 import unittest
@@ -32,7 +33,10 @@ def swam_xml(state):
 
 class Release140(unittest.TestCase):
     def test_kensa_state_and_alto_reverb(self):
-        preset = read_preset(ASSET_OVERRIDES['kontakt-kensa'])
+        asset = ASSET_OVERRIDES['kontakt-kensa']
+        with zipfile.ZipFile(PACKAGES / asset) as package:
+            self.assertEqual(json.loads(package.read('manifest.json'))['version'], 4)
+        preset = read_preset(asset)
         state = codec.decode(preset.findtext('INSTRUMENT_STATE'))
         self.assertEqual(codec.sha(state), 'ba5450265eac9b9950eae9dc919a0a5b1787045ede436d5a0726169198c1ea0a')
         self.assertEqual(preset.get('id'), read_preset('kontakt-kensa.fytonepack').get('id'))
