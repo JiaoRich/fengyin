@@ -6,6 +6,9 @@
 #include <windows.h>
 #endif
 namespace fengyin {
+namespace {
+bool isSavedRecording(const juce::String& status) {return status=="saved" || status=="saved-trimmed";}
+}
 juce::File WindowRecordingService::audioFolder() const {return baseFolder==juce::File()?RecordingPaths::audio():baseFolder.getChildFile("audio");}
 juce::File WindowRecordingService::videoFolder() const {return baseFolder==juce::File()?RecordingPaths::video():baseFolder.getChildFile("video");}
 juce::File WindowRecordingService::temporaryFolder() const {return baseFolder==juce::File()?RecordingPaths::temporary():baseFolder.getChildFile("temporary");}
@@ -40,7 +43,7 @@ WindowRecordingService::~WindowRecordingService() {
 }
 bool WindowRecordingService::startAudio(bool prepareOnly) {
     poll();if(busy())return false;
-    screen=false;captured=false;muxing=false;armed=prepareOnly;cancelled=false;videoQualityWarning=false;
+    screen=false;captured=false;muxing=false;armed=prepareOnly;cancelled=false;videoQualityWarning=false;videoTailTrimmed=false;
     lastError.clear();completed=false;finishing=false;ready=false;startupGuard.reset();lastPollAt=0;
    #if JUCE_WINDOWS
     const auto executable=juce::File::getSpecialLocation(juce::File::currentApplicationFile)
@@ -69,7 +72,7 @@ bool WindowRecordingService::startAudio(bool prepareOnly) {
 }
 bool WindowRecordingService::startScreen(std::uintptr_t window,bool prepareOnly) {
     poll();if(busy())return false;
-    screen=true;captured=false;muxing=false;armed=prepareOnly;cancelled=false;completed=false;finishing=false;ready=false;lastError.clear();videoQualityWarning=false;
+    screen=true;captured=false;muxing=false;armed=prepareOnly;cancelled=false;completed=false;finishing=false;ready=false;lastError.clear();videoQualityWarning=false;videoTailTrimmed=false;
     startupGuard.reset();
    #if JUCE_WINDOWS
     const auto executable=juce::File::getSpecialLocation(juce::File::currentApplicationFile).getSiblingFile("FengYinScreenCapture.exe");
@@ -109,6 +112,7 @@ bool WindowRecordingService::resumeScreenSession(const juce::File& folder) {
     if(videoFolder().createDirectory().failed()){lastError=juce::String::fromUTF8("无法创建录屏文件目录，原始素材未改动");return false;}
     screen=true;captured=true;muxing=false;armed=false;cancelled=false;cleanupWarning=false;completed=false;finishing=false;ready=false;lastError.clear();sessionFolder=folder;
     videoQualityWarning=folder.getChildFile("metrics.txt").loadFileAsString().contains("qualityWarning=1");
+    videoTailTrimmed=false;
     stateFile=folder.getChildFile("state.txt");stopFile=folder.getChildFile("stop");
     partialFile=folder.getChildFile("recording.mp4");
     // Audio-only recordings have their own sequence. A recovered video's WAV
@@ -130,13 +134,20 @@ bool WindowRecordingService::publishFiles() {
     if(!wave.exists())target.moveFileTo(wave);
     return false;
 }
+bool WindowRecordingService::publishCompletedRecording(const juce::String& status) {
+    if(!isSavedRecording(status) || !publishFiles())return false;
+    videoTailTrimmed=screen && status=="saved-trimmed";
+    lastError.clear();
+    if(!videoTailTrimmed)cleanCompletedSession();
+    return true;
+}
 bool WindowRecordingService::generateVideo() {
     if(!captured || running)return false;
     const auto executable=juce::File::getSpecialLocation(juce::File::currentApplicationFile).getSiblingFile("FengYinScreenCapture.exe");
     // The helper never overwrites an existing output. Successful previous mux
     // can be recovered without re-encoding or losing the original WAV/video.
-    if(stateFile.loadFileAsString().trim()=="saved" && publishFiles()){
-        captured=false;completed=true;lastError.clear();cleanCompletedSession();return true;
+    if(publishCompletedRecording(stateFile.loadFileAsString().trim())){
+        captured=false;completed=true;return true;
     }
     const auto oldWave=sessionFolder.getChildFile("recording.wav");
     if(oldWave.existsAsFile()&&!oldWave.moveFileTo(sessionFolder.getNonexistentChildFile("recording-incomplete",".wav"))){
@@ -175,7 +186,7 @@ void WindowRecordingService::poll() {
     lastPollAt=now;
     auto status=stateFile.loadFileAsString().trim();
     const bool failed=status.startsWith("failed:");
-    const bool terminal=failed||status=="saved"||status=="cancelled"||status.startsWith("captured;");
+    const bool terminal=failed||isSavedRecording(status)||status=="cancelled"||status.startsWith("captured;");
     // Atomic state-file replacement can briefly be unreadable. A successful
     // handshake is latched; missing text is not evidence of a new startup.
     if(status==(armed?"ready":"recording"))ready=true;
@@ -214,9 +225,9 @@ void WindowRecordingService::poll() {
         captured=true;lastError.clear();return;
     }
     completed=true;muxing=false;
-    if(process.getExitCode()==0 && status=="saved" && publishFiles()){lastError.clear();cleanCompletedSession();}
-    else if(status=="saved")lastError=juce::String::fromUTF8("录制文件未能全部保存到目标目录，临时素材已保留，请检查目录权限、空间或同名文件。");
-    else if(lastError.isEmpty())lastError=juce::String::fromUTF8("录制未成功保存：")
+    const bool saved=process.getExitCode()==0 && publishCompletedRecording(status);
+    if(!saved && isSavedRecording(status))lastError=juce::String::fromUTF8("录制文件未能全部保存到目标目录，临时素材已保留，请检查目录权限、空间或同名文件。");
+    else if(!saved && lastError.isEmpty())lastError=juce::String::fromUTF8("录制未成功保存：")
         +(status.isNotEmpty()?status:juce::String::fromUTF8("组件未启动或Windows媒体组件不可用"))
         +juce::String::fromUTF8("。临时素材已保留。");
     if(lastError.isNotEmpty()){

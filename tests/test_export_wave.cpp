@@ -22,6 +22,14 @@ int main(){
     bool rejected=false;try{exportWave(source,target,0,10000000);}catch(...){rejected=true;}require(rejected);
     rejected=false;try{exportWave(source,root/"short.wav",0,(seconds+lead+1)*10000000);}catch(...){rejected=true;}require(rejected);
     require(!std::filesystem::exists(root/"short.wav"));
+    const auto originalDuration=2*second;
+    const auto available=originalDuration-second/200; // 5 ms of audio missing at the end.
+    const auto recoveryStart=total*second/audioRate-available;
+    const auto recoveredDuration=coveredCaptureDuration(source,recoveryStart,originalDuration);
+    require(recoveredDuration==available);
+    exportWave(source,root/"recovered.wav",recoveryStart,recoveredDuration);
+    require(std::filesystem::file_size(root/"recovered.wav")==44+std::uintmax_t(available*192000/second));
+    require(std::filesystem::file_size(source)==44+std::uintmax_t(total*4));
     std::filesystem::remove_all(root); // Only the unique fixture created above.
     std::cout<<"30-minute WAV: exact duration and every sample verified; cue excluded; collision and missing coverage rejected\n";
 }

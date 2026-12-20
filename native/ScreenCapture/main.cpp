@@ -136,20 +136,20 @@ static void record(HWND hwnd,const std::filesystem::path& folder,HANDLE parent,i
             }
         }
         video->stopFrames();
-        // Capture the final audio block covering the last video frame.
+        if(!origin)throw std::runtime_error("Recording cancelled before first frame");
         const auto end=std::min(lastFrame+second/video->frameRate(),origin+std::int64_t(maxSeconds)*second),waitUntil=qpc()+second;
-        while(audio->endQpc()<end&&qpc()<waitUntil){audio->checkError();Sleep(3);}
+        const auto duration=end-origin,trim=origin-audio->firstQpc();
+        const auto audioRange=alignedAudioRange(trim,duration);
+        // Wait for the same samples that the mux will use after removing pre-roll.
+        while(audio->frames()<std::uint64_t(audioRange.end())&&qpc()<waitUntil){audio->checkError();Sleep(3);}
         audio->stop();audio->checkError();video->close();
         writeMetrics();
-        if(!origin)throw std::runtime_error("Recording cancelled before first frame");
-        const auto duration=end-origin;
         const auto audioSpan=audio->endQpc()-audio->firstQpc();
         const auto sampleSpan=std::int64_t(audio->frames())*second/audioRate;
         if(std::abs(audioSpan-sampleSpan)>second/100)throw std::runtime_error("Audio clock drift exceeds 10ms; automatic mux withheld");
-        if(origin<audio->firstQpc())throw std::runtime_error("Audio starts after video; automatic mux withheld");
-        status(folder,"captured; run --mux-session after returning to idle");
-        std::ofstream alignment(folder/L"alignment.txt");alignment<<origin-audio->firstQpc()<<" "<<duration<<"\n";
+        std::ofstream alignment(folder/L"alignment.txt");alignment<<trim<<" "<<duration<<"\n";
         alignment.flush();if(!alignment)throw std::runtime_error("Cannot save alignment");
+        status(folder,"captured; run --mux-session after returning to idle");
     }catch(...){
         // Cleanup must not replace the original capture/encoder error.
         try{audio->stop();}catch(...){}
@@ -215,9 +215,13 @@ int wmain(int argc,wchar_t** argv){
             folder=argv[2];std::ifstream alignment(folder/L"alignment.txt");std::int64_t trim=0,duration=0;
             if(!(alignment>>trim>>duration))throw std::runtime_error("Missing capture alignment");
             SetPriorityClass(GetCurrentProcess(),BELOW_NORMAL_PRIORITY_CLASS);
-            status(folder,"finalizing");mux(folder/L"video.partial.mp4",folder/L"audio.wav",folder/L"recording.mp4",trim,duration);
-            exportWave(folder/L"audio.wav",folder/L"recording.wav",trim,duration);
-            status(folder,"saved");return 0;
+            status(folder,"finalizing");
+            const auto source=folder/L"audio.wav";
+            const auto covered=coveredCaptureDuration(source,trim,duration);
+            mux(folder/L"video.partial.mp4",source,folder/L"recording.mp4",trim,covered);
+            exportWave(source,folder/L"recording.wav",trim,covered);
+            status(folder,covered<duration?"saved-trimmed":"saved");
+            return 0;
         }
         if((argc!=5&&argc!=6&&argc!=7)||std::wstring(argv[1])!=L"--capture")throw std::runtime_error("Use --capture <HWND hex> <new session directory> <parent PID> [seconds] [--armed]");
         const bool armed=argc==7&&std::wstring(argv[6])==L"--armed";

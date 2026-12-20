@@ -7,6 +7,24 @@ namespace fengyin::screen {
 constexpr int fps=30, bitrate=10000000, audioRate=48000, audioChannels=2;
 constexpr int compatibilityFps=20, compatibilityBitrate=3000000;
 constexpr std::int64_t second=10000000;
+struct AudioSampleRange {
+    std::int64_t first, count;
+    std::int64_t end() const { return first + count; }
+};
+inline AudioSampleRange alignedAudioRange(std::int64_t trim, std::int64_t duration) {
+    if(trim<0 || trim>864000000000LL || duration<=0 || duration>216000000000LL)
+        throw std::runtime_error("Invalid audio/video alignment");
+    return {(trim*audioRate+second/2)/second, duration*audioRate/second};
+}
+inline std::int64_t coveredRecordingDuration(std::int64_t trim, std::int64_t duration,
+                                             std::int64_t recordedFrames) {
+    const auto range=alignedAudioRange(trim,duration);
+    const auto available=recordedFrames-range.first;
+    if(available<=0 || range.count<=0)throw std::runtime_error("No audio covers the start of the recording");
+    if(available>=range.count)return duration;
+    // Use the first timestamp that maps back to exactly this many samples.
+    return (available*second+audioRate-1)/audioRate;
+}
 struct Size { int width,height; };
 inline Size canvas(int w,int h,int maxWidth=1920,int maxHeight=1080) {
     if(w<2||h<2)throw std::invalid_argument("Invalid display dimensions");

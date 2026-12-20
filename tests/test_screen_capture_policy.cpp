@@ -49,4 +49,17 @@ int main(){
     };
     compatibilityNv12(colors.data(),nv12.data(),{4,2});
     require(nv12[8]<128 && nv12[9]>230 && nv12[10]>230 && nv12[11]<128);
+
+    const auto trim=second/5, requested=10*second;
+    const auto range=alignedAudioRange(trim,requested);
+    require(range.first==9600 && range.count==480000 && range.end()==489600);
+    for(const auto missing:{1,240,2400}) {
+        const auto shorter=coveredRecordingDuration(trim,requested,range.end()-missing);
+        require(shorter<requested && alignedAudioRange(trim,shorter).end()==range.end()-missing);
+    }
+    require(coveredRecordingDuration(trim,requested,range.end())==requested);
+    require(coveredRecordingDuration(trim,requested,range.end()+480)==requested);
+    rejected=false;
+    try{coveredRecordingDuration(trim,requested,range.first);}catch(const std::runtime_error&){rejected=true;}
+    require(rejected);
 }

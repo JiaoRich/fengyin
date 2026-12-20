@@ -8,7 +8,7 @@ namespace fengyin::screen {
 // PCM -> AAC is encoded here. Never remove source files on success or failure.
 inline void mux(const std::filesystem::path& video,const std::filesystem::path& wave,
                 const std::filesystem::path& destination,std::int64_t audioTrim,std::int64_t duration){
-    if(audioTrim<0||duration<=0)throw std::runtime_error("Invalid audio/video alignment");
+    const auto range=alignedAudioRange(audioTrim,duration);
     if(std::filesystem::exists(destination))throw std::runtime_error("Refusing to overwrite recording");
     ComPtr<IMFSourceReader> picture,sound;
     checked(MFCreateSourceReaderFromURL(video.c_str(),nullptr,&picture));
@@ -37,8 +37,8 @@ inline void mux(const std::filesystem::path& video,const std::filesystem::path& 
     // Interleave reads by media time. This prevents the mux from retaining an
     // entire video stream while it waits for the first audio sample.
     std::int64_t vt=0,at=0,writtenFrames=0,readFrames=0;bool ve=false,ae=false;
-    const auto trimFrames=(audioTrim*48000+second/2)/second;
-    const auto targetFrames=duration*48000/second;
+    const auto trimFrames=range.first;
+    const auto targetFrames=range.count;
     while(!ve||!ae){
         const bool takeVideo=!ve&&(ae||vt<=at);
         ComPtr<IMFSample> sample;DWORD flags=0;LONGLONG time=0;
@@ -46,7 +46,7 @@ inline void mux(const std::filesystem::path& video,const std::filesystem::path& 
         checked(reader->ReadSample(takeVideo?MF_SOURCE_READER_FIRST_VIDEO_STREAM:MF_SOURCE_READER_FIRST_AUDIO_STREAM,0,nullptr,&flags,&time,&sample));
         if(flags&MF_SOURCE_READERF_ERROR)throw std::runtime_error("Mux source read failed");
         if(flags&(MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED|MF_SOURCE_READERF_NATIVEMEDIATYPECHANGED))throw std::runtime_error("Mux input format changed");
-        if(flags&MF_SOURCE_READERF_ENDOFSTREAM){if(takeVideo)ve=true;else ae=true;continue;}
+        if(flags&MF_SOURCE_READERF_ENDOFSTREAM){if(takeVideo)ve=true;else ae=true;}
         if(!sample)continue;
         if(takeVideo){
             checked(sample->GetSampleTime(&time));vt=time;

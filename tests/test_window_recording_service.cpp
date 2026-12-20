@@ -95,6 +95,24 @@ int main() try {
         require(!session.exists()); // successful owned session is automatically cleaned
     }
     {
+        WindowRecordingService service(root);require(service.startScreen(1));
+        wait(service,[&]{return service.recording();});service.stop();
+        wait(service,[&]{return service.needsVideoGeneration();});
+        const auto directories=root.getChildFile("temporary").findChildFiles(juce::File::findDirectories,false);
+        require(directories.size()==1);
+        const auto original=directories[0];
+        require(original.getChildFile("short-audio").replaceWithText("short-audio"));
+        require(service.generateVideo());
+        wait(service,[&]{return !service.busy();});
+        require(service.takeCompleted()&&service.error().isEmpty()&&service.wasVideoTailTrimmed());
+        require(service.lastFile().getSize()==4096);
+        require(root.getChildFile("audio").getChildFile(service.lastFile().getFileNameWithoutExtension()+".wav").getSize()==4096);
+        require(original.getChildFile("audio.wav").getSize()==4096);
+        require(original.getChildFile("video.partial.mp4").getSize()==4096);
+        require(original.getChildFile("alignment.txt").existsAsFile());
+        require(original.deleteRecursively());
+    }
+    {
         // A user-selected recovery directory is never recursively cleaned.
         const auto external=root.getChildFile("user-recovery");require(external.createDirectory().wasOk());
         require(external.getChildFile("audio.wav").replaceWithText(juce::String::repeatedString("a",4096)));

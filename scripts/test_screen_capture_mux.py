@@ -91,10 +91,34 @@ def check(helper, ffmpeg_dir, directory):
     with wave.open(str(session / 'recording.wav'), 'rb') as wav:
         assert wav.getnframes() == 96000 and wav.getframerate() == 48000
         assert wav.readframes(96000) == source_pcm[6000*4:102000*4], 'WAV altered samples or included cue'
+    for deficit in (1, 240, 2400):
+        short_session = directory / f'short-tail-{deficit}'
+        short_session.mkdir()
+        shutil.copyfile(video, short_session / 'video.partial.mp4')
+        expected_frames = 96000 - deficit
+        original_pcm = source_pcm[:(6000 + expected_frames)*4]
+        with wave.open(str(short_session / 'audio.wav'), 'wb') as wav:
+            wav.setparams((2, 2, 48000, 0, 'NONE', 'not compressed'))
+            wav.writeframes(original_pcm)
+        (short_session / 'alignment.txt').write_text('1250000 20000000\n')
+        run([helper, '--mux-session', short_session])
+        assert (short_session / 'state.txt').read_text().strip() == 'saved-trimmed'
+        with wave.open(str(short_session / 'recording.wav'), 'rb') as wav:
+            assert wav.getnframes() == expected_frames
+            assert wav.readframes(expected_frames) == original_pcm[6000*4:]
+        with wave.open(str(short_session / 'audio.wav'), 'rb') as wav:
+            assert wav.readframes(wav.getnframes()) == original_pcm
+        assert hashes(short_session / 'video.partial.mp4') == source_hashes
+        recovered = short_session / 'recording.mp4'
+        recovered_hashes = hashes(recovered)
+        assert recovered_hashes == source_hashes[:60 if deficit<2400 else 59]
+        recovered_pcm = run([ffmpeg, '-v', 'error', '-i', recovered, '-vn', '-f', 's16le', '-'])
+        assert expected_frames <= len(recovered_pcm)//4 <= expected_frames + 1024
     result = dict(fixtureEncoder=fixture_encoder, videoPackets=60, compressedVideoUnchanged=True, audioDecodedFrames=len(samples)//2,
                   audioSnrDb=snr, overwriteRefused=True, insufficientAudioRefused=True,
                   compatibilityVideoPackets=len(software_hashes), compatibilityColorVerified=True,
-                  defaultWaveSampleExact=True, targetPerformanceAccepted=False, hardwareCaptureAccepted=False)
+                  defaultWaveSampleExact=True, recoveredShortSessionTails=[1, 240, 2400],
+                  recoveryKeptOriginals=True, targetPerformanceAccepted=False, hardwareCaptureAccepted=False)
     (directory / 'mux-verification.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(result))
 
