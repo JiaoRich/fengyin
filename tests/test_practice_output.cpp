@@ -79,14 +79,14 @@ int main() {
         || !checkBeatIndicators(2,120,4,24000) || !checkBeatIndicators(3,240,6,4000)) return 5;
 
     // Test the plateaus of the two shelves and the center of the peaking band.
-    const std::array<double,3> frequencies{19000,2000,25};
+    const std::array<double,3> frequencies{22000,2000,12.5};
     for (size_t band=0;band<frequencies.size();++band) {
-        for (int target : {-150,-120,119,120,150}) {
+        for (int target : {-250,-200,-199,-120,119,120,199,200,250}) {
             std::array<int,3> levels{};
             levels[band]=target;
             output.setEqualizer(levels[0],levels[1],levels[2]);
             const auto measured=measureEq(output,frequencies[band]);
-            const auto expected=std::clamp(target,-120,120)*.1;
+            const auto expected=std::clamp(target,-200,200)*.1;
             if (!std::isfinite(measured) || std::abs(measured-expected)>.4) {
                 std::cerr << "EQ at " << frequencies[band] << " Hz expected " << expected
                           << " dB, measured " << measured << " dB\n";
@@ -96,5 +96,5 @@ int main() {
     }
     output.setEqualizer(0,0,0);
     if (std::abs(measureEq(output,2000))>.001) return 7;
-    std::cout << "EQ +/-12 dB, neutral restore, metronome sample intervals and beat indicators passed\n";
+    std::cout << "EQ +/-20 dB, neutral restore, metronome sample intervals and beat indicators passed\n";
 }

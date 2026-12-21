@@ -4914,7 +4914,7 @@ function mountPerformanceMixer(){
   panel.id = 'mix-card';
   panel.hidden = true;
   panel.setAttribute('aria-labelledby','mix-title');
-  const eqLimitDb = 12;
+  const eqLimitDb = 20;
   const controlSpecs = [
     { key:'high', frequency:'8 kHz', label:'高音', min:-eqLimitDb, max:eqLimitDb, step:1, initial:0 },
     { key:'mid', frequency:'2 kHz', label:'中音', min:-eqLimitDb, max:eqLimitDb, step:1, initial:0 },

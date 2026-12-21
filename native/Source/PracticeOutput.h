@@ -10,7 +10,7 @@ namespace fengyin {
 class PracticeOutput {
 public:
     void setEqualizer(int high, int mid, int low) noexcept {
-        constexpr int maximumTenthsDb = 120;
+        constexpr int maximumTenthsDb = 200;
         targets[0].store(std::clamp(low, -maximumTenthsDb, maximumTenthsDb));
         targets[1].store(std::clamp(mid, -maximumTenthsDb, maximumTenthsDb));
         targets[2].store(std::clamp(high, -maximumTenthsDb, maximumTenthsDb));
@@ -43,11 +43,12 @@ public:
         clickLength = std::min(clicks[0].size(), static_cast<std::size_t>(rate * .052));
         for (std::size_t accent = 0; accent < clicks.size(); ++accent) {
             const auto hz = std::array<double, 3>{860, 1170, 1570}[accent];
+            const auto accentGain = .64 + .16 * accent;
             for (std::size_t i = 0; i < clickLength; ++i) {
                 const auto t = i / rate;
                 const auto phase = 2 * pi * hz * t;
                 const auto envelope = std::min(1.0, t / .002) * (1.0 - double(i) / double(clickLength)) * std::exp(-95 * t);
-                clicks[accent][i] = static_cast<float>(envelope * (.8 * std::sin(phase) + .2 * std::sin(phase * 1.87)) * (.32 + .08 * accent));
+                clicks[accent][i] = static_cast<float>(envelope * (.8 * std::sin(phase) + .2 * std::sin(phase * 1.87)) * accentGain);
             }
         }
     }
