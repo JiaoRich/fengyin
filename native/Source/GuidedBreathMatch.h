@@ -13,7 +13,7 @@ class GuidedBreathMatch
 public:
     enum class Event { noteOn, noteOff, controller, pressure, bend, reset };
     enum class Phase { waiting, listening, ambiguous, matched };
-    struct Result { Phase phase = Phase::waiting; int controller = -1; };
+    struct Result { Phase phase = Phase::waiting; int controller = -1; int rank = -1; };
     struct Packet
     {
         int ms = 0, channel = 0;
@@ -41,6 +41,7 @@ public:
                 controllers = {};
                 pairs.fill(0);
                 aliasSamples = 0;
+                pairedAliasTime = -1;
                 previousCC = -1;
                 phraseChannel = channel;
                 onset = now;
@@ -58,6 +59,7 @@ public:
         }
         if (event != Event::controller || notes.none() || number < 0 || number >= 120) return;
         auto& signal = controllers[static_cast<std::size_t>(number)];
+        if (signal.time < 0) signal.first = now;
         signal.values.set(static_cast<std::size_t>(value));
         signal.low = std::min(signal.low, value);
         signal.high = std::max(signal.high, value);
@@ -98,23 +100,34 @@ public:
             && std::abs(controllers[2].low - controllers[11].low) <= 4
             && std::abs(controllers[2].high - controllers[11].high) <= 4
             && std::abs(controllers[2].last - controllers[11].last) <= 4;
-        int ordinary = -1, recovered = -1, ordinaryCount = 0, recoveredCount = 0;
+        // Score only during an explicit trial. A parallel volume or expression
+        // stream must never veto usable breath. Preserve existing 2/11 aliases.
+        int selected = -1, best = -1;
         for (int cc = 0; cc < 120; ++cc)
         {
-            if ((alias && cc == (preferred == 11 ? 2 : 11)) || !qualifies(cc)) continue;
-            if (controllers[static_cast<std::size_t>(cc)].mapped)
-            {
-                if (usb) { recovered = cc; ++recoveredCount; }
-                continue;
-            }
-            ordinary = cc;
-            ++ordinaryCount;
+            const auto& signal = controllers[static_cast<std::size_t>(cc)];
+            if (signal.mapped && !usb) continue;
+            const bool standard = cc == 2 || cc == 11 || cc == 7;
+            const bool strong = qualifies(cc);
+            // A gentle breath may span only a few steps. Do not learn a static
+            // mixer setting or a single controller burst on note-on.
+            const bool gentle = standard && signal.values.count() >= 3
+                && signal.high - signal.low >= 2 && signal.time - signal.first >= 60;
+            if (!strong && !gentle) continue;
+            // Rank bands leave space for up to 128 distinct values. Prefer
+            // unassigned sources over repurposing an existing USB technique.
+            int priority = cc == 2 ? 8 : cc == 11 ? 7 : cc == 7 ? 5 : 3;
+            if (cc == 11 && preferred == 11 && alias && !qualifies(7)) priority = 9;
+            if (!strong) priority -= 2;
+            if (cc == preferred && !standard) ++priority;
+            if (cc == 1 || cc == 5 || cc == 88) priority = 1;
+            const int rank = (priority + (signal.mapped ? 0 : 10)) * 256
+                + static_cast<int>(signal.values.count());
+            if (rank > best) { selected = cc; best = rank; }
         }
-        if (ordinaryCount > 1 || (ordinaryCount == 0 && recoveredCount > 1)) return { Phase::ambiguous };
-        const auto selected = ordinaryCount == 1 ? ordinary : recovered;
         // Avoid committing a coincident initial controller burst before the first phrase settles.
         if (selected >= 0 && (now - onset >= 800 || (release >= 0 && release - onset >= 200)))
-            return { Phase::matched, selected };
+            return { Phase::matched, selected, best };
         return { Phase::listening };
     }
 
@@ -128,7 +141,7 @@ private:
         std::bitset<128> values;
         int low = 127, high = 0, last = -1;
         bool mapped = false;
-        double time = -1;
+        double first = -1, time = -1;
     };
     std::array<Signal, 128> controllers {};
     std::array<unsigned, 32> pairs {};

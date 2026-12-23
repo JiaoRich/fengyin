@@ -2964,6 +2964,12 @@ window.__JUCE__?.backend?.addEventListener('backendState', state => {
   const connected = !!state.deviceConnected;
   const adapterDeviceKey = `${state.deviceIdentifier}/${state.connectionGeneration}`;
   const needsFirstMatch = connected && !!state.deviceIdentifier && state.deviceMatched === false && state.breathMatched !== true;
+  // A successful sibling-port handoff keeps the physical connection generation.
+  // A real reconnect increments it and must still invalidate this request.
+  if (guidedMatch && connected && state.deviceMatched && state.guidedMatchPhase === 'matched'
+      && guidedMatch.request === state.guidedMatchRequest
+      && guidedMatch.connectionGeneration === state.connectionGeneration)
+    guidedMatch.deviceIdentifier = state.deviceIdentifier;
   if (guidedMatch && (!connected || guidedMatch.deviceIdentifier !== state.deviceIdentifier
       || guidedMatch.connectionGeneration !== state.connectionGeneration))
     setGuidedMatchPhase('disconnected');

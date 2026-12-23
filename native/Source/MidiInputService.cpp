@@ -112,10 +112,22 @@ bool MidiInputService::connect(const juce::String& identifier)
             continue;
 
         input = juce::MidiInput::openDevice(identifier, this);
+       #if JUCE_WINDOWS
         if (input == nullptr)
-            return false;
-
-        prepareDevice(device.name, device.identifier);
+        {
+            // Do not substitute an unrelated keyboard or the reserved pedal.
+            const auto parent = physicalUsbParent(identifier);
+            if (parent.isNotEmpty())
+                for (const auto& alternate : getAvailableDevices())
+                {
+                    if (alternate.identifier == identifier || physicalUsbParent(alternate.identifier) != parent) continue;
+                    input = juce::MidiInput::openDevice(alternate.identifier, this);
+                    if (input != nullptr) break;
+                }
+        }
+       #endif
+        if (input == nullptr) return false;
+        prepareDevice(input->getName(), input->getIdentifier());
         if (auto* sink = performanceSink.load(std::memory_order_acquire))
             sink->resetPerformance();
         input->start(); // A fresh note must never precede the connection reset.
@@ -514,7 +526,7 @@ void MidiInputService::beginGuidedBreathMatch()
 void MidiInputService::openGuidedUsbPorts()
 {
    #if JUCE_WINDOWS
-    if (!input || externalConnected || hasCompletedBreathMatch()) return;
+    if (!input || externalConnected) return;
     const auto parent = physicalUsbParent(connectedIdentifier);
     if (parent.isEmpty()) return;
     for (const auto& device : getAvailableDevices())
@@ -568,24 +580,29 @@ GuidedBreathMatch::Result MidiInputService::pollGuidedBreathMatch(double now)
         const juce::SpinLock::ScopedTryLockType incoming(incomingMessageLock);
         if (!incoming.isLocked() || !guidedBreathActive.load()) return {};
         result = guidedBreathMatch.result(now, getBreathController(), !externalConnected);
-        if (result.phase != GuidedBreathMatch::Phase::matched)
-            for (auto& candidate : guidedUsbPorts)
+        // Compare the whole physical device before moving any port. Keep
+        // the active endpoint on ties and never mix notes across endpoints.
+        GuidedUsbPort* winner = nullptr;
+        for (auto& candidate : guidedUsbPorts)
+        {
+            const auto match = candidate.evidence.result(now, 2, true);
+            if (match.rank > result.rank)
             {
-                const auto match = candidate.evidence.result(now, 11, false);
-                if (match.phase == GuidedBreathMatch::Phase::matched)
-                {
-                    previousPort = std::move(input);
-                    input = std::move(candidate.port);
-                    prepareDevice(input->getName(), input->getIdentifier());
-                    guidedDeviceName = connectedName;
-                    guidedBreathMatch = std::move(candidate.evidence);
-                    result = match;
-                    break;
-                }
-                if (match.phase == GuidedBreathMatch::Phase::ambiguous
-                    || (result.phase == GuidedBreathMatch::Phase::waiting && match.phase == GuidedBreathMatch::Phase::listening))
-                    result = match;
+                result = match;
+                winner = &candidate;
             }
+            else if (result.phase == GuidedBreathMatch::Phase::waiting
+                     && match.phase == GuidedBreathMatch::Phase::listening)
+                result = match;
+        }
+        if (winner)
+        {
+            previousPort = std::move(input);
+            input = std::move(winner->port);
+            prepareDevice(input->getName(), input->getIdentifier());
+            guidedDeviceName = connectedName;
+            guidedBreathMatch = std::move(winner->evidence);
+        }
         if (result.phase == GuidedBreathMatch::Phase::matched)
         {
             guidedBreathActive.store(false, std::memory_order_release);

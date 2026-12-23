@@ -13,6 +13,7 @@
 #include "GpuVideo.h"
 #include "../ScreenRecorder/PcmWaveWriter.h"
 #include "PcmFrameQueue.h"
+#include "LoopbackTimeline.h"
 
 namespace fengyin::screen {
 // Screen-capture helper only: independent of the audio-only WAV recorder.
@@ -21,6 +22,7 @@ namespace fengyin::screen {
 class TimedAudio {
     static constexpr std::size_t batchFrames=4800; // 100 ms writes, unchanged PCM
     PcmFrameQueue queue;
+    LoopbackTimeline timeline;
     std::filesystem::path metricsPath;
     std::uint64_t maxWrite100ns=0,writeBatches=0;
     std::atomic<bool> stopping{false},producerDone{false},failed{false};
@@ -33,6 +35,10 @@ public:
     std::int64_t firstQpc()const{return first.load();}
     std::int64_t endQpc()const{return last.load();}
     std::uint64_t frames()const{return total.load();}
+    // Read only after stop() has joined the capture thread.
+    bool lostAudioAfter(std::int64_t videoStart) const {
+        return timeline.lostAudioAfter(videoStart);
+    }
     bool hasFailed()const{return failed.load();}
     void checkError(){if(failed.load()){std::lock_guard lock(errorMutex);throw std::runtime_error(failure);}}
     void start(const std::filesystem::path& path){
@@ -79,7 +85,7 @@ public:
                     checked(silent->ReleaseBuffer(bufferFrames-used,AUDCLNT_BUFFERFLAGS_SILENT));}};
                 feedSilence();checked(clock->Start());checked(capture->Start());
                 struct StopClients{IAudioClient* a;IAudioClient* b;~StopClients(){a->Stop();b->Stop();}} stop{capture.Get(),clock.Get()};
-                ready.set_value();announced=true;std::uint64_t nextPosition=0;bool seen=false;
+                ready.set_value();announced=true;
                 auto nextCheck=GetTickCount64()+1000;
                 while(!stopping.load()){
                     feedSilence();UINT32 available=0;checked(input->GetNextPacketSize(&available));
@@ -89,15 +95,18 @@ public:
                         struct Release{IAudioCaptureClient* p;UINT32 n;bool active=true;
                             ~Release(){if(active)p->ReleaseBuffer(n);}
                             void now(){checked(p->ReleaseBuffer(n));active=false;}} release{input.Get(),count};
-                        if((flags&AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR)||stamp==0)throw std::runtime_error("Audio timestamp unavailable; no guessed sync");
-                        if(seen&&((flags&AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY)||position!=nextPosition))throw std::runtime_error("Audio discontinuity detected; partial recording retained");
+                        if(!count){release.now();break;}
+                        const auto plan=timeline.packet(position,static_cast<std::int64_t>(stamp),count,
+                            (flags&AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY)!=0,
+                            (flags&AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR)!=0,qpc());
                         const bool silence=(flags&AUDCLNT_BUFFERFLAGS_SILENT)!=0;
                         if(!silence&&!data)throw std::runtime_error("Missing audio packet");
-                        if(!queue.push(reinterpret_cast<const std::int16_t*>(data),count,silence))
+                        if(!plan.enqueue(reinterpret_cast<const std::int16_t*>(data),count,silence,
+                            [this](const std::int16_t* pcm, std::uint32_t n, bool zero){return queue.push(pcm,n,zero);}))
                             throw std::runtime_error("Audio disk queue exceeded 10 seconds; partial recording retained");
-                        if(!seen)first.store(stamp);
-                        nextPosition=position+count;seen=true;
-                        last.store(stamp+std::int64_t(count)*second/audioRate);total.fetch_add(count);
+                        if(!first.load())first.store(timeline.origin);
+                        last.store(timeline.endStamp());
+                        total.store(static_cast<std::uint64_t>(timeline.frames));
                         // Release before asking for the next packet. Never wait
                         // for disk or video while an endpoint buffer is held.
                         release.now();checked(input->GetNextPacketSize(&available));
@@ -122,6 +131,9 @@ public:
             std::ofstream report(metricsPath);
             report<<"queueCapacityFrames=480000\nqueueHighWaterFrames="<<queue.highWaterFrames()
                   <<"\nmaxWrite100ns="<<maxWrite100ns<<"\nwriteBatches="<<writeBatches
+                  <<"\ndiscontinuityFlags="<<timeline.notices<<"\ninvalidTimestamps="<<timeline.invalidTimes
+                  <<"\nmissingFrames="<<timeline.inserted<<"\noverlapFrames="<<timeline.duplicates
+                  <<"\npositionResets="<<timeline.resets
                   <<"\naudioFrames="<<total.load()<<"\n";
         }catch(...){} // Diagnostics must never mask a capture/write error.
     }

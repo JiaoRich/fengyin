@@ -84,7 +84,7 @@ static void record(HWND hwnd,const std::filesystem::path& folder,HANDLE parent,i
               <<"\nmaxSubmit100ns="<<maxSubmit<<"\nqualityWarning="<<video->health().degraded()
               <<"\nvideoFirstQpc="<<origin<<"\naudioFirstQpc="<<audio->firstQpc()
               <<"\naudioEndQpc="<<audio->endQpc()<<"\naudioFrames="<<audio->frames()
-              <<"\naudioInterrupted="<<audio->hasFailed()
+              <<"\naudioInterrupted="<<(audio->hasFailed() || audio->lostAudioAfter(origin))
               <<"\naudioClockDelta100ns="<<audio->endQpc()-audio->firstQpc()-std::int64_t(audio->frames())*second/audioRate
               <<"\n";
         report.flush();if(!report)throw std::runtime_error("Cannot save session metrics");

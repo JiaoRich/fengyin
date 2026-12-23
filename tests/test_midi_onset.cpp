@@ -127,7 +127,7 @@ int main() {
             assert(session->result(900., 11, true).controller == 11);
             for (int i=0; i<6; ++i)
                 session->observe(Match::Event::controller, 1, 74, 15 + 10 * i, false, 150. + i);
-            assert(session->result(900., 2, true).phase == Match::Phase::ambiguous);
+            assert(session->result(900., 2, true).controller == 2);
 
             *session = {};
             session->observe(Match::Event::noteOn, 1, 60, 90, false, 20.);
@@ -138,6 +138,40 @@ int main() {
                 session->observe(Match::Event::controller, 1, reverse ? 11 : 43, reverse ? i+1 : i*17, false, t+1.);
             }
             assert(session->result(900., 2, true).controller == 11);
+        }
+        // USB EWI5000: simultaneous 14-bit volume, expression and breath.
+        // Check fallback on BLE too, including independent auxiliary controls.
+        for (bool usb : {true,false}) for (int primary : {2,11,7,74})
+        {
+            Match trial;
+            trial.observe(Match::Event::noteOn,1,60,90,false,0.);
+            for (int i=0;i<8;++i)
+            {
+                const double t=20.+i*30.;
+                for (int cc : {7,11,2})
+                {
+                    if (primary==74 || (primary==7 && cc!=7) || (primary==11 && cc==2)) continue;
+                    trial.observe(Match::Event::controller,1,cc,52-i*3,false,t);
+                    trial.observe(Match::Event::controller,1,cc+32,(77+i*39)%128,false,t+1);
+                }
+                trial.observe(Match::Event::controller,1,1,10*i,false,t+2);
+                trial.observe(Match::Event::controller,1,74,10*i,false,t+3);
+                trial.observe(Match::Event::controller,2,2,10*i,false,t+4);
+            }
+            assert(trial.result(300.,11,usb).phase==Match::Phase::listening);
+            assert(trial.result(900.,2,usb).controller==primary);
+            assert(trial.result(900.,11,usb).controller==primary);
+        }
+        {
+            Match trial;
+            trial.observe(Match::Event::noteOn,1,60,90,false,0.);
+            for(int i=0;i<6;++i) {
+                trial.observe(Match::Event::controller,1,7,100,false,i*30.);
+                trial.observe(Match::Event::bend,1,0,i*100,false,i*30.);
+            }
+            assert(trial.result(900.,2,true).controller==-1);
+            for(int i=0;i<3;++i) trial.observe(Match::Event::controller,1,2,i+1,false,200.+i*35.);
+            assert(trial.result(900.,2,true).controller==2);
         }
         auto service = std::make_unique<MidiInputService>(false);
         MidiInputServiceTestAccess::useTestSettings(*service, reconnectSettings);
@@ -161,6 +195,25 @@ int main() {
         service->stopGuidedBreathMatch();
         assert(service->getBreathController() == 11 && service->hasCompletedBreathMatch());
         assert(service->breathMatchReport().contains("Result: cancelled"));
+        MidiInputServiceTestAccess::restoreDevice(*service,"ewi5000-usb","EWI5000");
+        service->beginGuidedBreathMatch();
+        send(juce::MidiMessage::noteOn(1,60,juce::uint8(95)));
+        for(int value : {52,51,50,44,30,17,8})
+            for(int cc : {7,11,2}) {
+                send(juce::MidiMessage::controllerEvent(1,cc,value));
+                send(juce::MidiMessage::controllerEvent(1,cc+32,77));
+            }
+        assert(service->pollGuidedBreathMatch(now+1200.).controller==2);
+        send(juce::MidiMessage::noteOff(1,60));
+        MidiInputServiceTestAccess::restoreDevice(*service,"ewi5000-usb","EWI5000");
+        assert(service->hasCompletedBreathMatch() && service->getBreathController()==2);
+        send(juce::MidiMessage::noteOn(1,64,juce::uint8(90)));
+        for(int v : {12,90,40,0}) {
+            send(juce::MidiMessage::controllerEvent(1,2,v));
+            assert(std::abs(service->getSnapshot().breath-v/127.f)<.01f);
+        }
+        send(juce::MidiMessage::noteOff(1,64));
+        assert(sink.onNotes.back()==64 && sink.offNotes.back()==64);
         service->setPerformanceSink(nullptr);
     }
     // Real production receive, learning and restoration paths: a second breath

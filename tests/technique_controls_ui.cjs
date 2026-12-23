@@ -121,7 +121,7 @@ const path=require('node:path');
  await page.screenshot({path:'/private/tmp/fy120-technique-approved-ui.png',fullPage:true});
  const pushInput = async (matched, generation=9) => page.evaluate(({matched,generation})=>{
   listeners.backendState({...latestBackendState,activated:true,pluginLoaded:true,
-   deviceConnected:true,deviceMatched:matched,deviceName:'Sound Walker MIDI',
+   deviceConnected:true,deviceMatched:matched,breathMatched:matched,deviceName:'Sound Walker MIDI',
    deviceIdentifier:'usb-sound-walker',connectionGeneration:generation});
  },{matched,generation});
  const setPhase = async phase=>page.evaluate(phase=>{
@@ -152,13 +152,25 @@ const path=require('node:path');
  await pushInput(false);
  assert.equal(await page.locator('#guided-match').isVisible(),false);
  await page.locator('#midi-start-match').click();
- await setPhase('matched');
+ await page.evaluate(()=>{
+  const request=sent.filter(e=>e.name==='beginBreathMatch').at(-1).payload.request;
+  listeners.backendState({...latestBackendState,deviceConnected:true,deviceMatched:true,
+   deviceIdentifier:'usb-ewind',deviceName:'EWind',connectionGeneration:9,
+   guidedMatchPhase:'matched',guidedMatchRequest:request});
+ });
  assert.equal(await page.locator('#guided-match-title').innerText(),'匹配成功');
  await page.locator('#guided-match-action').click();
  assert.equal(await page.locator('#page-sounds').isVisible(),true);
  await page.evaluate(()=>showPage('wind'));
  await page.locator('#adapter-match-report').click();
  assert(await page.evaluate(()=>sent.some(e=>e.name==='exportBreathMatchReport')));
+ await pushInput(false,10);
+ assert.equal(await page.locator("#guided-match").isVisible(),true);
+ await setPhase('matched');
+ assert.equal(await page.locator('#guided-match-title').innerText(),'匹配成功');
+ await pushInput(true,11);
+ await setPhase('matched');
+ assert.equal(await page.locator('#guided-match-title').innerText(),'电吹管连接已变化');
  assert.deepEqual(errors,[]);
  console.log('PASS approved three-column UI, mode order/labels, secondary actions, learn/clear, no unsolicited learning, compact text, five widths; no JS errors');
  } finally {await browser.close();}
