@@ -1,6 +1,6 @@
 """Approved migration protects every non-reverb byte-level state and setting."""
 import copy,hashlib,json,re,unittest,zipfile,wave
-from release120_fidelity import legacy_sha, release_order
+from release120_fidelity import legacy_sha, release_order, historical_xml
 from pathlib import Path
 import xml.etree.ElementTree as E
 R=Path(__file__).resolve().parents[1]
@@ -18,7 +18,7 @@ class TestEdition(unittest.TestCase):
      self.assertEqual(legacy_sha((R/'assets/tone-packages'/row['asset']).read_bytes()),'c4d71915da56f5e8109c8166bc2f04f8aa2472a9b780f52ec20b120ebf41d309');continue
     raw=(R/'assets/tone-packages'/row['asset']).read_bytes();self.assertEqual(legacy_sha(raw),CURRENT.get(row['id'],{}).get('resultSHA',row['sha256']))
     with zipfile.ZipFile(R/'assets/tone-packages'/row['asset']) as z:
-     self.assertIsNone(z.testzip());p=E.fromstring(z.read('tone.xml')).find('PRESET')
+     self.assertIsNone(z.testzip());p=E.fromstring(historical_xml(z)).find('PRESET')
      m=json.loads(z.read('manifest.json'));self.assertEqual(m['version'],4)
      for item in m['files']:self.assertEqual(sha(z.read(item['path'])),item['sha256'])
     self.assertEqual(p.get('performanceReverb'),'1');self.assertEqual(float(p.get('reverbMix')), .2)

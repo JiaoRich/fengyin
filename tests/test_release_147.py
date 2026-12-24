@@ -1,6 +1,6 @@
 """Formal 1.1.47: exact approved native-state changes, not just package hashes."""
 import hashlib, json, re, unittest, zipfile, importlib.util, struct
-from release120_fidelity import legacy_sha, release_order
+from release120_fidelity import legacy_sha, release_order, historical_xml
 from pathlib import Path
 import xml.etree.ElementTree as E
 R=Path(__file__).resolve().parents[1]
@@ -46,7 +46,7 @@ class Release147(unittest.TestCase):
     for f in json.loads(z.read('manifest.json'))['files']:self.assertEqual(sha(z.read(f['path'])),f['sha256'])
     if not row['swam']:
      self.assertEqual(row['sourceSHA'],row['resultSHA']);self.assertFalse(row['changes']);continue
-    p=E.fromstring(z.read('tone.xml')).find('PRESET');outer=E.fromstring(codec.xml_bytes(codec.decode(p.findtext('INSTRUMENT_STATE'))));raw=codec.xml_bytes(codec.decode(outer.findtext('IComponent'))[176:]);native=E.fromstring(raw)
+    p=E.fromstring(historical_xml(z)).find('PRESET');outer=E.fromstring(codec.xml_bytes(codec.decode(p.findtext('INSTRUMENT_STATE'))));raw=codec.xml_bytes(codec.decode(outer.findtext('IComponent'))[176:]);native=E.fromstring(raw)
     self.assertEqual(sha(raw),row['resultXML']);self.assertEqual(sha(restore_native(raw,row['changes'])),row['sourceXML'])
     params={e.get('id'):e for e in native.iter('PARAM')};routes={e.get('parameterId'):e for e in native.iter('MIDIRemappingEntry')}
     self.assertEqual(float(params['mainVolume'].get('value')),0.0)
