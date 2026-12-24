@@ -513,3 +513,16 @@ body .record-control #record:is([data-record-state=menu],[data-record-state=reco
   #metro-bpm { font-size:36px; }
   #metro-beats { min-height:19px; }
 }
+
+/* Preserve button height and type size while fitting both performance modes. */
+@media (max-width: 1360px) {
+  body:not(.compact-mode) #page-play .action-bar { column-gap: 6px; padding-inline: 6px; }
+  body:not(.compact-mode) #page-play .compact-action-row,
+  body:not(.compact-mode) #page-play .global-controls { gap: 5px !important; }
+  body:not(.compact-mode) #page-play :is(#music-tempo,#transpose-key) { margin-left: 0; }
+  body:not(.compact-mode) #page-play :is(#record,#recording-manager) { min-width: 78px; width: auto; padding-inline: 6px !important; }
+  body:not(.compact-mode) #page-play #music-tempo { gap: 3px; }
+  body:not(.compact-mode) #page-play #music-tempo button { min-width: 40px; width: 40px; padding-inline: 3px !important; }
+  body:not(.compact-mode) #page-play #mix-open { padding-inline: 7px; gap: 4px; }
+  body:not(.compact-mode) #page-play #metro-entry { inline-size: calc(3em + 16px); padding-inline: 7px; }
+}
