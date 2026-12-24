@@ -60,6 +60,25 @@ public:
 };
 namespace fengyin {
 struct DjHostTestAccess {
+    static void checkIfwBreath(){
+        auto host=std::make_unique<PluginHostEngine>();
+        juce::PluginDescription ifw,other;
+        ifw.name="IFW";ifw.manufacturerName="STUDIO-R";ifw.fileOrIdentifier="IFW.vst3";
+        other.name="SWAM Alto Sax";
+        for(int dest:{2,11,2}){
+            host->configureInitialBreathRoute(dest==2?ifw:other);
+            drain(*host);
+            for(int i=0;i<=254;++i){
+                const int raw=i<=127?i:254-i;
+                host->breathChanged(raw/127.f);
+                host->breathChanged(raw/127.f);
+                const auto events=drain(*host);
+                assert(events.size()==1);
+                const auto& e=events.front();
+                assert(e.size==3 && e.bytes[0]==0xb0 && e.bytes[1]==dest && e.bytes[2]==raw);
+            }
+        }
+    }
     static void checkSavedPitchLoad(const SoundPreset& preset) {
         auto centred=preset.instrumentState;
         const auto result=SwamPerformanceState::centreSavedBend(centred);assert(result.supported);
@@ -242,8 +261,12 @@ void testPerformanceResetDelivery();
 void testRealPluginResetDelivery(const juce::String& pluginPath);
 void testPerformanceReverbPlugin(const juce::String&,const juce::String&);
 void testSf2Host(const juce::String&,const juce::File&);
+int testIfwPlugin(const juce::String&);
 int main(int argc,char** argv){
     juce::ScopedJuceInitialiser_GUI init;
+    fengyin::DjHostTestAccess::checkIfwBreath();
+    if(argc==2 && juce::String(argv[1])=="--ifw-route")return 0;
+    if(argc==3 && juce::String(argv[1])=="--ifw-plugin")return testIfwPlugin(juce::String::fromUTF8(argv[2]));
     if(argc==4 && juce::String(argv[1])=="--sf2"){testSf2Host(juce::String::fromUTF8(argv[2]),juce::File(juce::SystemStats::getEnvironmentVariable("FENGYIN_SF2_TEST_SOURCE",juce::String::fromUTF8(argv[3]))));return 0;}
     if(argc==4 && juce::String(argv[1])=="--reverb-plugin"){testPerformanceReverbPlugin(juce::String::fromUTF8(argv[2]),juce::String::fromUTF8(argv[3]));return 0;}
     if(argc==3 && juce::String(argv[1])=="--plugin-reset"){

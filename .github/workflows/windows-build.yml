@@ -742,6 +742,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./scripts/build-windows.ps1
 
+      - name: Save standalone wind instrument verification host
+        uses: actions/upload-artifact@v5
+        with:
+          name: Wind-host-check
+          path: build-windows/Release/FengYinDjHostTests.exe
+          if-no-files-found: error
+          retention-days: 2
+
       - name: Install final setup in its default Windows program directory
         shell: pwsh
         run: ./scripts/test-final-installer.ps1

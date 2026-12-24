@@ -547,6 +547,7 @@ void PluginHostEngine::loadAsync(const juce::PluginDescription& description,
             instrumentNode = graph->addNode(std::move(instance));
             }
             currentDescription = description;
+            configureInitialBreathRoute(description);
             sf2Mode.store(SupportedInstrumentClassifier::classify(description.name,description.manufacturerName,description.fileOrIdentifier)
                 == SupportedInstrumentClassifier::Brand::sf2);
             player.detailedTiming.instrument.store(instrumentNode->getProcessor());
@@ -950,6 +951,16 @@ bool PluginHostEngine::applyExpressionAttackControl()
     }
     juce::Logger::writeToLog("SWAM Attack Control unavailable: no verified Expression option; unchanged");
     return false;
+}
+
+void PluginHostEngine::configureInitialBreathRoute(const juce::PluginDescription& description)
+{
+    const auto brand = SupportedInstrumentClassifier::classify(description.name, description.manufacturerName, description.fileOrIdentifier);
+    const int controller = brand == SupportedInstrumentClassifier::Brand::ifw ? 2 : 11;
+    swamExpressionChannel.store(1);
+    swamExpressionController.store(controller);
+    swamExpressionRoute.store((1 << 8) | (controller + 1));
+    lastBreathMidiValue.store(-1);
 }
 
 bool PluginHostEngine::applyStandardSwamExpressionCurve(bool initialiseNewInstrument, bool preferBreathGrowl)

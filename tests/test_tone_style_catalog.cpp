@@ -235,6 +235,11 @@ int main()
         checkStyles(instrument.key);
     assert(fengyin::KongInstrumentCatalog::matchProgram("Qin Dizi Solo") != nullptr);
     assert(juce::String(fengyin::KongInstrumentCatalog::matchProgram("Dizi_2")->key) == "kong-dizi-2");
+    using Classifier = fengyin::SupportedInstrumentClassifier;
+    assert(Classifier::classify("IFW","STUDIO-R","IFW.vst3")==Classifier::Brand::ifw);
+    assert(!Classifier::isSupported("IFW FX","STUDIO-R","IFW FX.vst3"));
+    assert(!Classifier::isSupported("IFW","STUDIO-R","IFW FX.vst3"));
+    assert(!Classifier::isSupported("IFW","Other","IFW.vst3"));
     assert(juce::String(fengyin::KongInstrumentCatalog::matchProgram("Erhu_2")->key) == "kong-erhu-2");
     assert(fengyin::KongInstrumentCatalog::matchProgram("Er Hu expressive") != nullptr);
     assert(fengyin::KongInstrumentCatalog::matchProgram("Unrelated Program") == nullptr);

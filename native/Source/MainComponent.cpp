@@ -2613,17 +2613,18 @@ void MainComponent::timerCallback()
             const auto isSwam = brand == fengyin::SupportedInstrumentClassifier::Brand::swam;
             const auto isKong = brand == fengyin::SupportedInstrumentClassifier::Brand::kong;
             const auto isKontakt = brand == fengyin::SupportedInstrumentClassifier::Brand::kontakt;
+            const auto isIfw = brand == fengyin::SupportedInstrumentClassifier::Brand::ifw;
             const auto isSf2 = brand == fengyin::SupportedInstrumentClassifier::Brand::sf2;
             auto item = std::make_unique<juce::DynamicObject>();
             item->setProperty("name", plugin.name);
             item->setProperty("pluginId", plugin.createIdentifierString());
             item->setProperty("isSwam", isSwam);
-            item->setProperty("brand", isKong ? "kong" : isSwam ? "swam" : isKontakt ? "kontakt" : isSf2 ? "sf2" : "unsupported");
-            item->setProperty("supported", isSwam || isKong || isKontakt || isSf2);
+            item->setProperty("brand", isKong ? "kong" : isSwam ? "swam" : isKontakt ? "kontakt" : isSf2 ? "sf2" : isIfw ? "ifw" : "unsupported");
+            item->setProperty("supported", isSwam || isKong || isKontakt || isSf2 || isIfw);
             item->setProperty("chineseName", fengyin::instrumentDisplayName(plugin));
             item->setProperty("instrumentKey", isSwam
                 ? utf8(fengyin::SwamPluginClassifier::instrumentKey(plugin.name.toStdString()))
-                : isKong ? "kong-engine" : isKontakt ? "kontakt-engine" : isSf2 ? "sf2-engine" : juce::String());
+                : isKong ? "kong-engine" : isKontakt ? "kontakt-engine" : isSf2 ? "sf2-engine" : isIfw ? "ifw-engine" : juce::String());
             item->setProperty("label", fengyin::instrumentDisplayName(plugin));
             instruments.add(juce::var(item.release()));
         }
@@ -2844,10 +2845,8 @@ void MainComponent::refreshPluginChoices()
         for (const auto& swam : swamPlugins)
             if (swam.createIdentifierString() == plugin.createIdentifierString())
                 isSwam = true;
-        const auto isKong = fengyin::SupportedInstrumentClassifier::classify(plugin.name, plugin.manufacturerName, plugin.fileOrIdentifier)
-                          == fengyin::SupportedInstrumentClassifier::Brand::kong;
-        const auto isKontakt = fengyin::SupportedInstrumentClassifier::classify(plugin.name, plugin.manufacturerName, plugin.fileOrIdentifier)
-                          == fengyin::SupportedInstrumentClassifier::Brand::kontakt;
+        const auto engineBrand = fengyin::SupportedInstrumentClassifier::classify(plugin.name, plugin.manufacturerName, plugin.fileOrIdentifier);
+        const bool isKong = engineBrand == fengyin::SupportedInstrumentClassifier::Brand::kong;
         if (! isSwam && (plugin.isInstrument || isKong))
         {
             if (isKong && ! kongHeadingAdded)
@@ -2861,7 +2860,7 @@ void MainComponent::refreshPluginChoices()
                 otherHeadingAdded = true;
             }
             cachedInstrumentPlugins.add(plugin);
-            pluginSelector.addItem(isKong || isKontakt || fengyin::SupportedInstrumentClassifier::classify(plugin.name,plugin.manufacturerName,plugin.fileOrIdentifier)==fengyin::SupportedInstrumentClassifier::Brand::sf2 ? fengyin::instrumentDisplayName(plugin)
+            pluginSelector.addItem(engineBrand != fengyin::SupportedInstrumentClassifier::Brand::unsupported ? fengyin::instrumentDisplayName(plugin)
                                           : plugin.name + utf8("（当前版本暂未支持）"), itemId++);
         }
         if (! plugin.isInstrument && ! isKong)
@@ -2934,12 +2933,14 @@ void MainComponent::loadSelectedPlugin()
     currentPresetId.clear();
     currentPresetIsCustom = false;
     currentPluginBrand = brand == fengyin::SupportedInstrumentClassifier::Brand::kong ? "kong"
-        : brand == fengyin::SupportedInstrumentClassifier::Brand::kontakt ? "kontakt" : "swam";
+        : brand == fengyin::SupportedInstrumentClassifier::Brand::kontakt ? "kontakt"
+        : brand == fengyin::SupportedInstrumentClassifier::Brand::ifw ? "ifw" : "swam";
     if (currentPluginBrand == "swam")
     {
         currentInstrumentKey = utf8(fengyin::SwamPluginClassifier::instrumentKey(chosen.name.toStdString()));
         currentInstrumentChineseName = utf8(fengyin::SwamPluginClassifier::instrumentChineseName(chosen.name.toStdString()));
     }
+    else if (currentPluginBrand == "ifw") { currentInstrumentKey="ifw-engine"; currentInstrumentChineseName="IFW"; }
     else
     {
         currentInstrumentKey = "kong-engine";
@@ -4516,13 +4517,14 @@ void MainComponent::activatePluginOutput(const juce::String& pluginName, bool ap
     else if (brand == fengyin::SupportedInstrumentClassifier::Brand::swam) currentPluginBrand = "swam";
     else if (brand == fengyin::SupportedInstrumentClassifier::Brand::kontakt) currentPluginBrand = "kontakt";
     else if (brand == fengyin::SupportedInstrumentClassifier::Brand::sf2) currentPluginBrand = "sf2";
+    else if (brand == fengyin::SupportedInstrumentClassifier::Brand::ifw) { currentPluginBrand="ifw"; currentInstrumentKey="ifw-engine"; currentInstrumentChineseName="IFW"; }
     else if (currentPluginBrand.isEmpty()) currentPluginBrand = "swam";
     const auto hasContainerInstrumentIdentity = currentInstrumentKey.startsWith("container:");
     if (currentPluginBrand == "kontakt") {
         if (!currentInstrumentKey.startsWith("kontakt") && !currentInstrumentKey.startsWith("container:kontakt:")) currentInstrumentKey="kontakt-engine";
         currentInstrumentChineseName=currentInstrumentKey=="kontakt-kensa"?utf8("肯萨"):utf8("Kontakt音源");
     }
-    if (currentPluginBrand != "sf2" && currentPluginBrand != "kontakt" && (currentPluginBrand == "swam" || currentInstrumentKey.isEmpty()
+    if (currentPluginBrand != "ifw" && currentPluginBrand != "sf2" && currentPluginBrand != "kontakt" && (currentPluginBrand == "swam" || currentInstrumentKey.isEmpty()
         || (! currentInstrumentKey.startsWith("kong-") && ! hasContainerInstrumentIdentity
             && currentInstrumentKey != "container-draft")))
     {

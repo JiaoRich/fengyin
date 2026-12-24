@@ -85,11 +85,14 @@ public:
 class SupportedInstrumentClassifier
 {
 public:
-    enum class Brand { unsupported, swam, kong, kontakt, sf2 };
+    enum class Brand { unsupported, swam, kong, kontakt, sf2, ifw };
 
     static Brand classify(const juce::String& name, const juce::String& manufacturer = {},
                           const juce::String& fileOrIdentifier = {})
     {
+        // IFW FX shares the vendor and is an effect, not the wind instrument.
+        if (name.trim().equalsIgnoreCase("IFW") && manufacturer.trim().equalsIgnoreCase("STUDIO-R")
+            && !fileOrIdentifier.endsWithIgnoreCase("IFW FX.vst3")) return Brand::ifw;
         if (name == "FengYin SF2" && (manufacturer.isEmpty() || manufacturer == "FengYin")) return Brand::sf2;
         const auto text = (name + " " + manufacturer).toLowerCase().removeCharacters(" ._-()");
         if (text.contains("kontakt") && (text.contains("nativeinstruments") || name.startsWithIgnoreCase("Kontakt"))) return Brand::kontakt;

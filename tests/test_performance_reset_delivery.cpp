@@ -1,3 +1,4 @@
+#include "TonePackage.h"
 #include "PluginHostEngine.h"
 #include "TechniqueProcessingGraph.h"
 #include "ScopedGraphPause.h"
@@ -347,4 +348,110 @@ void testPerformanceResetDelivery(){
     assert(audioFile.deleteFile());
     std::cout<<"Accompaniment continues while instrument is suspended; device restart passed\n";
     std::cout<<"Production reset delivery: 10 rounds paused restore, queue epochs, fresh bend/note/pair, release, lock/gate, absent processor, repeated reset, Qin/CH2, overflow passed\n";
+}
+
+// Local opt-in check. The plugin stays on its owner's machine.
+int checkWindPackage(const juce::String& path,const juce::File& input){
+    using Access=fengyin::PluginHostEngineTestAccess;
+    juce::VST3PluginFormat format;
+    juce::OwnedArray<juce::PluginDescription> list;
+    format.findAllTypesForFile(list,path);
+    if(list.size()!=1 || !list[0]->isInstrument)return 2;
+    const auto& desc=*list[0];
+    auto root=juce::File::getCurrentWorkingDirectory();
+    auto out=root.getChildFile("verified");
+    if(out.createDirectory().failed())return 8;
+    reset_delivery_test::Device device;
+    juce::MemoryBlock state;
+    fengyin::SoundPreset preset;
+    juce::String error;
+    if(input.existsAsFile()){
+        auto loaded=fengyin::TonePackage::read(input,error);
+        if(!loaded){std::cout<<error<<std::endl;return 9;}
+        preset=*loaded;
+        state=preset.instrumentState;
+    }else{
+        preset.id=juce::Uuid().toString();preset.pluginBrand="ifw";
+        preset.name="IFW Initial";preset.instrumentKey="ifw-engine";preset.instrumentChineseName="IFW";
+        preset.pluginIdentifier=desc.createIdentifierString();preset.instrumentDescriptionXml=desc.createXml()->toString();
+        preset.studioDraft=true;preset.published=true;
+    }
+    if(preset.pluginBrand=="ifw"){
+        if(!desc.name.equalsIgnoreCase("IFW") || !desc.manufacturerName.equalsIgnoreCase("STUDIO-R"))return 2;
+    }else if(preset.pluginBrand!="kontakt" || !desc.name.startsWithIgnoreCase("Kontakt"))return 2;
+    auto file=out.getChildFile(input.existsAsFile()?input.getFileName():juce::String("Initial.fytonepack"));
+    std::cout<<"START "<<preset.name<<" "<<desc.name<<std::endl;
+    for(int pass=0;pass<2;++pass){
+        auto host=std::make_unique<fengyin::PluginHostEngine>();
+        bool done=false,loaded=false;
+        Access::start(*host,device);
+        host->loadAsync(*list[0],48000,128,state,[&](bool ok,const juce::String& msg){
+            loaded=ok;done=true;std::cout<<msg<<std::endl;
+        });
+        auto* loop=juce::MessageManager::getInstance();
+        const double deadline=juce::Time::getMillisecondCounterHiRes()+30000;
+        while(!done && juce::Time::getMillisecondCounterHiRes()<deadline)loop->runDispatchLoopUntil(10);
+        if(!loaded){Access::stop(*host);return 3;}
+        loop->runDispatchLoopUntil(250);
+        auto measure=[&](int blocks){
+            double power=0;
+            for(int i=0;i<blocks;++i){
+                juce::AudioBuffer<float> buf(2,128);buf.clear();
+                host->renderStageLayer(buf.getArrayOfWritePointers(),128,{});
+                for(int c=0;c<2;++c)for(int j=0;j<128;++j){
+                    const double v=buf.getSample(c,j);
+                    if(!std::isfinite(v))return -1.;
+                    power+=v*v;
+                }
+                if(i%16==0)loop->runDispatchLoopUntil(1);
+            }
+            return std::sqrt(power/(256.*blocks));
+        };
+        bool valid=measure(32)>=0;
+        if(preset.pluginBrand=="kontakt"){
+            for(int i=0;i<100;++i){loop->runDispatchLoopUntil(25);valid=measure(4)>=0 && valid;}
+        }
+        auto captured=host->captureInstrumentState();
+        if(!pass){
+            preset.instrumentState=captured;
+            if(preset.pluginBrand=="kontakt")preset.samplerState=captured;
+            if(!fengyin::TonePackage::write(preset,file)){Access::stop(*host);return 5;}
+        }else if(preset.pluginBrand=="ifw"){
+            file.withFileExtension("state").replaceWithData(captured.getData(),captured.getSize());
+        }
+        host->breathChanged(1.f/127);host->noteOn(60,.75f);
+        double quiet=0,loud=0;
+        for(int i=1;i<=253;++i){
+            int v=i<=127?i:254-i;
+            host->breathChanged(v/127.f);
+            double rms=measure(8);
+            valid=valid && rms>=0;
+            if(v>=100)loud+=rms/55;
+            if(v<=20)quiet+=rms/40;
+            std::cout<<pass<<','<<v<<','<<rms<<'\n';
+        }
+        host->noteOff(60);host->breathChanged(0);
+        valid=valid && measure(750)>=0;
+        const double tail=measure(64);
+        std::cout<<"quiet="<<quiet<<" loud="<<loud<<" tail="<<tail<<std::endl;
+        auto saved=fengyin::TonePackage::read(file,error);
+        if(!saved){Access::stop(*host);return 6;}
+        state=saved->instrumentState;
+        Access::stop(*host);
+        if(input.existsAsFile() && (!valid || state.getSize()==0 || loud<.0001 || loud<quiet*1.25 || tail<0 || tail>loud*.1))return 4;
+    }
+    return 0;
+}
+
+int testIfwPlugin(const juce::String& path){
+    auto src=juce::File::getCurrentWorkingDirectory().getChildFile("input");
+    auto files=src.findChildFiles(juce::File::findFiles,false,"*.fytonepack");
+    if(files.isEmpty())return checkWindPackage(path,{});
+    int failed=0;
+    for(const auto& f:files){
+        auto code=checkWindPackage(path,f);
+        std::cout<<"RESULT "<<f.getFileName()<<" "<<code<<std::endl;
+        if(code)++failed;
+    }
+    return failed;
 }

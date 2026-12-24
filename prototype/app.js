@@ -496,10 +496,11 @@ function inferInstrumentKey(name = '') {
 function isSupportedInstrument(item = {}) {
   if (item.supported === false) return false;
   return /swam|kong|qin|kontakt/i.test(`${item.name || ''} ${item.label || ''} ${item.brand || ''}`)
-    || item.isSwam === true || item.brand === 'kong' || item.brand === 'sf2';
+    || item.isSwam === true || item.brand === 'kong' || item.brand === 'sf2' || item.brand === 'ifw';
 }
 
 function instrumentDisplayName(item = {}) {
+  if (item.brand === 'ifw') return 'IFW 电吹管合成器';
   if (item.brand === 'sf2') return 'sf2格式音源';
   if (item.brand === 'kong' || /qin|kong/i.test(item.name || '')) return '民乐引擎';
   if (item.brand === 'swam' || item.isSwam === true || /swam/i.test(item.name || '')) {
@@ -1309,14 +1310,15 @@ $('#cancel-preset-name')?.addEventListener('click', () => { $('#preset-name-dial
 $('#confirm-preset-name')?.addEventListener('click', () => {
   const name = $('#preset-name-input').value.trim();
   if (!name) return toast('请输入方案名称');
+  const isIfw = currentInstrument?.brand === 'ifw' || currentInstrument?.instrumentKey === 'ifw-engine';
   const duplicate = savedPresets.some(item => String(item.name || '').toLowerCase() === name.toLowerCase()
-    && (item.brand || 'swam') === ((currentInstrument?.brand === 'kong'
+    && (item.brand || 'swam') === (isIfw ? 'ifw' : (currentInstrument?.brand === 'kong'
       || currentInstrument?.instrumentKey?.startsWith('kong-')
       || currentInstrument?.instrumentKey?.startsWith('container:kong-v3:')) ? 'kong' : 'swam'));
   if (duplicate && !window.confirm(`已有名为“${name}”的方案。\n\n点击“确定”覆盖，点击“取消”返回改名。`)) return;
   nativeEvent('saveCustomPreset', {name,settings:expertSettings,baseStyleId:toneStylesForInstrument(currentInstrument?.instrumentKey)[currentToneStyleIndex]?.id || 'natural'});
   if (!window.__JUCE__?.backend?.emitEvent) {
-    savedPresets.unshift({name,brand:(currentInstrument?.brand === 'kong'
+    savedPresets.unshift({name,brand:isIfw ? 'ifw' : (currentInstrument?.brand === 'kong'
       || currentInstrument?.instrumentKey?.startsWith('kong-')
       || currentInstrument?.instrumentKey?.startsWith('container:kong-v3:'))?'kong':'swam',instrumentChineseName:currentInstrument?.chineseName});
     renderPresets();
@@ -3097,7 +3099,7 @@ window.__JUCE__?.backend?.addEventListener('backendState', state => {
         .filter(({item}) => isSupportedInstrument(item));
       const swam = supported.filter(({item}) => item.brand === 'swam' || item.isSwam === true);
       const kong = supported.filter(({item}) => item.brand === 'kong');
-      const sf2 = supported.filter(({item}) => item.brand === 'sf2');
+      const sf2 = supported.filter(({item}) => item.brand === 'sf2' || item.brand === 'ifw');
       const kontakt = supported.filter(({item}) => item.brand === 'kontakt' || /kontakt/i.test(item.name || item.label || ''));
       const unsupported = availableInstruments.map((item,index) => ({item,index})).filter(({item}) => !isSupportedInstrument(item));
       $('#instrument-select').innerHTML = `<option value="">请选择音源</option>${swam.length ? `<optgroup label="西洋乐器">${swam.map(({item,index}) => `<option value="${index}">${escapeHtml(instrumentDisplayName(item))}</option>`).join('')}</optgroup>` : ''}${kong.length ? `<optgroup label="民乐引擎">${kong.map(({item,index}) => `<option value="${index}">${escapeHtml(instrumentDisplayName(item))}</option>`).join('')}</optgroup>` : ''}${sf2.length ? `<optgroup label="其他音源">${sf2.map(({item,index}) => `<option value="${index}">${escapeHtml(instrumentDisplayName(item))}</option>`).join('')}</optgroup>` : ''}${unsupported.length ? `<optgroup label="暂未支持">${unsupported.map(({item,index}) => `<option class="unsupported-plugin" value="${index}">${escapeHtml(instrumentDisplayName(item))}（暂未支持）</option>`).join('')}</optgroup>` : ''}`;
@@ -3363,7 +3365,7 @@ nativeEvent('webReady',{videoSession:videoWebSession});
 renderSmartAdapter({});
 renderTechniqueMappings();
 clearInstrumentArtwork();
-$('.prototype-note').textContent = '风吟 1.4.1 · 本地运行，不会上传个人资料。';
+$('.prototype-note').textContent = '风吟 1.4.2 · 本地运行，不会上传个人资料。';
 if (!window.__JUCE__?.backend?.emitEvent) {
   availableInstruments = [
     {name:'SWAM Violin',label:'SWAM Violin',chineseName:'小提琴',instrumentKey:'violin',brand:'swam',isSwam:true},

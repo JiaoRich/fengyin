@@ -251,6 +251,7 @@ public:
 private:
     void loadSf2Async(const juce::PluginDescription&,double,int,const juce::MemoryBlock&,LoadCallback,const Sf2LoadOptions&);
     void routeTechnique(PerformanceTechnique technique,float value) noexcept;
+    void configureInitialBreathRoute(const juce::PluginDescription&);
     void prepareTempoVibrato(juce::AudioPluginInstance& plugin);
     std::atomic<int> musicTempoMode {1};
     std::atomic<bool> automaticVibratoActive {false},tempoRateDirty {false};
