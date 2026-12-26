@@ -502,6 +502,16 @@ void PluginHostEngine::loadAsync(const juce::PluginDescription& description,
                 }
                 juce::Logger::writeToLog("Plugin state restore returned");
             }
+            const bool ifw = SupportedInstrumentClassifier::classify(description.name, description.manufacturerName,
+                description.fileOrIdentifier) == SupportedInstrumentClassifier::Brand::ifw;
+            if (ifw && restoredProcessor->getTotalNumOutputChannels()==0)
+            {
+                if (auto* bus=restoredProcessor->getBus(false,0))
+                {
+                    if (!bus->enable(true))
+                        bus->setCurrentLayout(juce::AudioChannelSet::stereo());
+                }
+            }
             restoredProcessor->suspendProcessing(false);
             if (cached && cached->graph)
             {
@@ -557,9 +567,14 @@ void PluginHostEngine::loadAsync(const juce::PluginDescription& description,
             previousReleaseParameters.clear();
             if (! rebuildConnections())
             {
+                auto reason=juce::String::fromUTF8("音源已打开，但无法连接到声音输出，请重新选择声音设备");
+                if (ifw)
+                    reason="IFW routing failed: MIDI="+juce::String(int(restoredProcessor->acceptsMidi()))
+                        +" buses="+juce::String(restoredProcessor->getBusCount(false))
+                        +" outputs="+juce::String(restoredProcessor->getTotalNumOutputChannels())
+                        +" destination="+juce::String(audioOutputNode->getProcessor()->getTotalNumInputChannels());
                 unload();
-                if (completion)
-                    completion(false, juce::String::fromUTF8("音源已打开，但无法连接到声音输出，请重新选择声音设备"));
+                if (completion) completion(false,reason);
                 return;
             }
             // Set the reset policy before exposing the new processor to an

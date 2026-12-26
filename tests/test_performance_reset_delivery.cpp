@@ -356,11 +356,20 @@ int checkWindPackage(const juce::String& path,const juce::File& input){
     juce::VST3PluginFormat format;
     juce::OwnedArray<juce::PluginDescription> list;
     format.findAllTypesForFile(list,path);
-    if(list.size()!=1 || !list[0]->isInstrument)return 2;
+    if(list.size()!=1 || !list[0]->isInstrument){std::cout<<"SCAN failed "<<list.size()<<std::endl;return 2;}
     const auto& desc=*list[0];
     auto root=juce::File::getCurrentWorkingDirectory();
     auto out=root.getChildFile("verified");
     if(out.createDirectory().failed())return 8;
+    if(!input.existsAsFile() && desc.name.equalsIgnoreCase("IFW")){
+        juce::String warning;
+        auto probe=format.createInstanceFromDescription(desc,48000.,128,warning);
+        if(!probe){std::cout<<"CREATE "<<warning<<std::endl;return 3;}
+        std::cout<<"BUS midi="<<int(probe->acceptsMidi())<<" channels="<<probe->getTotalNumOutputChannels()
+                 <<" buses="<<probe->getBusCount(false)<<std::endl;
+        juce::MemoryBlock data;probe->getStateInformation(data);
+        out.getChildFile("original.state").replaceWithData(data.getData(),data.getSize());
+    }
     reset_delivery_test::Device device;
     juce::MemoryBlock state;
     fengyin::SoundPreset preset;
@@ -438,7 +447,7 @@ int checkWindPackage(const juce::String& path,const juce::File& input){
         if(!saved){Access::stop(*host);return 6;}
         state=saved->instrumentState;
         Access::stop(*host);
-        if(input.existsAsFile() && (!valid || state.getSize()==0 || loud<.0001 || loud<quiet*1.25 || tail<0 || tail>loud*.1))return 4;
+        if((!valid || state.getSize()==0 || loud<.0001 || loud<quiet*1.25 || tail<0 || tail>loud*.1))return 4;
     }
     return 0;
 }
