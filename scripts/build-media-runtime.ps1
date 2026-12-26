@@ -13,9 +13,11 @@ $Audio = Join-Path $Root 'third_party/recording-audio'
 $Nuget = Join-Path $Root 'third_party/nuget-packages'
 if (-not (Test-Path -LiteralPath (Join-Path $Vlc 'fengyin-source.json'))) { throw 'Prepare pinned VLC dependencies first' }
 Checked 'Audio-only source verification' { python (Join-Path $PSScriptRoot 'prepare_audio_recording.py') $Audio }
+$Speech = Join-Path $Root 'third_party/score-speech'
+Checked 'Verify speech runtime' { python (Join-Path $PSScriptRoot 'prepare_score_speech.py') $Speech }
 $ConfigureArgs = @('-S',$Root,'-B',$BuildDir,'-G','Visual Studio 17 2022','-A','x64',
     '-DBUILD_TESTING=OFF','-DFENGYIN_ARCHIVED_VIDEO_RECORDING=OFF',
-    "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$Nuget","-DFENGYIN_VLC_ROOT=$Vlc","-DFENGYIN_RECORDING_ROOT=$Audio")
+    "-DFENGYIN_SCORE_VOICE_RUNTIME_ROOT=$Speech","-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$Nuget","-DFENGYIN_VLC_ROOT=$Vlc","-DFENGYIN_RECORDING_ROOT=$Audio")
 if ($JuceSource) {
     $JuceSource = (Resolve-Path -LiteralPath $JuceSource).Path
     Checked 'Production JUCE patches' { cmake "-DJUCE_SOURCE_DIR=$JuceSource" -P (Join-Path $PSScriptRoot 'patch-juce-wasapi-raw.cmake') }
@@ -23,7 +25,7 @@ if ($JuceSource) {
 }
 Checked 'Configure development runtime' { cmake @ConfigureArgs }
 Checked 'Build runtime targets only' {
-    cmake --build $BuildDir --config Release --target FengYin FengYinRecorder FengYinAudioEngine FengYinAudioWatchdog FengYinDriverSetup FengYinScreenCapture --parallel 4
+    cmake --build $BuildDir --config Release --target FengYin FengYinRecorder FengYinScreenCapture --parallel 4
 }
 $Revision = (& git -C $Root rev-parse --short=12 HEAD).Trim()
 if ($LASTEXITCODE -ne 0) { throw 'Cannot identify runtime source revision' }
@@ -32,13 +34,14 @@ if (Test-Path -LiteralPath $Package) { throw 'Use a new output directory; do not
 New-Item -ItemType Directory -Path $Package -Force | Out-Null
 $Main = Join-Path $BuildDir 'FengYin_artefacts/Release/FengYin.exe'
 Copy-Item -LiteralPath $Main -Destination (Join-Path $Package 'FengYin.exe')
-foreach ($Name in @('FengYinRecorder','FengYinAudioEngine','FengYinAudioWatchdog','FengYinDriverSetup','FengYinScreenCapture')) {
+foreach ($Name in @('FengYinRecorder','FengYinScreenCapture')) {
     Copy-Item -LiteralPath (Join-Path $BuildDir "Release/$Name.exe") -Destination $Package
 }
 New-Item -ItemType Directory -Path (Join-Path $Package 'components') -Force | Out-Null
 Copy-Item -LiteralPath $Vlc -Destination (Join-Path $Package 'components/VLC') -Recurse
 Copy-Item -LiteralPath $Audio -Destination (Join-Path $Package 'components/Recording') -Recurse
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'media-runtime-test') -Destination $Package -Recurse
+Copy-Item (Join-Path (Split-Path $Main) '*.dll') $Package -Force
+Copy-Item (Join-Path $Speech 'model') (Join-Path $Package 'components/ScoreSpeech') -Recurse
 Copy-Item -LiteralPath (Join-Path $Root 'THIRD_PARTY_NOTICES.md') -Destination $Package
 
 # This is an actual audio-only encoder check, not target-device capture acceptance.

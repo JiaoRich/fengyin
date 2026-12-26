@@ -5,8 +5,21 @@ namespace fengyin
 SoundPresetStore::SoundPresetStore(juce::File storageDirectory)
 {
     directory = storageDirectory == juce::File()
-        ? juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("FengYin")
+        ? juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("FengYinFX142")
         : std::move(storageDirectory);
+    if (directory.getFileName() == "FengYinFX142" && !getFile().exists())
+    {
+        const auto seed = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
+                            .getSiblingFile("FX-presets.xml");
+        if (auto xml = juce::XmlDocument::parse(seed); xml && xml->getIntAttribute("version") == 9
+            && xml->getNumChildElements() == 66 && fromXml(*xml).size() == 66)
+        {
+            directory.createDirectory();
+            juce::TemporaryFile tmp(getFile());
+            if (seed.copyFileTo(tmp.getFile()) && !getFile().exists())
+                tmp.overwriteTargetFileWithTemporary();
+        }
+    }
 }
 
 juce::Array<SoundPreset> SoundPresetStore::loadAll() const
