@@ -36,13 +36,13 @@ const auto licensePublicKey = juce::String("5,d47f8d2272ed935eb504695cc78aa24a67
 juce::File favoriteFile()
 {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("FengYin").getChildFile("tone-favorites.json");
+        .getChildFile("FengYinFX142").getChildFile("tone-favorites.json");
 }
 
 juce::File scoreWebRuntimeRoot()
 {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("FengYin").getChildFile("web-runtime");
+        .getChildFile("FengYinFX142").getChildFile("web-runtime");
 }
 
 float unitControl(double value, float fallback)
@@ -152,7 +152,7 @@ MainComponent::MainComponent() : license(licensePublicKey), machineCode(license.
     lowPerformanceToggle.onClick = [this] { repaint(); };
     addAndMakeVisible(lowPerformanceToggle);
 
-    title.setText(utf8("风吟 · 开始演奏"), juce::dontSendNotification);
+    title.setText(utf8("风吟FX测试版 · 开始演奏"), juce::dontSendNotification);
     title.setFont(juce::FontOptions(28.0f, juce::Font::bold));
     title.setColour(juce::Label::textColourId, juce::Colours::white);
     addAndMakeVisible(title);
@@ -421,7 +421,7 @@ void MainComponent::setupWebInterface()
         .withBackend(juce::WebBrowserComponent::Options::Backend::webview2)
         .withWinWebView2Options(juce::WebBrowserComponent::Options::WinWebView2{}
             .withUserDataFolder(juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                .getChildFile("FengYin").getChildFile("WebView2"))
+                .getChildFile("FengYinFX142").getChildFile("WebView2"))
             .withStatusBarDisabled()
             .withBackgroundColour(juce::Colour(0xff07101d)))
         .withAppleWkWebViewOptions(juce::WebBrowserComponent::Options::AppleWkWebView{}
@@ -1078,7 +1078,7 @@ void MainComponent::setupWebInterface()
         .withEventListener("showAudioSettings", [this](juce::var) { showDeviceSettings(); })
         .withEventListener("exportAudioPathDiagnostic", [this](juce::var)
         {
-            const auto folder = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("FengYin");
+            const auto folder = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("FengYinFX142");
             const auto destination = juce::File::getSpecialLocation(juce::File::userDesktopDirectory)
                 .getNonexistentChildFile(utf8("风吟音频链路诊断-") + juce::Time::getCurrentTime().formatted("%Y%m%d-%H%M%S"), ".txt");
             const auto contents = juce::String("FengYin audio-path diagnostic v1\nExported: ")
@@ -1723,7 +1723,7 @@ void MainComponent::showPage(Page page)
     currentPage = page;
     const juce::String names[] { utf8("开始演奏"), utf8("音色方案"), utf8("定制音色"),
                                 utf8("电吹管设置"), utf8("声音设置"), utf8("软件设置") };
-    title.setText(utf8("风吟 · ") + names[static_cast<int>(page)], juce::dontSendNotification);
+    title.setText(utf8("风吟FX测试版 · ") + names[static_cast<int>(page)], juce::dontSendNotification);
     updatePageVisibility();
     resized();
     repaint();
@@ -2021,7 +2021,7 @@ void MainComponent::logAudioDiagnostic(const fengyin::AudioDeviceStatus& status)
     if(now<nextAudioDiagnosticMs)return;
     nextAudioDiagnosticMs=now+5000;
     const bool detailed=pluginHost.isStageTimingEnabled();
-    const auto folder=juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("FengYin");
+    const auto folder=juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("FengYinFX142");
     folder.createDirectory();
     const auto log=folder.getChildFile(detailed?"audio-timing-diagnostic.log":"audio-source-diagnostic.log");
     if(log.getSize()>(detailed?16*1024*1024:256*1024))log.replaceWithText("");
@@ -2649,6 +2649,7 @@ void MainComponent::timerCallback()
             item->setProperty("assetName", utf8(tone.assetName.data()));
             publishedTones.add(juce::var(item.release()));
         }
+        publishedTones.clear(); // This comparison build lists only its private preset collection.
         state->setProperty("publishedTones", juce::var(publishedTones));
         juce::Array<juce::var> presets;
         for (const auto& preset : cachedPresets)
@@ -2869,6 +2870,7 @@ void MainComponent::refreshPluginChoices()
             effectSelector.addItem(plugin.name, cachedEffectPlugins.size());
         }
     }
+    refreshPresetChoices();
     pluginChoicesLoaded = true;
     pluginStatus.setText(utf8("扫描完成，共找到 ") + juce::String(plugins.size()) + utf8(" 个音源或效果器"),
                          juce::dontSendNotification);
@@ -3481,6 +3483,20 @@ void MainComponent::useTestSynth()
 void MainComponent::refreshPresetChoices()
 {
     cachedPresets = presetStore.loadAll();
+    // Keep the UI availability check consistent with portable preset loading.
+    for (auto& preset : cachedPresets)
+    {
+        auto xml = juce::parseXML(preset.instrumentDescriptionXml);
+        juce::PluginDescription saved;
+        if (!xml || !saved.loadFromXml(*xml) || saved.uniqueId == 0) continue;
+        for (const auto& plugin : cachedInstrumentPlugins)
+            if (plugin.uniqueId == saved.uniqueId && plugin.pluginFormatName == saved.pluginFormatName
+                && plugin.manufacturerName.trim().equalsIgnoreCase(saved.manufacturerName.trim()))
+            {
+                preset.pluginIdentifier = plugin.createIdentifierString();
+                break;
+            }
+    }
     std::sort(cachedPresets.begin(), cachedPresets.end(), [](const auto& a, const auto& b)
     { return a.name.compareIgnoreCase(b.name) < 0; });
     presetSelector.clear(juce::dontSendNotification);
@@ -4012,7 +4028,7 @@ void MainComponent::showRecordingManager()
 juce::File MainComponent::getOnboardingMarkerFile()
 {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("FengYin").getChildFile("setup-complete.txt");
+        .getChildFile("FengYinFX142").getChildFile("setup-complete.txt");
 }
 
 void MainComponent::showSetupGuide(bool automatic)
@@ -4599,7 +4615,7 @@ namespace
 juce::File bendPreferencesFile()
 {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("FengYin").getChildFile("bend-ranges.json");
+        .getChildFile("FengYinFX142").getChildFile("bend-ranges.json");
 }
 juce::var readBendPreferences()
 {
