@@ -3741,6 +3741,27 @@ void MainComponent::commitCustomPreset(const juce::String& name, const juce::Str
         currentPresetIsCustom = true;
         currentBaseToneSettings = settings;
         if(preset.performanceReverb)currentBaseToneSettings.reverbMix=preset.reverbMix;
+        // Publishing the very card that was active before entering the studio
+        // must replace its return snapshot too. Use the committed bytes, not
+        // another capture (the live controller position can already differ).
+        if (publish && editingReturnValid && editingReturnHadPlugin
+            && preset.pluginBrand == "kontakt" && editingReturnPluginBrand == "kontakt"
+            && editingReturnPresetId == preset.id && editingReturnInstrumentKey == preset.instrumentKey
+            && preset.instrumentState.getSize() != 0)
+        {
+            editingReturnPluginIdentifier = preset.pluginIdentifier;
+            editingReturnPresetName = preset.name;
+            editingReturnStyleId = "custom:" + preset.id;
+            editingReturnInstrumentName = preset.instrumentChineseName;
+            editingReturnWasCustom = true;
+            editingReturnModelIndex = preset.instrumentModelIndex;
+            editingReturnToneParameters = preset.toneParameters;
+            editingReturnInstrumentState = preset.instrumentState;
+            editingReturnEffects = preset.effects;
+            editingReturnDjSource = preset.djSource;
+            editingReturnPerformanceReverb = preset.performanceReverb;
+            editingReturnToneSettings = currentBaseToneSettings;
+        }
         editingPresetId = preset.id;
         refreshPresetChoices();
         pluginStatus.setText(utf8("已保存草稿：") + name, juce::dontSendNotification);
