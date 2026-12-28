@@ -263,9 +263,11 @@ void testPerformanceReverbPlugin(const juce::String&,const juce::String&);
 void testSf2Host(const juce::String&,const juce::File&);
 int testIfwPlugin(const juce::String&);
 int checkIfwGlide(const juce::String&,const juce::File&);
+int compareRack(const juce::String&,const juce::File&);
 int main(int argc,char** argv){
     juce::ScopedJuceInitialiser_GUI init;
     fengyin::DjHostTestAccess::checkIfwBreath();
+    if(argc==4 && juce::String(argv[1])=="--rack") return compareRack(juce::String::fromUTF8(argv[2]),juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[3])));
     if(argc==4 && juce::String(argv[1])=="--ifw-glide")
         return checkIfwGlide(juce::String::fromUTF8(argv[2]),juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[3])));
     if(argc==2 && juce::String(argv[1])=="--ifw-route")return 0;

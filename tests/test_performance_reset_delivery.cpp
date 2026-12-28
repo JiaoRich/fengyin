@@ -490,3 +490,57 @@ int checkIfwGlide(const juce::String& path,const juce::File& preset){
     if(!preset.existsAsFile())return 15;
     return checkWindPackage(path,preset,true);
 }
+
+// Opt-in offline measurement. Input must be a locally supplied Kontakt package.
+int compareRack(const juce::String& path,const juce::File& file){
+ using namespace fengyin;
+ using A=PluginHostEngineTestAccess;
+ juce::String err;auto p=TonePackage::read(file,err);
+ if(!p||p->pluginBrand!="kontakt"||!p->instrumentState.getSize())return 20;
+ juce::VST3PluginFormat fmt;juce::OwnedArray<juce::PluginDescription> list;
+ fmt.findAllTypesForFile(list,path);
+ if(list.size()!=1||!list[0]->name.startsWithIgnoreCase("Kontakt"))return 21;
+ std::cout<<"bytes="<<p->instrumentState.getSize()<<" duplicate="<<(p->instrumentState==p->samplerState)<<std::endl;
+ reset_delivery_test::Device d;auto* loop=juce::MessageManager::getInstance();
+ for(int mode=0;mode<8;++mode){
+  auto h=std::make_unique<PluginHostEngine>(); A::start(*h,d);
+  auto load=[&](bool empty){
+   bool done=false,good=false;
+   h->loadAsync(*list[0],48000,128,empty?juce::MemoryBlock():p->instrumentState,[&](bool ok,const juce::String&){good=ok;done=true;});
+   for(int i=0;i<3000&&!done;++i)loop->runDispatchLoopUntil(10);
+   return done&&good;
+  };
+  auto play=[&](int n){
+   double e=0;
+   for(int i=0;i<n;++i){
+    float l[128]{},r[128]{};float* out[]={l,r};h->renderStageLayer(out,128,{});
+    for(int j=0;j<128;++j)e+=double(l[j])*l[j]+double(r[j])*r[j];
+    if(i%16==0)loop->runDispatchLoopUntil(2);
+   }
+   return 10*std::log10(e/(n*256)+1e-15);
+  };
+  if(!load(mode==1||mode==2))return 22;
+  if(mode==2||mode==3){play(120);if(!load(false))return 23;}
+  auto& g=dynamic_cast<TechniqueProcessingGraph&>(A::graph(*h));
+  auto prev=g.preparePerformanceMidi;
+  if(mode>=4)g.preparePerformanceMidi=[&](juce::MidiBuffer& m){
+   prev(m);juce::MidiBuffer kept;
+   for(auto e:m){auto msg=e.getMessage();
+    if(msg.isController()&&msg.getControllerNumber()<120&&(mode==4||msg.getControllerNumber()==(mode==5?2:mode==6?11:1)))continue;
+    kept.addEvent(msg,e.samplePosition);
+   }m.swapWith(kept);
+  };
+  play(100);
+  g.preparePerformanceMidi=prev;
+  if(mode==1)h->getPlugin()->setStateInformation(p->instrumentState.getData(),int(p->instrumentState.getSize()));
+  for(int i=0;i<96;++i){loop->runDispatchLoopUntil(25);play(4);}
+  std::cout<<"mode "<<mode<<" dB:";
+  for(int v:{20,64,105,127,64}){
+   h->breathChanged(v/127.f);if(v==20)h->noteOn(60,.75f);
+   play(70);double db=play(120);if(!std::isfinite(db))return 24;std::cout<<" "<<db;
+  }
+  h->noteOff(60);h->breathChanged(0);play(430);
+  std::cout<<" tail "<<play(96)<<std::endl;A::stop(*h);
+ }
+ return 0;
+}
