@@ -45,4 +45,5 @@ execute_process(COMMAND ${CMAKE_COMMAND} -DJUCE_SOURCE_DIR=${juce_SOURCE_DIR}
         target_compile_options(FengYinDjHostTests PRIVATE -UNDEBUG)
     endif()
 
+target_sources(FengYinDjHostTests PRIVATE tests/test_sf2_host.cpp)
 target_link_libraries(FengYinDjHostTests PRIVATE setupapi cfgmgr32)
