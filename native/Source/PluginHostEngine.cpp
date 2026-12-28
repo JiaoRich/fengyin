@@ -1,3 +1,4 @@
+#include "AccordionReset.h"
 #include "SwamTechniqueParameterPolicy.h"
 #include "PluginHostEngine.h"
 #include "../Sf2/Sf2State.h"
@@ -161,7 +162,11 @@ void RecordingAudioProcessorPlayer::preparePerformanceMidi(juce::MidiBuffer& mes
     if (deliveredResetGeneration == blockGeneration) return;
     resetMidi.clear();
     sendPerformanceReset(kongResetMode.load(std::memory_order_acquire),
-        [this](const juce::MidiMessage& message) { resetMidi.addEvent(message, 0); });
+        [this](const juce::MidiMessage& message)
+        {
+            if (message.isControllerOfType(1) && accordionWheel.load()) return;
+            resetMidi.addEvent(message, 0);
+        });
     // Explicit sample-zero ordering: fresh notes/bends at the same sample follow
     // the reset, even when their device timestamp predates this audio callback.
     resetMidi.addEvents(messages, 0, -1, 0);
@@ -586,6 +591,9 @@ void PluginHostEngine::loadAsync(const juce::PluginDescription& description,
             nativePressureEnabled.store(fengyin::SupportedInstrumentClassifier::classify(
                 description.name, description.manufacturerName, description.fileOrIdentifier)
                     == fengyin::SupportedInstrumentClassifier::Brand::swam);
+            player.preserveAccordionWheel(SupportedInstrumentClassifier::classify(
+                description.name, description.manufacturerName, description.fileOrIdentifier)
+                    == SupportedInstrumentClassifier::Brand::kontakt && isIeAccordionCombined(initialState));
             // Keep the entire caller's initialization transaction silent, not
             // just individual parameter writes. The device may already be live.
             graph->suspendProcessing(true);
@@ -800,6 +808,7 @@ void PluginHostEngine::unload()
     ++loadGeneration;
     ++effectLoadGeneration;
     player.setProcessor(nullptr);
+    player.preserveAccordionWheel(false);
     player.detailedTiming.instrument.store(nullptr);
     // Stop audio before destroying third-party editors and their processors.
     instrumentEditorWindow.reset();
@@ -1890,6 +1899,10 @@ bool PluginHostEngine::restoreContainerState(const juce::MemoryBlock& state)
     const juce::ScopedLock lock(processor->getCallbackLock());
     processor->suspendProcessing(true);
     processor->setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    const auto desc = processor->getPluginDescription();
+    player.preserveAccordionWheel(SupportedInstrumentClassifier::classify(
+        desc.name, desc.manufacturerName, desc.fileOrIdentifier)
+            == SupportedInstrumentClassifier::Brand::kontakt && isIeAccordionCombined(state));
     processor->suspendProcessing(false);
     resetPerformance();
     return true; // setStateInformation has no result; soundbank availability is verified by the caller.

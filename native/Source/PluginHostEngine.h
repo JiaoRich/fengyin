@@ -68,6 +68,7 @@ public:
     // A suspended/skipped block must never acknowledge delivery of a reset.
     void preparePerformanceMidi(juce::MidiBuffer& messages);
     std::atomic<bool> instrumentEffectsInGraph{false};
+    void preserveAccordionWheel(bool enabled) noexcept { accordionWheel.store(enabled); }
     void setKongResetMode(bool enabled) noexcept { kongResetMode.store(enabled, std::memory_order_release); }
     [[nodiscard]] uint64_t getDroppedMidiEventCount() const noexcept { return midiQueue.droppedCount(); }
     std::atomic<uint64_t> callbackCount { 0 }, callbackOverruns { 0 }, signalBlocks { 0 };
@@ -91,6 +92,7 @@ private:
     std::uint64_t blockGeneration = 0, deliveredResetGeneration = 0;
     std::optional<RealtimeMidiEvent> deferredMidi;
     juce::MidiBuffer resetMidi;
+    std::atomic<bool> accordionWheel { false };
     std::atomic<bool> kongResetMode { false };
     double currentSampleRate = 48000.0;
     RecordingService* recorder = nullptr;

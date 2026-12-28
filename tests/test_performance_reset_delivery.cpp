@@ -239,6 +239,24 @@ void testPerformanceResetDelivery(){
     testInputStreamRecovery(); testAudioStreamRecoveryPolicy();
     using Access=fengyin::PluginHostEngineTestAccess;
     reset_delivery_test::Device device;
+    {
+        auto host=std::make_unique<fengyin::PluginHostEngine>();
+        auto& probe=Access::install(*host,device);
+        for(bool accordion : {false,true,false}) {
+            probe.received.clear();
+            Access::player(*host).preserveAccordionWheel(accordion);
+            host->resetPerformance();
+            Access::block(*host);
+            bool wheel=false, breath=false, release=false;
+            for(const auto& m : probe.received) {
+                wheel |= m.isControllerOfType(1);
+                breath |= m.isControllerOfType(11);
+                release |= m.isAllNotesOff();
+            }
+            assert(wheel==!accordion && breath && release && probe.pitch==8192);
+        }
+        Access::stop(*host);
+    }
     for(int round=0;round<10;++round){
         auto h=std::make_unique<fengyin::PluginHostEngine>();auto& instrument=Access::install(*h,device);
         auto& player=Access::player(*h);auto& graph=Access::graph(*h);
