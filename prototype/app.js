@@ -5351,3 +5351,176 @@ mountPerformanceMixer();
   main.addEventListener('click',()=>setRunning(!running));
   render();
 })();
+
+// Per-tone editor, mounted only inside the authenticated studio.
+;(() => {
+const button=document.createElement('button')
+button.type='button'
+button.id='studio-cc'
+button.textContent='MIDI 化妆师'
+document.querySelector('#custom-tone-editor .custom-source-row').after(button)
+const dlg=document.createElement('dialog')
+dlg.style.cssText='margin:auto;padding:0;border:0;border-radius:24px;background:transparent;width:min(1240px,96vw);max-width:96vw;max-height:92vh;color:inherit;overflow:visible'
+document.body.append(dlg)
+const host=document.createElement('div')
+dlg.append(host)
+const root=host.attachShadow({mode:'open'})
+root.innerHTML=`<style>
+*{box-sizing:border-box}:host{margin:0;color:var(--text,#eff5e9);background:radial-gradient(ellipse at 80% 34%,#688477,#27453f 53%,#102823 100%);display:block;font:16px/1.5 "PingFang SC","Microsoft YaHei",sans-serif;--gold:#f0c597;--mint:#95e0c1;--line:#ffffff25;--dim:#b1c8bf;font-variant-numeric:tabular-nums}
+#land{position:fixed;inset:auto 0 0;z-index:-1;width:100%;height:76%;pointer-events:none}main{width:min(1320px,96%);margin:auto;padding:22px 0}header,.row,footer,.tabs,.split,.test{display:flex;align-items:center;gap:12px}.split,header,footer{justify-content:space-between}h1,h2,p{margin:0}h1{font-size:25px}h2{font-size:21px}small,.dim,label{color:var(--dim);font-size:14px}.logo{font: bold 32px STKaiti,KaiTi,serif;letter-spacing:4px;border-right:1px solid var(--line);padding-right:20px;margin-right:6px}.tag{background:#acdfc01a;padding:4px 10px;border-radius:8px;color:var(--mint);font-size:13px}
+button,select,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:11px;background:#ffffff08;padding:0 14px;min-height:43px;cursor:pointer;touch-action:manipulation}button{white-space:nowrap;font-weight:550}button:hover,select:hover{background:#ffffff18;border-color:#aacabe88}button:disabled{opacity:.38;cursor:default}button.on,.primary{background:var(--accent,#916e54);border-color:#cba380;color:#fff8ea}button.on:hover,.primary:hover{background:#a47e60}button.flat{border-color:transparent;background:none;color:var(--dim)}button.flat:hover{color:white;background:#ffffff0c}select{background:#24433d;min-width:0}input[type=number]{width:76px;padding:4px;text-align:center;cursor:text}input[type=range]{width:100%;min-width:50px;padding:0;accent-color:var(--gold);margin:0}input[type=range]::-webkit-slider-thumb{zoom:1.4}
+.tabs{margin:21px 0 15px;gap:10px;color:var(--dim)}.tabs button{background:#112e29a3;padding:0 21px}.tabs button.on{background:#926e55;color:white}.tabs b{font-weight:500}.panel,dialog{background:var(--panel,#112e2b);border:1px solid #cadaCC45;border-radius:24px;box-shadow:0 15px 60px #001c1926;overflow:hidden}.top,footer{padding:17px 22px}.top{border-bottom:1px solid var(--line)}.work{display:grid;grid-template-columns:216px minmax(340px,1fr) 304px}aside,.chart,article{padding:20px}aside{background:#10282380;border-right:1px solid var(--line)}article{border-left:1px solid var(--line)}.rule{display:flex;width:100%;align-items:center;text-align:left;padding:13px 11px;gap:10px;margin-top:10px;line-height:1.65}.rule svg{width:43px;height:43px;border-radius:9px;background:#071b193d}.rule.sel{background:#42615780;border-color:#98ceae99}.rule small{display:block}.dot{width:8px;height:8px;background:var(--mint);border-radius:100%;margin-left:auto}.add{width:100%;border-style:dashed;margin-top:12px;color:var(--mint)}.chart{min-width:0}.value{font-size:23px;color:var(--mint)}#vout{color:var(--gold)}#plot{width:100%;display:block;height:clamp(268px,36vh,408px);touch-action:none;cursor:crosshair;margin:10px 0}#plot text{font:13px sans-serif;fill:var(--dim)}.test{border-top:1px solid var(--line);padding-top:10px}.test span{white-space:nowrap}.test button{padding:0 10px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair select{width:100%}label{display:block;margin:12px 0 5px}.shapes{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.shapes button{padding:6px 1px;font-size:14px}.shapes svg{display:block;width:36px;height:24px;margin:0 auto 3px}.step{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px}.step>*{flex:1;min-width:0;border:none;background:none;padding:0}.step input{appearance:textfield;width:42px}.step input::-webkit-inner-spin-button{appearance:none}.step button{font-size:21px}.switch{padding:0 6px;border:0;background:none;display:flex;align-items:center;gap:8px}.switch:before{content:'';width:40px;height:24px;border-radius:20px;background:radial-gradient(circle at 12px,#fff 8px,transparent 9px),#546561}.switch[aria-pressed=true]:before{background:radial-gradient(circle at 28px,#fff 8px,transparent 9px),#529c80}footer{border-top:1px solid var(--line);background:#0001}.primary{padding:0 28px}.note{margin-top:12px;color:var(--dim);text-align:center;font-size:14px}dialog{color:inherit;width:min(430px,95%);padding:24px}dialog::backdrop{background:#041815ae}dialog p{margin:16px 0}#msg{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:#edf6ec;color:#12332a;padding:12px 25px;border-radius:18px;box-shadow:0 6px 20px #0004;z-index:4} [hidden]{display:none!important}
+@media(max-width:1030px){.work{grid-template-columns:minmax(320px,1fr) 275px}aside{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:9px;overflow:auto;border-bottom:1px solid var(--line)}#rules{display:flex;gap:8px}.rule,.add{width:auto;margin:0;padding:6px 12px}.rule svg,aside>small{display:none}.rule small{display:inline;margin-left:6px}.row{gap:7px}.logo{display:none}footer{flex-wrap:wrap}}@media(max-width:730px){.work{display:block}.chart,article{padding:14px}header,.tabs,.split,footer,.row{flex-wrap:wrap}.tabs button,button{padding:0 9px}.tabs{gap:4px}.tabs b,header .tag{display:none}h1{font-size:22px}.top,footer{padding:12px}.value{font-size:19px}.test{gap:5px}article{border-top:1px solid var(--line)}}
+@media(min-width:1031px) and (max-height:870px){main{padding:12px 0}.tabs{margin:12px 0}.top,footer{padding:10px 20px}.chart,article{padding:14px 18px}#plot{height:clamp(245px,35vh,303px);margin:5px 0}label{margin-top:7px}.note{margin-top:6px}}aside{max-height:550px;overflow:auto}
+:host{background:none}
+.panel{background-color:#173530;max-height:90vh;overflow:auto}
+.mapping{display:flex;align-items:center;justify-content:center;gap:12px;padding:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:#ffffff08}
+.mapping label{margin:0}.mapping select{min-width:124px}
+#learn{color:var(--mint)}#learn.on{color:white}
+#msg{z-index:5}.top,footer{flex-wrap:wrap}
+@media(max-width:1120px){.work{grid-template-columns:180px minmax(310px,1fr) 255px}.chart,article,aside{padding:12px}}
+@media(max-width:1030px){.work{grid-template-columns:minmax(320px,1fr) 260px}}
+@media(max-width:730px){.work{display:block}}
+</style><section class="panel"><div class="split top"><div class="row"><h2>MIDI 化妆师</h2><small id="dirty"></small></div><div class="row"><button id="undo" class="flat">↶ 撤销</button><button id="redo" class="flat">↷ 重做</button><button id="bypass">对比原始</button></div></div>
+<div class="mapping"><label for="src">输入 CC</label><select id="src"></select>
+<button id="learn">学习 CC</button><span>→</span><label for="dst">输出 CC</label><select id="dst"></select></div>
+<div class="work"><aside><small>控制曲线</small><div id="rules"></div><button class="add" id="add">＋ 添加曲线</button></aside>
+<div id="empty" style="padding:48px 12px;grid-column:span 2;text-align:center"><p>当前音色未设置控制曲线</p><br><button id="example" class="primary">添加 CC5 滑音曲线</button></div><div class="chart"><div class="split"><strong id="title"></strong><div class="row"><small>输入</small><b class="value" id="vin"></b>→<small>输出</small><b class="value" id="vout"></b></div></div>
+<svg id="plot" role="img" aria-label="横轴输入，纵轴输出，可拖动绘制曲线"></svg>
+<div class="test"><span>输入预览</span><input id="sim" aria-label="输入预览" type="range" min="0" max="127" value="96"><button id="auto">▷ 自动演示</button></div><small id="hint"></small></div>
+<article><div class="split"><strong>曲线设置</strong><button class="switch" id="enabled"></button></div>
+<label>曲线形状</label><div class="shapes" id="shapes"></div>
+<div class="split" style="margin-top:12px"><small id="param">指数系数 N</small><input id="num" type="number" step=".1" min="-6" max="6" aria-label="曲线系数"><button id="smooth" hidden>平滑曲线</button></div>
+<input id="coef" type="range" step=".1" min="-6" max="6" aria-label="调整系数">
+<div class="pair" id="limits"></div>
+<div class="split" style="margin-top:14px"><button id="reset" class="flat">恢复默认</button><button id="del" class="flat">删除曲线</button></div></article></div>
+<footer><small>应用后，请在工作台保存或发布音色。</small><div class="row"><button id="exit">取消</button><button id="apply" class="primary">应用曲线</button></div></footer></section><dialog id="ask"><h2 id="q"></h2><p id="detail"></p><div class="row" style="justify-content:flex-end"><button id="cancel">取消</button><button id="yes" class="primary">确定</button></div></dialog><div id="msg" hidden role="status"></div>
+`
+const backend=window.__JUCE__?.backend
+let session=0,learning=false,learnTimer,pending=false,previewTimer,initial='',lastPreview=''
+const send=(cmd,data='')=>nativeEvent('studioCc',{cmd,data,id:session})
+button.onclick=()=>{
+  if(!studioUnlocked||!customSourceReady||!currentPluginLoaded)return toast('请先加载音源')
+  send('open')
+}
+
+const $=id=>root.getElementById(id),on=(id,f)=>$(id).onclick=f,seq=Array.from({length:128},(_,i)=>i),clamp=(x,a=0,b=127)=>Math.min(b,Math.max(a,x)),copy=x=>JSON.parse(JSON.stringify(x)),names={1:'颤音',2:'气息',5:'滑音',7:'音量',11:'表情',19:'颤音速度',65:'滑音开关'},modes=['线性','指数','S 形','手绘']
+function rule(c){return {src:c,dst:c,enabled:true,mode:c===5?1:0,n:2,min:0,max:c===5?40:127,points:seq.map(i=>i/127)}}
+let all=[rule(5)],idx=0,back=[],forward=[],saved='',raw=false,timer,anim,drag=null
+const cur=()=>all[idx],pack=()=>JSON.stringify(all),label=c=>names[c]||'控制器',snapshot=()=>({all:copy(all),idx})
+function validate(a){let cc=x=>Number.isInteger(x)&&x>=0&&x<120;return Array.isArray(a)&&a.length<=120&&new Set(a.map(r=>r.src)).size===a.length&&a.every(r=>cc(r.src)&&cc(r.dst)&&typeof r.enabled==='boolean'&&Number.isInteger(r.mode)&&modes[r.mode]&&Number.isFinite(r.n)&&Math.abs(r.n)<=6&&Number.isInteger(r.min)&&Number.isInteger(r.max)&&r.min>=0&&r.max<=127&&r.min<=r.max&&Array.isArray(r.points)&&r.points.length===128&&r.points.every(p=>Number.isFinite(p)&&p>=0&&p<=1))}
+function notify(s){clearTimeout(timer);$('msg').textContent=s;$('msg').hidden=false;timer=setTimeout(()=>$('msg').hidden=true,2400)}
+function confirmDo(q,d,f){$('q').textContent=q;$('detail').textContent=d;$('ask').showModal();on('yes',()=>{$('ask').close();f()})}
+on('cancel',()=>$('ask').close())
+function mark(){cancelLearn();back.push(snapshot());if(back.length>60)back.shift();forward=[];raw=false}
+function edit(f){mark();f(cur());render()}
+function historyMove(a,b){if(!a.length)return;cancelLearn();b.push(snapshot());let v=a.pop();all=v.all;idx=v.idx;raw=false;render()}
+on('undo',()=>historyMove(back,forward));on('redo',()=>historyMove(forward,back))
+function shape(r,i){let x=i/127;return r.mode===3?r.points[i]:r.mode===2?x*x*(3-2*x):r.mode===1&&Math.abs(r.n)>1e-6?Math.expm1(r.n*x)/Math.expm1(r.n):x}
+const out=(r,i)=>Math.round(r.min+(r.max-r.min)*shape(r,i))
+function mini(r){return '<svg viewBox="0 0 42 32"><path d="M'+seq.map(i=>(3+36*i/127)+','+(29-26*shape(r,i))).join(' L')+'" stroke="currentColor" stroke-width="2" fill="none"/></svg>'}
+for(let id of ['src','dst']){$(id).innerHTML=seq.slice(0,120).map(i=>'<option value="'+i+'">'+i+' '+(names[i]||'')+'</option>').join('');$(id).onchange=e=>{let v=+e.target.value;if(id==='src'&&all.some(r=>r.src===v)){notify('已有这条输入曲线');render();return}edit(r=>{if(id==='src'&&r.src===r.dst)r.dst=v;r[id]=v})}}
+for(let k of ['min','max']){let l=k==='min'?'最小输出':'最大输出';$('limits').insertAdjacentHTML('beforeend','<div><label for="'+k+'">'+l+'</label><div class="step"><button id="'+k+'d">−</button><input type="number" min="0" max="127" id="'+k+'"><button id="'+k+'u">＋</button></div></div>');let change=v=>edit(r=>r[k]=clamp(Math.round(v),k==='min'?0:r.min,k==='max'?127:r.max));$(k).onchange=e=>change(+e.target.value);on(k+'d',()=>change(cur()[k]-1));on(k+'u',()=>change(cur()[k]+1))}
+function draw(){if(!cur()||!dlg.open)return;let r=cur(),svg=$('plot'),w=svg.clientWidth,h=svg.clientHeight,x=i=>39+(w-57)*i/127,y=i=>h-28-(h-49)*i/127,v=+$('sim').value,off=raw||!r.enabled,z=off?v:out(r,v),color=off?'#a5bdb6':'#f0c597'
+$('vin').textContent=v;$('vout').textContent=z
+let d='M'+seq.map(i=>x(i)+','+y(r.min+(r.max-r.min)*shape(r,i))).join(' L')
+let s='<defs><linearGradient id="wash" x2="0" y2="1"><stop stop-color="#edae72" stop-opacity=".27"/><stop offset="1" stop-color="#edae72" stop-opacity=".025"/></linearGradient></defs>'
+for(let i of [0,32,64,96,127])s+='<path stroke="#ffffff20" d="M'+x(0)+' '+y(i)+'H'+x(127)+' M'+x(i)+' '+y(0)+'V'+y(127)+'"/><text text-anchor="end" x="30" y="'+(y(i)+4)+'">'+i+'</text><text text-anchor="middle" x="'+x(i)+'" y="'+(h-6)+'">'+i+'</text>'
+s+='<path d="M'+x(0)+' '+y(0)+'L'+x(127)+' '+y(127)+'" stroke="#b5d2c1" stroke-width="'+(off?3:1.4)+'" stroke-dasharray="'+(off?'none':'6 6')+'"/>'
+if(!off){s+='<path d="'+d+' V'+y(0)+' H39Z" fill="url(#wash)"/><path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="3.5" stroke-linejoin="round"/>'
+if(r.max<120&&r.max>10)s+='<path d="M39 '+y(r.max)+'H'+x(127)+'" stroke="#efc19088" stroke-dasharray="4 5"/><text x="47" y="'+(y(r.max)-7)+'" style="fill:#f0c597">上限 '+r.max+'</text>'}
+svg.innerHTML=s+'<path d="M39 '+y(z)+'H'+x(v)+' V'+y(0)+'" fill="none" stroke="#93e6c6" stroke-dasharray="3 4"/><circle cx="'+x(v)+'" cy="'+y(z)+'" r="12" fill="#9dedca35"/><circle cx="'+x(v)+'" cy="'+y(z)+'" r="6" fill="#a0efce" stroke="#14342d" stroke-width="2"/>'
+}
+function render(){
+preview();let empty=!all.length;
+root.querySelector('.mapping').hidden=empty;
+root.querySelector('article').hidden=empty;
+root.querySelector('.chart').hidden=empty;
+$('empty').hidden=!empty;
+$('bypass').disabled=empty;
+let r=cur()||rule(5);$('dirty').textContent=saved===pack()?'':'修改中';$('undo').disabled=!back.length;$('redo').disabled=!forward.length;$('del').disabled=!all.length;$('bypass').className=raw?'on':'';$('bypass').textContent=raw?'返回曲线':'对比原始';$('title').textContent=label(r.src)+' · CC'+r.src+' → CC'+r.dst
+$('rules').innerHTML=all.map((a,i)=>'<button class="rule '+(idx===i?'sel':'')+'" data-i="'+i+'">'+mini(a)+'<span>'+label(a.src)+'<small>CC'+a.src+' → CC'+a.dst+'</small></span><i class="dot" style="opacity:'+(a.enabled?1:.15)+'"></i></button>').join('')
+for(let k of ['src','dst','min','max'])$(k).value=r[k]
+$('enabled').setAttribute('aria-pressed',r.enabled);$('enabled').textContent=r.enabled?'启用':'关闭'
+$('shapes').innerHTML=modes.map((m,i)=>'<button data-m="'+i+'" class="'+(r.mode===i?'on':'')+'">'+mini({...r,mode:i,n:3})+m+'</button>').join('')
+$('coef').value=r.n;$('num').value=r.n.toFixed(2);$('coef').disabled=r.mode!==1;$('num').hidden=r.mode!==1;$('smooth').hidden=r.mode!==3;$('param').textContent=['等比例映射','指数系数 N','平滑起止','直接在图中绘制'][r.mode]
+$('hint').textContent=raw||!r.enabled?'当前直通原始信号':r.mode===3?'拖动绘制，超出输出范围的部分自动限制。':'拖动图中绿点模拟输入，虚线为原始信号。';draw()}
+on('rules',e=>{let b=e.target.closest('button');if(b){cancelLearn();idx=+b.dataset.i;raw=false;render()}})
+on('shapes',e=>{let b=e.target.closest('button');if(b)edit(r=>{if(+b.dataset.m===3)r.points=seq.map(i=>shape(r,i));r.mode=+b.dataset.m})})
+on('smooth',()=>edit(r=>r.points=r.points.map((p,i,a)=>i&&i<127?(a[i-1]+2*p+a[i+1])/4:p)))
+on('enabled',()=>edit(r=>r.enabled=!r.enabled));on('bypass',()=>{raw=!raw;render()})
+on('reset',()=>edit(r=>all[idx]={...rule(r.src),dst:r.dst,enabled:r.enabled}));on('del',()=>confirmDo('删除这条曲线？','将移除 CC'+cur().src+' 的设置，可撤销。',()=>edit(()=>{all.splice(idx,1);idx=Math.max(0,idx-1)})))
+on('add',()=>{let c=[2,11,1,19,...seq.slice(0,120)].find(v=>!all.some(a=>a.src===v));if(c===undefined)return notify('已添加全部控制器');edit(()=>{all.push({...rule(c),mode:0,max:127});idx=all.length-1});$('rules').lastChild.scrollIntoView({block:'nearest',inline:'nearest'});$('src').focus()})
+$('num').onchange=e=>edit(r=>r.n=clamp(+e.target.value,-6,6));let moving=false
+$('coef').oninput=e=>{if(!moving)mark();moving=true;cur().n=+e.target.value;render()};$('coef').onchange=()=>moving=false
+function stop(){cancelAnimationFrame(anim);anim=0;$('auto').textContent='▷ 自动演示'}
+on('auto',()=>{if(anim)return stop();let start=performance.now();$('auto').textContent='Ⅱ 暂停演示';function tick(t){$('sim').value=Math.round(63.5*(1-Math.cos((t-start)/900)));draw();anim=requestAnimationFrame(tick)}anim=requestAnimationFrame(tick)})
+$('sim').oninput=()=>{stop();draw()}
+function point(e){let b=$('plot').getBoundingClientRect(),i=clamp(Math.round((e.clientX-b.left-39)*127/(b.width-57))),r=cur();$('sim').value=i;if(drag.paint){let p=clamp(((b.bottom-e.clientY-28)*127/(b.height-49)-r.min)/Math.max(1,r.max-r.min),0,1);if(drag.i!==undefined&&i!==drag.i)for(let j=Math.min(i,drag.i);j<=Math.max(i,drag.i);j++)r.points[j]=drag.p+(p-drag.p)*(j-drag.i)/(i-drag.i);r.points[i]=p;drag.i=i;drag.p=p}draw()}
+$('plot').onpointerdown=e=>{stop();$('plot').setPointerCapture(e.pointerId);drag={paint:cur().mode===3&&cur().enabled&&!raw};if(drag.paint)mark();point(e)};$('plot').onpointermove=e=>{if(drag)point(e)};$('plot').onlostpointercapture=()=>{drag=null;render()}
+
+function preview(){
+  if(!dlg.open||pending)return
+  const data=pack(), signature=(raw?'raw':'edit')+data
+  if(signature===lastPreview)return
+  lastPreview=signature
+  clearTimeout(previewTimer)
+  previewTimer=setTimeout(()=>{if(dlg.open&&!pending)send('preview',raw?JSON.stringify(all.map(r=>({...r,mode:0,min:0,max:127}))):data)},60)
+}
+function cancelLearn(){
+  if(learning)send('cancelLearn')
+  learning=false;clearTimeout(learnTimer)
+  $('learn').classList.remove('on');$('learn').textContent='学习 CC'
+}
+on('learn',()=>{
+  if(learning)return cancelLearn()
+  stop();learning=true;$('learn').classList.add('on');$('learn').textContent='请操作控制器 · 取消'
+  send('learn')
+  learnTimer=setTimeout(()=>{cancelLearn();notify('未收到 CC，请重新学习')},10000)
+})
+backend?.addEventListener('studioCcLearned',value=>{
+  if(!dlg.open||!learning||!Number.isInteger(value)||value<0||value>=120)return
+  cancelLearn()
+  if(all.some((r,i)=>i!==idx&&r.src===value))return notify('CC'+value+' 已有曲线，请选择该曲线')
+  edit(r=>{r.src=value})
+  notify('已学习输入 CC'+value+'，输出保持 CC'+cur().dst)
+})
+on('example',()=>edit(()=>{all=[rule(5)];idx=0}))
+on('exit',()=>{if(!pending)dlg.close()})
+dlg.oncancel=e=>{if(pending)e.preventDefault()}
+dlg.onclose=()=>{
+  clearTimeout(previewTimer);cancelLearn();stop();drag=null
+  if(initial!==null)send('preview',initial)
+  send('stop')
+}
+on('apply',()=>{
+  if(pending)return
+  if(!validate(all))return notify('请检查输入及输出范围')
+  cancelLearn();pending=true;$('apply').disabled=true
+  send('apply',pack())
+})
+backend?.addEventListener('studioCcOpen',msg=>{
+  if(!studioUnlocked || dlg.open)return
+  let rows
+  try{rows=JSON.parse(msg.data||'[]')}catch{}
+  if(!validate(rows))return toast('当前音色曲线格式异常')
+  session=msg.id;initial=msg.data||'[]';lastPreview='edit'+JSON.stringify(rows);all=rows;saved=pack();back=[];forward=[];idx=0;raw=false;pending=false;moving=false
+  $('apply').disabled=false;$('msg').hidden=true
+  dlg.showModal();render()
+})
+backend?.addEventListener('studioCcApplied',()=>{
+  if(!pending)return
+  initial=null;pending=false;expertDirty=true;dlg.close();toast('已应用曲线，请保存音色')
+})
+backend?.addEventListener('studioCcError',()=>{
+  pending=false;$('apply').disabled=false;cancelLearn()
+  if(dlg.open)notify('曲线未应用，请检查音源和参数')
+  else toast('请等待音源加载完成')
+})
+backend?.addEventListener('studioCcMeter',v=>{
+  if(dlg.open && cur() && !drag && !anim && (v>>8)===cur().src){
+    $('sim').value=v&127;draw()
+  }
+})
+new ResizeObserver(draw).observe($('plot'))
+})()

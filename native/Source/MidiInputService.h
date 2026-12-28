@@ -52,6 +52,8 @@ struct TechniqueLearnResult
 class MidiInputService final : private juce::MidiInputCallback
 {
 public:
+    // One-shot observer. Never participate in the intelligent technique learner.
+    std::atomic<int> studioLearn {-1}, studioMeter {-2};
     explicit MidiInputService(bool persistSettings = true);
     ~MidiInputService() override;
 

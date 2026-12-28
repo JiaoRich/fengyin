@@ -72,6 +72,7 @@ public:
     void breathChanged(float,double) noexcept override;
     void pitchBendChanged(float,double) noexcept override;
     void channelPressureChanged(int,double) noexcept override;
+    void spareController(int,int,double) noexcept override;
     void techniqueChanged(PerformanceTechnique,float) noexcept override;
     bool hasVibratoRoute() const noexcept override { return active(); } // Each playing layer checks its own route.
     void automaticVibratoChanged(float,float) noexcept override;

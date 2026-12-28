@@ -65,6 +65,9 @@ private:
     bool sf2ResourceResolving = false;
     void importStudioPackage();
     std::unique_ptr<juce::FileChooser> studioImportChooser;
+    juce::String editingReturnCc;
+    int ccSession=0;
+    uint64_t ccEditorGeneration=0;
     bool studioUnlocked = false;
     juce::String studioInstrumentName;
     std::unique_ptr<juce::FileChooser> studioExportChooser;

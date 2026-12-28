@@ -16,6 +16,7 @@
 #include <set>
 
 #include "MidiPerformanceSink.h"
+#include "ToneCcMap.h"
 #include "RecordingService.h"
 #include "StageAudioSource.h"
 #include "AccompanimentAudioService.h"
@@ -122,6 +123,11 @@ public:
     bool performanceReverbAvailable() const noexcept;
     float getPerformanceReverbMix() const noexcept;
     bool setPerformanceReverbMix(float value);
+    uint64_t ccGeneration() const noexcept { return loadGeneration; }
+    bool setToneCc(const juce::String& data);
+    ToneCcMap toneCc;
+    std::atomic<bool> ifwCc { false };
+    void spareController(int cc,int value,double time) noexcept override;
     DjSourceProfile getDjSource() const { return djSource; }
     bool usesDjSource() const noexcept { return djSourceActive.load(); }
     void attachTo(juce::AudioDeviceManager& deviceManager);

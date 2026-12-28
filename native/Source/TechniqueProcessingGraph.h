@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "AudioCallbackTrace.h"
+#include "ToneCcFilter.h"
 #include <functional>
 
 namespace fengyin
@@ -13,19 +14,13 @@ public:
     std::function<void()> applyTechniqueValues;
     std::function<bool(const juce::MidiMessage&)> suppressTechniqueMidi;
     std::function<void(juce::MidiBuffer&,int,double)> transformPerformanceMidi;
+    ToneCcMap* toneCc = nullptr;
     void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& messages) override
     {
         audioTrace::Scope techniqueTime(audioTrace::Event::techniques);
         if (preparePerformanceMidi) preparePerformanceMidi(messages);
         if (applyTechniqueValues) applyTechniqueValues();
-        if (suppressTechniqueMidi)
-        {
-            filteredMidi.clear();
-            for (const auto metadata : messages)
-                if (!suppressTechniqueMidi(metadata.getMessage()))
-                    filteredMidi.addEvent(metadata.data,metadata.numBytes,metadata.samplePosition);
-            messages.swapWith(filteredMidi);
-        }
+        filterToneCc(messages,filteredMidi,toneCc,suppressTechniqueMidi);
         if (transformPerformanceMidi) transformPerformanceMidi(messages,buffer.getNumSamples(),getSampleRate());
         techniqueTime.finish();
         juce::AudioProcessorGraph::processBlock(buffer, messages);

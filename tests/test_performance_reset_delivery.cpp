@@ -350,8 +350,10 @@ void testPerformanceResetDelivery(){
     std::cout<<"Production reset delivery: 10 rounds paused restore, queue epochs, fresh bend/note/pair, release, lock/gate, absent processor, repeated reset, Qin/CH2, overflow passed\n";
 }
 
+#include "IfwGlideCheck.h"
+
 // Local opt-in check. The plugin stays on its owner's machine.
-int checkWindPackage(const juce::String& path,const juce::File& input){
+int checkWindPackage(const juce::String& path,const juce::File& input,bool glide=false){
     using Access=fengyin::PluginHostEngineTestAccess;
     juce::VST3PluginFormat format;
     juce::OwnedArray<juce::PluginDescription> list;
@@ -390,7 +392,7 @@ int checkWindPackage(const juce::String& path,const juce::File& input){
     }else if(preset.pluginBrand!="kontakt" || !desc.name.startsWithIgnoreCase("Kontakt"))return 2;
     auto file=out.getChildFile(input.existsAsFile()?input.getFileName():juce::String("Initial.fytonepack"));
     std::cout<<"START "<<preset.name<<" "<<desc.name<<std::endl;
-    for(int pass=0;pass<2;++pass){
+    for(int pass=0;pass<(glide?3:2);++pass){
         auto host=std::make_unique<fengyin::PluginHostEngine>();
         bool done=false,loaded=false;
         Access::start(*host,device);
@@ -417,6 +419,25 @@ int checkWindPackage(const juce::String& path,const juce::File& input){
             return std::sqrt(power/(256.*blocks));
         };
         bool valid=measure(32)>=0;
+        if(glide){
+            if(pass<2) {
+                juce::String json=R"([{"src":5,"dst":5,"enabled":true,"mode":1,"min":0,"max":40,"n":2,"points":[)";
+                for(int i=0;i<128;++i) json<<(i?",0":"0");
+                json<<"]}]";
+                preset.toneCcJson=pass?json:json.replace("\"mode\":1","\"mode\":0").replace("\"max\":40","\"max\":127");
+            }
+            bool passed=valid && host->setToneCc(preset.toneCcJson)
+                && measureIfwGlide(*host,out,pass);
+            Access::stop(*host);
+            if(!passed)return 12;
+            if(pass==1){
+                if(!fengyin::TonePackage::write(preset,file))return 13;
+                auto again=fengyin::TonePackage::read(file,error);
+                if(!again || again->toneCcJson!=preset.toneCcJson)return 14;
+                preset=*again;state=preset.instrumentState;
+            }
+            continue;
+        }
         if(preset.pluginBrand=="kontakt"){
             for(int i=0;i<100;++i){loop->runDispatchLoopUntil(25);valid=measure(4)>=0 && valid;}
         }
@@ -463,4 +484,9 @@ int testIfwPlugin(const juce::String& path){
         if(code)++failed;
     }
     return failed;
+}
+
+int checkIfwGlide(const juce::String& path,const juce::File& preset){
+    if(!preset.existsAsFile())return 15;
+    return checkWindPackage(path,preset,true);
 }

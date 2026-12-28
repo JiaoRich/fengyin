@@ -36,6 +36,7 @@ struct SoundPreset
     juce::String containerAdapter;
     KongTechniqueProfile kongTechniques;
     bool swamBreathGrowl = false;
+    juce::String toneCcJson;
     DjSourceProfile djSource;
     bool performanceReverb = false; // Explicit Pro-R 2 insert; legacy packages retain their path.
     bool customTone = false;

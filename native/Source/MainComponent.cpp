@@ -616,12 +616,47 @@ void MainComponent::setupWebInterface()
             studioUnlocked = isActivated && payload.getProperty("password", {}).toString() == "admin";
             if (webInterface) webInterface->emitEventIfBrowserIsVisible("studioAuthResult", studioUnlocked);
         })
+        .withEventListener("studioCc", [this](juce::var payload)
+        {
+            if(!isActivated || !studioUnlocked || !webInterface) return;
+            const auto cmd=payload["cmd"].toString();
+            if(cmd=="cancelLearn"){midi.studioLearn.store(-1);return;}
+            if(cmd=="stop") { midi.studioLearn.store(-1); midi.studioMeter.store(-2); return; }
+            if(pluginLoading || effectLoading || !pluginHost.hasPlugin()) {
+                webInterface->emitEventIfBrowserIsVisible("studioCcError",true);
+                return;
+            }
+            if(cmd=="open") {
+                midi.studioLearn.store(-1);
+                ccEditorGeneration=pluginHost.ccGeneration();
+                midi.studioMeter.store(-1);
+                auto* result=new juce::DynamicObject();
+                result->setProperty("id",++ccSession);
+                result->setProperty("data",pluginHost.toneCc.json());
+                webInterface->emitEventIfBrowserIsVisible("studioCcOpen",juce::var(result));
+                return;
+            }
+            if(int(payload["id"])!=ccSession || pluginHost.ccGeneration()!=ccEditorGeneration) {
+                webInterface->emitEventIfBrowserIsVisible("studioCcError",true);
+                return;
+            }
+            if(cmd=="learn")midi.studioLearn.store(-2);
+            if(cmd=="preview" && !pluginHost.setToneCc(payload["data"].toString()))
+                webInterface->emitEventIfBrowserIsVisible("studioCcError",true);
+            if(cmd=="apply"){
+                midi.studioLearn.store(-1);
+                const bool ok=pluginHost.setToneCc(payload["data"].toString());
+                webInterface->emitEventIfBrowserIsVisible(ok?"studioCcApplied":"studioCcError",true);
+            }
+        })
         .withEventListener("studioLogout", [this](juce::var)
         {
             if (pluginLoading || effectLoading) return;
             pluginHost.closePluginEditor(false);
             pluginHost.closePluginEditor(true);
             restoreToneBeforePresetEdit();
+            midi.studioLearn.store(-1);
+            midi.studioMeter.store(-2);
             studioUnlocked = false;
         })
         .withEventListener("studioExport", [this](juce::var payload)
@@ -2099,6 +2134,12 @@ void MainComponent::timerCallback()
 {
     releaseNextStageLayer();
     if(webInterface && webInterfaceReady){
+        if(studioUnlocked && midi.studioMeter.load()>=0)
+            webInterface->emitEventIfBrowserIsVisible("studioCcMeter",midi.studioMeter.exchange(-1));
+        if(studioUnlocked && midi.studioLearn.load()>=0) {
+            const int learned=midi.studioLearn.exchange(-1);
+            webInterface->emitEventIfBrowserIsVisible("studioCcLearned",learned);
+        }
         if(stage.active() && lastStageGroup!=stage.selected()){
             lastStageGroup=stage.selected();auto bank=stage.current();
             midi.setTechniqueContext(bank->groups[size_t(lastStageGroup)]->layers[0]->preset.instrumentKey);
@@ -3544,6 +3585,7 @@ void MainComponent::commitCurrentPreset(const juce::String& name)
         }
     }
     preset.effects = pluginHost.captureEffectChain();
+    preset.toneCcJson = pluginHost.toneCc.json();
     preset.djSource = pluginHost.getDjSource();
     preset.performanceReverb=pluginHost.usesPerformanceReverb();
     preset.toneParameters = pluginHost.captureToneParameters();
@@ -3664,6 +3706,7 @@ void MainComponent::commitCustomPreset(const juce::String& name, const juce::Str
         }
     }
     preset.effects = pluginHost.captureEffectChain();
+    preset.toneCcJson = pluginHost.toneCc.json();
     preset.djSource = pluginHost.getDjSource();
     preset.performanceReverb=pluginHost.usesPerformanceReverb();
     preset.toneParameters = pluginHost.captureToneParameters();
@@ -3741,6 +3784,9 @@ void MainComponent::commitCustomPreset(const juce::String& name, const juce::Str
         currentPresetIsCustom = true;
         currentBaseToneSettings = settings;
         if(preset.performanceReverb)currentBaseToneSettings.reverbMix=preset.reverbMix;
+        if (publish && editingReturnValid && editingReturnHadPlugin && editingReturnPresetId==preset.id
+            && editingReturnInstrumentKey==preset.instrumentKey && editingReturnPluginBrand==preset.pluginBrand)
+            editingReturnCc=preset.toneCcJson;
         // Publishing the very card that was active before entering the studio
         // must replace its return snapshot too. Use the committed bytes, not
         // another capture (the live controller position can already differ).
@@ -4102,6 +4148,7 @@ void MainComponent::captureToneBeforePresetEdit()
     editingReturnSamplerState = currentPluginBrand == "kong" ? pluginHost.captureKongState() : juce::MemoryBlock();
     editingReturnKongTechniques=pluginHost.getKongTechniqueProfile();
     editingReturnSwamBreathGrowl=pluginHost.usesSwamBreathGrowl();
+    editingReturnCc=pluginHost.toneCc.json();
     editingReturnDjSource=pluginHost.getDjSource();
     editingReturnPerformanceReverb=pluginHost.usesPerformanceReverb();
     editingReturnContainerProjectState.reset();
@@ -4187,10 +4234,11 @@ void MainComponent::restoreToneBeforePresetEdit()
                          status.bufferSize > 0 ? status.bufferSize : 128,
                          initialState,
                          [this, presetId, presetName, styleId, brand, instrumentKey, instrumentName,
-                          wasCustom, modelIndex, parameters, toneSettings, effectStates, kongTechniques, swamBreathGrowl, djProfile, externalReverb, hasFullState]
+                          wasCustom, modelIndex, parameters, toneSettings, effectStates, kongTechniques, swamBreathGrowl, djProfile, externalReverb, hasFullState, cc=editingReturnCc]
                          (bool success, const juce::String& message)
                          {
                              if (! success) { pluginLoading = false; return; }
+                             pluginHost.toneCc.set(cc);
                              currentPluginBrand = brand;
                              currentInstrumentKey = instrumentKey;
                              currentInstrumentChineseName = instrumentName;
@@ -4292,6 +4340,7 @@ void MainComponent::loadPreset(fengyin::SoundPreset preset,
     if (preset.containerInstrument && pluginHost.hasPlugin()
         && currentPresetId == preset.id && currentInstrumentKey == preset.instrumentKey)
     {
+        pluginHost.toneCc.set(preset.toneCcJson);
         pluginStatus.setText(utf8("当前空音乐器已就绪：") + preset.instrumentChineseName,
                              juce::dontSendNotification);
         if (completion) completion(true, utf8("空音乐器已就绪"));
@@ -4394,6 +4443,7 @@ void MainComponent::loadPreset(fengyin::SoundPreset preset,
                     safe->pluginStatus.setText(utf8("SF2 加载失败，原音色保留：")+message,juce::dontSendNotification);
                     if(completion)completion(false,message);return;
                 }
+                safe->pluginHost.toneCc.set(preset.toneCcJson);
                 safe->currentPluginBrand="sf2";safe->currentInstrumentKey=preset.instrumentKey;
                 safe->currentInstrumentChineseName=preset.instrumentChineseName;
                 safe->activatePluginOutput(message,false,false);
@@ -4422,6 +4472,7 @@ void MainComponent::loadPreset(fengyin::SoundPreset preset,
                                  if (completion) completion(false, utf8("方案载入失败：") + message);
                                  return;
                              }
+                             pluginHost.toneCc.set(preset.toneCcJson);
                              if(preset.djSource.enabled && !pluginHost.configureDjSource(preset.djSource)) {
                                  pluginLoading=false;useTestSynth();
                                  if(completion)completion(false,utf8("DJ原始控制路由无法恢复，请检查SWAM版本"));return;
@@ -5689,6 +5740,7 @@ void MainComponent::buildStageLayer(std::shared_ptr<fengyin::StageBank> bank,int
             if(!safe || safe->stageRequest!=ticket)return;
             if(!ok){advance(false,error);return;}
             auto& p=layer.preset;auto& h=layer.host;
+            h.toneCc.set(p.toneCcJson);
             if(p.djSource.enabled && !h.configureDjSource(p.djSource)){advance(false,utf8("无法恢复原方案的控制映射"));return;}
             h.setKongExpressionMode(p.pluginBrand=="kong");h.configureKongTechniqueProfile(p.pluginBrand=="kong"?p.instrumentKey:juce::String(),p.kongTechniques);
             h.configureKontaktControls(p.pluginBrand=="kontakt" && p.instrumentKey=="kontakt-kensa");

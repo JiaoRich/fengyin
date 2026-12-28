@@ -99,6 +99,7 @@ public:
     virtual void noteOff(int noteNumber, double timestampSeconds = 0.0) noexcept = 0;
     virtual void breathChanged(float value, double timestampSeconds = 0.0) noexcept = 0;
     virtual void pitchBendChanged(float bipolarValue, double timestampSeconds = 0.0) noexcept = 0;
+    virtual void spareController(int,int,double) noexcept {}
     virtual void channelPressureChanged(int, double = 0.0) noexcept {}
     virtual void techniqueChanged(PerformanceTechnique, float) noexcept {}
     virtual bool hasVibratoRoute() const noexcept { return false; }

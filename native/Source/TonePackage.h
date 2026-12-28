@@ -1,5 +1,6 @@
 #pragma once
 #include "SoundPresetStore.h"
+#include "ToneCcMap.h"
 #include "../Sf2/Sf2State.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_cryptography/juce_cryptography.h>
@@ -79,6 +80,8 @@ struct TonePackage
         const auto presets = SoundPresetStore::fromXml(*xml);
         if (presets.size() != 1 || presets[0].instrumentChineseName.isEmpty()) return fail("音色数据不完整");
         auto preset = presets[0];
+        if (preset.toneCcJson.isNotEmpty() && !std::make_unique<ToneCcMap>()->set(preset.toneCcJson))
+            return fail("MIDI 控制曲线数据无效");
         if (packageVersion!=5 && (packageVersion==4)!=preset.performanceReverb) return fail("测试版混响方案元数据不完整");
         if (packageVersion!=5 && packageVersion!=4 && (packageVersion==3)!=preset.djSource.enabled) return fail("DJ方案需要风吟DJ版，不能丢弃原始效果链信息");
         if (preset.performanceReverb && (preset.effects.empty() || preset.reverbMix<0 || preset.reverbMix>1))

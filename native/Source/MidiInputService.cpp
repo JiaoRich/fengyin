@@ -1302,6 +1302,12 @@ void MidiInputService::handleIncomingMidiMessage(juce::MidiInput* source, const 
         releaseChannelNotes(message.getChannel(), message.isAllSoundOff(), timestampSeconds);
         return; // Channel mode messages must not be learned as a technique.
     }
+    if(message.isController() && message.getControllerNumber()<120 && studioMeter.load()!=-2)
+        studioMeter.store((message.getControllerNumber()<<8)|message.getControllerValue());
+    if(message.isController() && message.getControllerNumber()<120 && studioLearn.load()==-2) {
+        int armed=-2;
+        studioLearn.compare_exchange_strong(armed,message.getControllerNumber());
+    }
     onsetTrace.record(message, timestampSeconds);
     BreathControllerFamily::Result familyBreath;
     if (message.isController())
@@ -1411,6 +1417,9 @@ void MidiInputService::handleIncomingMidiMessage(juce::MidiInput* source, const 
         if (sink != nullptr)
             updateBreathDrivenTechniques(rawBreath, sink, juce::Time::getMillisecondCounterHiRes());
     }
+    else if (sink && message.isController() && !mappedContinuousController && !techniqueConsumed
+             && message.getControllerNumber()<120 && message.getControllerNumber()!=getBreathController())
+        sink->spareController(message.getControllerNumber(),message.getControllerValue(),timestampSeconds);
     else if (message.isPitchWheel())
     {
         const auto raw = message.getPitchWheelValue();

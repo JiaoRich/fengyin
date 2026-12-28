@@ -112,6 +112,7 @@ std::unique_ptr<juce::XmlElement> SoundPresetStore::toXml(const juce::Array<Soun
         child->setAttribute("containerInstrument", preset.containerInstrument);
         child->setAttribute("containerAdapter", preset.containerAdapter);
         child->setAttribute("performanceReverb",preset.performanceReverb);
+        if (preset.toneCcJson.isNotEmpty()) child->setAttribute("toneCcV1",preset.toneCcJson);
         if(preset.djSource.enabled) {
             child->setAttribute("djSourceChain",true);
             child->setAttribute("djTrackGain",double(preset.djSource.trackGain));
@@ -188,6 +189,7 @@ juce::Array<SoundPreset> SoundPresetStore::fromXml(const juce::XmlElement& root)
         preset.containerAdapter = child->getStringAttribute("containerAdapter");
         preset.swamBreathGrowl = preset.pluginBrand == "swam" && child->getBoolAttribute("swamBreathGrowl");
         preset.performanceReverb=child->getBoolAttribute("performanceReverb",false);
+        preset.toneCcJson=child->getStringAttribute("toneCcV1");
         preset.djSource.enabled=child->getBoolAttribute("djSourceChain",false);
         preset.djSource.trackGain=float(child->getDoubleAttribute("djTrackGain",1));
         preset.djSource.hardwareGain=float(child->getDoubleAttribute("djHardwareGain",1));

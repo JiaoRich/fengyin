@@ -147,6 +147,11 @@ void StageSession::noteOff(int note,double time) noexcept
 }
 void StageSession::breathChanged(float v,double t) noexcept {const juce::SpinLock::ScopedLockType l(input);breath=v;eachLocked([=](StageLayer& x){x.host.breathChanged(v,t);});}
 void StageSession::pitchBendChanged(float v,double t) noexcept {const juce::SpinLock::ScopedLockType l(input);bend=v;eachLocked([=](StageLayer& x){x.host.pitchBendChanged(v,t);});}
+void StageSession::spareController(int cc,int value,double time) noexcept
+{
+    const juce::SpinLock::ScopedLockType lock(input);
+    eachLocked([=](StageLayer& layer){layer.host.spareController(cc,value,time);});
+}
 void StageSession::channelPressureChanged(int v,double t) noexcept {const juce::SpinLock::ScopedLockType l(input);pressure=v;eachLocked([=](StageLayer& x){x.host.channelPressureChanged(v,t);});}
 void StageSession::techniqueChanged(PerformanceTechnique role, float value) noexcept
 {
