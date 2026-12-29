@@ -36,6 +36,7 @@
 
 namespace fengyin
 {
+class LanPilot;
 class RecordingAudioProcessorPlayer final : public juce::AudioProcessorPlayer
 {
     friend struct DjHostTestAccess;
@@ -44,6 +45,7 @@ class RecordingAudioProcessorPlayer final : public juce::AudioProcessorPlayer
 public:
     StageAudioSource* stageSource = nullptr;
     bool stageLayer = false;
+    LanPilot* lanTap=nullptr;
     RecordingAudioProcessorPlayer() {
         resetMidi.ensureSize(256 * 1024);
         // Our upstream queue is bounded and drained only when the graph can run.
@@ -102,6 +104,9 @@ private:
 
 class PluginHostEngine final : public MidiPerformanceSink
 {
+public:
+    void setLanTap(LanPilot* p) { player.lanTap=p; }
+private:
     friend struct DjHostTestAccess;
     friend struct Sf2HostTestAccess;
     friend struct PluginHostEngineTestAccess;

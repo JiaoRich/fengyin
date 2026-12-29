@@ -1,4 +1,5 @@
 #include "AccordionReset.h"
+#include "LanPilot.h"
 #include "SwamTechniqueParameterPolicy.h"
 #include "PluginHostEngine.h"
 #include "../Sf2/Sf2State.h"
@@ -311,6 +312,7 @@ void RecordingAudioProcessorPlayer::audioDeviceIOCallbackWithContext(const float
     }
     if (recorder != nullptr)
         recorder->push(outputs, numOutputs, numSamples);
+    if(lanTap)lanTap->audio(outputs,numOutputs,numSamples,currentSampleRate);
     callbackCount.fetch_add(1, std::memory_order_relaxed);
     const auto callbackEnd=juce::Time::getMillisecondCounterHiRes()*.001;
     if(timingEnabled) {

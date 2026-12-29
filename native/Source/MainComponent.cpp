@@ -285,6 +285,7 @@ MainComponent::MainComponent() : license(licensePublicKey), machineCode(license.
 
     bluetoothMidi.onChange = [this]
     {
+        if(lanPilot)return;
         reconcileMidiInputs();
         const auto state = bluetoothMidi.snapshot();
         const auto rawId = state["connectedId"].toString();
@@ -309,7 +310,17 @@ MainComponent::MainComponent() : license(licensePublicKey), machineCode(license.
         }
         emitMidiConnectionState();
     };
-    midi.refreshAndConnectFirstAvailable();
+    const auto lanCode=juce::SystemStats::getEnvironmentVariable("FY_LAN_PIN","");
+    if(lanCode.isNotEmpty()){
+        lanPilot=std::make_unique<fengyin::LanPilot>();
+        if(lanPilot->start(midi,juce::SystemStats::getEnvironmentVariable("FY_LAN_IP",""),lanCode))
+            pluginHost.setLanTap(lanPilot.get());
+        else {
+            lanPilot.reset();
+            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,"LAN",utf8("局域网启动失败，请检查电脑 IP 和 UDP 39871 端口。"));
+        }
+    }
+    if(!lanPilot)midi.refreshAndConnectFirstAvailable();
     audio.initialise();
     audio.applyBestInitialSetup();
     testSynth.setRecordingService(&recorder);
@@ -345,6 +356,7 @@ MainComponent::MainComponent() : license(licensePublicKey), machineCode(license.
 
 MainComponent::~MainComponent()
 {
+    if(lanPilot)lanPilot->stop();
    #if defined(FENGYIN_SCORE_VOICE)
     scoreVoiceInput.reset();
    #endif
@@ -5452,6 +5464,7 @@ void MainComponent::emitMidiConnectionState()
 
 void MainComponent::handleMidiConnectionAction(const juce::var& payload)
 {
+    if(lanPilot)return;
     const auto action = payload["action"].toString(), id = payload["id"].toString();
     if (action == "state") { emitMidiConnectionState(); return; }
     if (action == "usb")
@@ -5498,6 +5511,7 @@ void MainComponent::handleMidiConnectionAction(const juce::var& payload)
 
 void MainComponent::reconcileMidiInputs()
 {
+    if(lanPilot)return;
     midi.suspendAutomaticConnection(false);
     midi.pollConnection();
     const bool usbPresent = !midi.getLastAvailableDevices().empty();

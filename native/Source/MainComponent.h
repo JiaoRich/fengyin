@@ -1,5 +1,6 @@
 #pragma once
 #include "BluetoothMidiService.h"
+#include "LanPilot.h"
 #include <array>
 
 #include <juce_gui_extra/juce_gui_extra.h>
@@ -190,6 +191,7 @@ private:
     void applyStageControls(const juce::var&);
     std::optional<fengyin::SoundPreset> stagePreset(const juce::String&);
     void leaveStage();
+    std::unique_ptr<fengyin::LanPilot> lanPilot;
     fengyin::PluginHostEngine pluginHost;
     fengyin::SoundPresetStore presetStore;
     fengyin::LicenseService license;

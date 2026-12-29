@@ -169,7 +169,7 @@ void MidiInputService::attachExternal(const juce::String& identifier, const juce
     disconnect();
     prepareDevice(name, identifier);
     externalConnected = true;
-    savePreferences();
+    if(!identifier.startsWith("lan:")) savePreferences();
 }
 
 void MidiInputService::acceptExternalMessage(const juce::MidiMessage& message)
@@ -437,7 +437,7 @@ void MidiInputService::savePreferences()
     if (connectedIdentifier.isEmpty()) return;
     if (auto* settingsFile = properties.getUserSettings())
     {
-        settingsFile->setValue("preferredDevice", connectedIdentifier);
+        if (!connectedIdentifier.startsWith("lan:")) settingsFile->setValue("preferredDevice", connectedIdentifier);
         settingsFile->setValue(controllerSettingKey() + ".sensitivityV1", getBreathSensitivity());
         settingsFile->setValue(controllerSettingKey() + ".pitch", pitchSensitivity.load(std::memory_order_relaxed));
         settingsFile->setValue(controllerSettingKey() + ".growlSensitivity", growlSensitivity.load(std::memory_order_relaxed));

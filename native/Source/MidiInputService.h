@@ -62,6 +62,7 @@ public:
     void reservePedal(const juce::String& id){excludedPedal=id;if(id.isNotEmpty() && connectedIdentifier==id)disconnect();}
     bool connect(const juce::String& identifier);
     void disconnect();
+    void releaseLan(){ const juce::SpinLock::ScopedLockType lock(incomingMessageLock);clearStalledPerformance(); }
     void attachExternal(const juce::String& identifier, const juce::String& name);
     void acceptExternalMessage(const juce::MidiMessage&);
     bool isExternalConnected() const noexcept { return externalConnected; }
