@@ -1,0 +1,59 @@
+name: LAN validation
+on:
+  push:
+    branches: [codex/cloud-lan-c2]
+    paths: ['cloud/verify/**','.github/workflows/cloud-verify.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  launcher:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: cloud/verify
+          persist-credentials: false
+      - run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /codepage:65001 /target:winexe /platform:x64 /out:Start.exe cloud\verify\Start.cs
+          if ($LASTEXITCODE) {throw "compile"}
+          $p=Start-Process .\Start.exe -ArgumentList '--check' -PassThru -Wait
+          if ($p.ExitCode) {throw "check"}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LAN-launcher
+          path: Start.exe
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: cloud/verify
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: LAN-phone
+          run-id: 52459778697
+          github-token: ${{ github.token }}
+      - run: |
+          set -eu
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sdkmanager 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
+          echo no | avdmanager create avd -n pilot -k 'system-images;android-35;google_apis;x86_64'
+          test -r /dev/kvm || sudo setfacl -m "u:$USER:rw" /dev/kvm
+          emulator -avd pilot -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/boot.log 2>&1 &
+          for i in {1..100};do if adb shell getprop sys.boot_completed 2>/dev/null|grep -q 1;then break;fi;sleep 3;done
+          adb install FengYin-LAN.apk
+          adb shell settings put secure show_ime_with_hard_keyboard 1
+          python3 cloud/verify/mobile.py
+      - if: always()
+        run: |
+          tail -10 /tmp/boot.log || true
+          adb logcat -d -s AndroidRuntime:E|tail -25 || true
+          adb exec-out screencap -p > last.png || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-screen
+          path: '*.png'
