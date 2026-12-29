@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot;
+package cn.fengyin.lanpilot2;
 import java.util.Arrays;
 final class Wire {
  static final int MAGIC=0x31305946;
@@ -9,7 +9,7 @@ final class Wire {
  }
  static boolean valid(byte[] b,int len,int pin){
   return len>=16 && get(b,0)==MAGIC && get(b,4)==pin &&
-  ((b[8]==4 && len==16)||(b[8]==5 && (b[9]&255)>0 && (b[9]&255)<=240 && len==16+4*(b[9]&255)));
+  ((b[8]==4 && len==16)||(b[8]==5 && (b[9]&255)>0 && (b[9]&255)<=240 && (len==16+4*(b[9]&255)||len==36+4*(b[9]&255))));
  }
  static class History {
   private final byte[] packet;
