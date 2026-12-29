@@ -1,0 +1,100 @@
+package cn.fengyin.lanpilot;
+import android.media.*;
+import android.os.SystemClock;
+import java.net.*;
+import java.util.concurrent.*;
+import java.util.*;
+final class Session implements AutoCloseable {
+ final int pin;
+ final String ip;
+ final Wire.History history;
+ final ScheduledThreadPoolExecutor tx=new ScheduledThreadPoolExecutor(1);
+ final ArrayBlockingQueue<byte[]> free=new ArrayBlockingQueue<>(40), play=new ArrayBlockingQueue<>(32);
+ volatile boolean active=true;
+ volatile DatagramSocket socket;
+ volatile String error="";
+ volatile int rtt=-1,p95=-1,breath=2,frames,rate,loss,skips,under,peak,packets;
+ volatile long lastAck,lastPcm;
+ final int targetMs;
+ byte[] recent;
+ int repeats;
+ Session(String ip,int code,int ms){
+  this.ip=ip;pin=code;targetMs=ms;history=new Wire.History(pin);
+  for(int i=0;i<40;i++)free.add(new byte[1024]);
+  new Thread(this::receive,"Pilot input").start();
+  new Thread(this::render,"Pilot audio").start();
+ }
+ boolean online(){return active && lastAck>0 && SystemClock.elapsedRealtime()-lastAck<600;}
+ void send(byte[] b){
+  try {if(socket!=null)socket.send(new DatagramPacket(b,b.length));}
+  catch(Exception ignored){}
+ }
+ synchronized void midi(int s,int a,int b){
+  if(!online()||tx.isShutdown())return;
+  tx.execute(()->{recent=history.add(s,a,b);repeats=3;send(recent);});
+ }
+ void receive(){
+  android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
+  try(DatagramSocket ds=new DatagramSocket()){
+   ds.connect(InetAddress.getByName(ip),39871);socket=ds;ds.setSoTimeout(250);
+   if(!active)return;
+   tx.scheduleAtFixedRate(()->{if(active)send(Wire.header(pin,1,(int)SystemClock.elapsedRealtime(),16));},0,100,TimeUnit.MILLISECONDS);
+   tx.scheduleAtFixedRate(()->{if(active && repeats>0){send(recent);repeats--; }},10,10,TimeUnit.MILLISECONDS);
+   int last=0,index=0;int[] delays=new int[100];
+   DatagramPacket p=new DatagramPacket(new byte[0],0);
+   while(active){
+    byte[] b=free.take();p.setData(b);
+    try{ds.receive(p);}catch(SocketTimeoutException|PortUnreachableException timeout){free.offer(b);continue;}
+    if(!Wire.valid(b,p.getLength(),pin)){free.offer(b);continue;}
+    int seq=Wire.get(b,12);
+    long now=SystemClock.elapsedRealtime();
+    if(b[8]==4){
+     int d=(int)now-seq;
+     if(d>=0&&d<1000){
+      lastAck=now;rtt=d;breath=b[9]&127;
+      delays[index++%100]=d;int[] tmp=Arrays.copyOf(delays,Math.min(index,100));
+      Arrays.sort(tmp);p95=tmp[(tmp.length*95-1)/100];
+     }
+     free.offer(b);continue;
+    }
+    if(now-lastPcm>500)last=0;
+    if(last!=0 && seq-last<=0){free.offer(b);continue;}
+    if(last!=0)loss+=seq-last-1;
+    last=seq;lastPcm=now;packets++;
+    if(play.size()>12){while(play.size()>3){byte[] old=play.poll();if(old!=null){free.offer(old);skips++;}}}
+    if(!play.offer(b)){free.offer(b);skips++;}
+   }
+  }catch(Exception e){if(active)error="网络异常，请重新连接";}
+ }
+ void render(){
+  android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
+  AudioTrack track=null;
+  try{
+   while(active){
+    byte[] b=play.poll(150,TimeUnit.MILLISECONDS);
+    if(b==null)continue;
+    int hz=(b[10]&255)|((b[11]&255)<<8);
+    if(hz!=44100 && hz!=48000){error="请将电脑采样率设成 48000 Hz";free.offer(b);continue;}
+    if(track==null || rate!=hz){
+     if(track!=null)track.release();
+     rate=hz;
+     AudioFormat f=new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).setSampleRate(hz).build();
+     track=new AudioTrack.Builder().setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()).setAudioFormat(f).setBufferSizeInBytes(4*Math.max(hz/20,AudioTrack.getMinBufferSize(hz,12,2))).setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY).build();
+     track.setBufferSizeInFrames(hz*targetMs/1000);frames=track.getBufferSizeInFrames();
+     track.play();error="";
+    }
+    int len=4*(b[9]&255),max=0;
+    for(int i=16;i<16+len;i+=2)max=Math.max(max,Math.abs((b[i+1]<<8)|(b[i]&255)));
+    peak=Math.max(max,(int)(peak*.97));
+    if(track.write(b,16,len,AudioTrack.WRITE_BLOCKING)!=len)skips++;
+    under=track.getUnderrunCount();free.offer(b);
+   }
+  }catch(Exception e){if(active)error="手机音频输出异常，请重新连接";}
+  finally{if(track!=null){track.pause();track.flush();track.release();}}
+ }
+ public synchronized void close(){
+  if(!active)return;active=false;
+  tx.shutdownNow();
+  new Thread(()->{DatagramSocket d=socket;if(d!=null){send(Wire.header(pin,3,0,16));d.close();}}).start();
+ }
+}
