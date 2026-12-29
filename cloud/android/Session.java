@@ -11,6 +11,7 @@ final class Session implements AutoCloseable {
  static native int writeNative(long ptr,byte[] data,int frames,long[] result);
  static native void closeNative(long ptr);
  final Timing timing=new Timing();
+ volatile String comparison="";
  volatile String engine="等待音频";
  final int pin;
  final String ip;
@@ -100,12 +101,27 @@ final class Session implements AutoCloseable {
        error="";
       }
      }
-     if(ptr==0){
-     engine="AudioTrack"+(targetMs<=2?" 回退":" 对照");
-     AudioFormat f=new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).setSampleRate(hz).build();
-     track=new AudioTrack.Builder().setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()).setAudioFormat(f).setBufferSizeInBytes(4*Math.max(hz/20,AudioTrack.getMinBufferSize(hz,12,2))).setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY).build();
-     track.setBufferSizeInFrames(hz*Math.max(6,targetMs)/1000);frames=track.getBufferSizeInFrames();
-     track.play();error="";}
+     comparison="";
+     if(ptr==0 || frames>hz*6*targetMs/1000){
+      try{
+       AudioFormat f=new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).setSampleRate(hz).build();
+       track=new AudioTrack.Builder().setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()).setAudioFormat(f).setBufferSizeInBytes(4*Math.max(hz/20,AudioTrack.getMinBufferSize(hz,12,2))).setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY).build();
+       int requested=targetMs<=2?targetMs*4:targetMs;
+       track.setBufferSizeInFrames(hz*requested/1000);
+       int actual=track.getBufferSizeInFrames();
+       if(ptr!=0)comparison="\n缓冲比较  AAudio "+frames+" / AudioTrack "+actual+" 帧";
+       if(ptr!=0 && (actual<=0||actual>=frames)){track.release();track=null;}
+       else{
+        track.play();
+        if(ptr!=0){closeNative(ptr);ptr=0;}
+        frames=actual;engine="AudioTrack"+(targetMs<=2?" 自动":" 对照");
+        error="";
+       }
+      }catch(RuntimeException ex){
+       if(ptr==0)throw ex;
+       if(track!=null){track.release();track=null;}
+      }
+     }
     }
     int len=4*(b[9]&255),max=0;
     for(int i=16;i<16+len;i+=2)max=Math.max(max,Math.abs((b[i+1]<<8)|(b[i]&255)));
