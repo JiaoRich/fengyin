@@ -3,7 +3,11 @@ def adb(*a):return sp.check_output(['adb',*map(str,a)],timeout=30)
 def sh(*a):return adb('shell',*a)
 def tree():
  sh('uiautomator','dump','/sdcard/u.xml')
- return ET.fromstring(sh('cat','/sdcard/u.xml'))
+ root=ET.fromstring(sh('cat','/sdcard/u.xml'))
+ for n in root.iter('node'):
+  if n.get('text')=='Close app' and 'Pixel Launcher' in str(ET.tostring(root)):
+   tap(n);time.sleep(2);return tree()
+ return root
 def tap(node):
  x,y,a,b=map(int,re.findall('[0-9]+',node.get('bounds')))
  sh('input','tap',(x+a)//2,(y+b)//2)
@@ -28,6 +32,8 @@ def serve():
    s.sendto(struct.pack('<4sIBBHI',b'FY01',12345678,5,240,48000,audio)+b'\x08\x00'*480,addr)
 threading.Thread(target=serve,daemon=True).start()
 sh('input','keyevent',82)
+sh('settings','put','secure','show_ime_with_hard_keyboard','0')
+time.sleep(12)
 sh('wm','size','1080x2240');sh('wm','density','400')
 sh('am','start','-W','-n','cn.fengyin.lanpilot/.Pilot')
 time.sleep(2)
@@ -35,7 +41,8 @@ t=tree()
 inputs=[v for v in t.iter() if v.get('class')=='android.widget.EditText']
 assert len(inputs)==2,ET.tostring(t)[:1200]
 for node,text in zip(inputs,['10.0.2.2','12345678']):
- tap(node);sh('input','text',text);time.sleep(.3);sh('input','keyevent',4)
+ tap(node);sh('input','text',text);time.sleep(.6)
+ if b'mInputShown=true' in sh('dumpsys','input_method'):sh('input','keyevent',4);time.sleep(.5)
 tap(item(tree(),'连接风吟'))
 time.sleep(2)
 open('phone.png','wb').write(adb('exec-out','screencap','-p'))
