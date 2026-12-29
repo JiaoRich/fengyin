@@ -1,6 +1,6 @@
 #pragma once
 #include "BluetoothMidiService.h"
-#include "LanPilot.h"
+namespace fengyin { class LanPilot; }
 #include <array>
 
 #include <juce_gui_extra/juce_gui_extra.h>

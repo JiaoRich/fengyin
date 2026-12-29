@@ -1,9 +1,9 @@
 #include "AccordionReset.h"
-#include "LanPilot.h"
 #include "SwamTechniqueParameterPolicy.h"
 #include "PluginHostEngine.h"
 #include "../Sf2/Sf2State.h"
 
+#include "LanPilot.h"
 namespace {
 class Sf2CandidateWait final : private juce::Timer, public std::enable_shared_from_this<Sf2CandidateWait>
 {

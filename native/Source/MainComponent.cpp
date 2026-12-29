@@ -24,6 +24,7 @@
 #include <shellapi.h>
 #include <psapi.h>
 #endif
+#include "LanPilot.h"
 
 namespace
 {
