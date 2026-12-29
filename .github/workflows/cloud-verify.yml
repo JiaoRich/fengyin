@@ -40,16 +40,22 @@ jobs:
           set -eu
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           sdkmanager 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
-          echo no | avdmanager create avd -n pilot -k 'system-images;android-35;google_apis;x86_64'
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force -d pixel_6 -p "$ANDROID_AVD_HOME/pilot.avd" -n pilot -k 'system-images;android-35;google_apis;x86_64'
+          ls -la "$ANDROID_AVD_HOME"
+          test -f "$ANDROID_AVD_HOME/pilot.ini" || printf 'path=%s/pilot.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/pilot.ini"
           test -r /dev/kvm || sudo setfacl -m "u:$USER:rw" /dev/kvm
-          emulator -avd pilot -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/boot.log 2>&1 &
-          for i in {1..100};do if adb shell getprop sys.boot_completed 2>/dev/null|grep -q 1;then break;fi;sleep 3;done
+          emulator -avd pilot -no-window -no-audio -no-snapshot -gpu swiftshader -no-boot-anim > /tmp/boot.log 2>&1 &
+          pid=$!
+          for i in {1..100};do kill -0 "$pid" || exit 1; if adb shell getprop sys.boot_completed 2>/dev/null|grep -q 1;then break;fi;sleep 3;done
           adb install FengYin-LAN.apk
           adb shell settings put secure show_ime_with_hard_keyboard 1
           python3 cloud/verify/mobile.py
       - if: always()
         run: |
-          tail -10 /tmp/boot.log || true
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          tail -20 /tmp/boot.log || true
           adb logcat -d -s AndroidRuntime:E|tail -25 || true
           adb exec-out screencap -p > last.png || true
       - if: always()
