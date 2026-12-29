@@ -24,7 +24,7 @@ jobs:
           if [ ! -f "$A" ] || [ ! -x "$B/d8" ];then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0";fi
           mkdir classes
           javac --release 11 -encoding UTF-8 -d classes Wire.java Timing.java WireTest.java
-          java -ea -cp classes cn.fengyin.lanpilot.WireTest
+          java -ea -cp classes cn.fengyin.lanpilot2.WireTest
           rm classes/cn/fengyin/lanpilot2/WireTest.class
           javac --release 11 -encoding UTF-8 -cp "$A:classes" -d classes Pilot.java Session.java
           "$B/aapt2" link -I "$A" --manifest AndroidManifest.xml -o base.apk
