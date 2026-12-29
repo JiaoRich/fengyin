@@ -251,6 +251,7 @@ void RecordingAudioProcessorPlayer::audioDeviceIOCallbackWithContext(const float
                 }
                 return true;
             };
+            if(lanTap)lanTap->beginBlock();
             bool drain = true;
             if (deferredMidi) {
                 const auto event = *deferredMidi;
