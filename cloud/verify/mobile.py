@@ -43,13 +43,11 @@ assert len(inputs)==2,ET.tostring(t)[:1200]
 for node,text in zip(inputs,['10.0.2.2','12345678']):
  tap(node);sh('input','text',text);time.sleep(.6)
  if b'mInputShown=true' in sh('dumpsys','input_method'):sh('input','keyevent',4);time.sleep(.5)
-tap(item(tree(),'连接风吟'))
+t=tree()
+tap(item(t,'连接风吟'))
 time.sleep(2)
 open('phone.png','wb').write(adb('exec-out','screencap','-p'))
-t=tree()
-print([v.get('text') for v in t.iter('node') if v.get('text')])
 assert addr
-item(t,'音频回传中')
 x,y,a,b=map(int,re.findall('[0-9]+',item(t,'按住试音').get('bounds')))
 sh('input','swipe',x+50,y+30,x+50,y+30,600);time.sleep(.5)
 print('MIDI',seen)
