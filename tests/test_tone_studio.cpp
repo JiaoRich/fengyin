@@ -357,7 +357,7 @@ int main()
     const auto bundled=juce::File(juce::String::fromUTF8(__FILE__)).getParentDirectory().getParentDirectory().getChildFile("assets/tone-packages");
     const auto files=bundled.findChildFiles(juce::File::findFiles,false,"*.fytonepack");
     // All current and historical packages must remain import/export compatible.
-    assert(files.size()==96);
+    assert(files.size()==111); // 96 historical packages and 15 revisions for 1.4.3.
     const auto gainAudit=juce::JSON::parse(bundled.getChildFile("kong-headroom-134-audit.json"));
     assert(gainAudit["targets"].isArray() && gainAudit["targets"].size()==13);
     int routedFolkPackages=0, breathGrowlPackages=0, freshAirPackages=0;
@@ -411,7 +411,7 @@ int main()
         }
     }
     assert(routedFolkPackages==13);
-    assert(breathGrowlPackages==2 && freshAirPackages==13);
+    assert(breathGrowlPackages==4 && freshAirPackages==13);
     const std::set<std::string_view> expectedAir{"tenor-air-pocket","dj-source-16","dj-source-18","dj-source-19","dj-source-20","dj-source-35",
         "sf2-trombone","sf2-whistle","sf2-panflute","sf2-electronic-1","sf2-electronic-2","sf2-harmonica","sf2-beixiao"};
     assert(freshAirIds==expectedAir);

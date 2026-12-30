@@ -21,9 +21,12 @@ class ToneRelease137(unittest.TestCase):
         current = json.loads((ROOT/'assets/tone-packages/release-147-audit.json').read_text(encoding='utf-8'))['rows']
         source = (ROOT/'native/Source/PublishedToneCatalog.h').read_text(encoding='utf-8')
         actual = re.findall(r'\{ "([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*"[^"]+",\s*PublishedToneKind::\w+,\s*"([^"]+)"', source)
+        from release120_fidelity import original_asset
+        actual=[(i,n,k,original_asset(f)) for i,n,k,f in actual]
         self.assertEqual([r for r in actual if not r[0].startswith(('dj-source-','sf2-'))], [(r['id'], r['name'], r['instrumentKey'], ASSET_OVERRIDES.get(r['id'], r['asset'])) for r in release_order(current) if not r['id'].startswith('dj-source-')])
         cmake = (ROOT/'CMakeLists.txt').read_text(encoding='utf-8')
         embedded = re.findall(r'assets/tone-packages/([^\s]+\.fytonepack)',cmake)
+        embedded = [original_asset(f) for f in embedded]
         self.assertEqual({p for p in embedded if p != URBAN[2] and not p.startswith(('dj-source-','tone140-dj-source-','sf2-'))},
                          {ASSET_OVERRIDES.get(r['id'], r['asset']) for r in rows})
         for row in rows:

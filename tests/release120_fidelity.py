@@ -109,3 +109,9 @@ def release_order(rows):
     at=next(i for i,r in enumerate(result) if r['id']==anchor)+1
     result[at:at]=[by_id[k] for k in family if k in by_id]
     return result
+
+# Explicitly map reviewed 1.4.3 replacements to their preserved historical files.
+from pathlib import Path
+REVISED_143 = json.loads(Path(__file__).with_name("release143.json").read_text(encoding="utf-8"))
+def original_asset(asset):
+    return next((old for old, change in REVISED_143.items() if change['asset']==asset), asset)

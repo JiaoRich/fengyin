@@ -1,0 +1,62 @@
+{
+  "alto-breath-growl.fytonepack": {
+    "asset": "tone143-alto-breath-growl.fytonepack",
+    "sha256": "efa6c8d533deae1db37a22ab233c414fad0673b41fdf2f014b91fda6dc56a515"
+  },
+  "alto-breathy.fytonepack": {
+    "asset": "tone143-alto-breathy.fytonepack",
+    "sha256": "d6bde7078bde3ba105309ffa642cf53d7be5efd176191dda94d3a5c77dbfaa7d"
+  },
+  "alto-deep.fytonepack": {
+    "asset": "tone143-alto-deep.fytonepack",
+    "sha256": "7a6d5509924d295bd80ce8f29e0603d861bce99abe5bc0737a06bb3b6dcff4bb"
+  },
+  "alto-jazz.fytonepack": {
+    "asset": "tone143-alto-jazz.fytonepack",
+    "sha256": "65acbc7b4ca2269cdb061f849d2d8c162dd48b0912cc8eab1792782898a85f71"
+  },
+  "alto-pop.fytonepack": {
+    "asset": "tone143-alto-pop.fytonepack",
+    "sha256": "636ff05b9a54f28a4903b4fd187ac0f04a49c8ea7fc736c21cbade75ab8f2638"
+  },
+  "sf2-accordion.fytonepack": {
+    "asset": "tone143-kontakt-accordion.fytonepack",
+    "sha256": "905b47539fdf4658f258467f68d1bd35607874693d51a53a8fbf6aa649874250"
+  },
+  "soprano-kenny.fytonepack": {
+    "asset": "tone143-soprano-kenny.fytonepack",
+    "sha256": "c0bb457daf219779cd3298a47eb6d85a3faa744d1016ce4c209b0ecbc8cd31c2"
+  },
+  "soprano-pop.fytonepack": {
+    "asset": "tone143-soprano-pop.fytonepack",
+    "sha256": "d4b7c4512a5e783b3db53d6c86b2eeb7099fe617364a532adb231c7e4e123c4c"
+  },
+  "tenor-air-pocket.fytonepack": {
+    "asset": "tone143-tenor-air-pocket.fytonepack",
+    "sha256": "ab0773ee69901bc474f4c7031fc1820a0d4c5ace3174bfadb575ce68eba71360"
+  },
+  "tenor-breath-growl.fytonepack": {
+    "asset": "tone143-tenor-breath-growl.fytonepack",
+    "sha256": "c2ef7f8e9f1afc5fff94b4091e09a4eeddd0cc86042d9319fcc53f33ca6d9839"
+  },
+  "tenor-mellow.fytonepack": {
+    "asset": "tone143-tenor-mellow.fytonepack",
+    "sha256": "93179ea67af93ecab62471ed9992654b21c2916d78981fec866691cfc43ce731"
+  },
+  "tenor-warm.fytonepack": {
+    "asset": "tone143-tenor-warm.fytonepack",
+    "sha256": "55a2c89a03eda6d2c504279439ea27fccdd0d3c46ec34b752b7694852d0f4a2a"
+  },
+  "tone137-kong-qudi-straight.fytonepack": {
+    "asset": "tone143-tone137-kong-qudi-straight.fytonepack",
+    "sha256": "b12cd74da2a62494958fd3caaa8941e6cf77166c006cc2bd770d52dbe6c69fcb"
+  },
+  "tone137-tenor-silky.fytonepack": {
+    "asset": "tone143-tone137-tenor-silky.fytonepack",
+    "sha256": "ceb3b880a58323269e84c360aa3c65e6fd64260fc63e6f4aa8704b62a2810f5a"
+  },
+  "tone140-dj-source-08.fytonepack": {
+    "asset": "tone143-tone140-dj-source-08.fytonepack",
+    "sha256": "84edcca9b34592b57402b78ffbfe49519e1e24c367e99fa58c0d7802daabe9fd"
+  }
+}

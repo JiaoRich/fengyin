@@ -3365,7 +3365,7 @@ nativeEvent('webReady',{videoSession:videoWebSession});
 renderSmartAdapter({});
 renderTechniqueMappings();
 clearInstrumentArtwork();
-$('.prototype-note').textContent = '风吟 1.4.2 · 本地运行，不会上传个人资料。';
+$('.prototype-note').textContent = '风吟 1.4.3 · 本地运行，不会上传个人资料。';
 if (!window.__JUCE__?.backend?.emitEvent) {
   availableInstruments = [
     {name:'SWAM Violin',label:'SWAM Violin',chineseName:'小提琴',instrumentKey:'violin',brand:'swam',isSwam:true},
@@ -3802,6 +3802,11 @@ studioCss.textContent=`
 #page-sounds .preset-card-actions{justify-content:center}
 .studio-toolbar,.studio-names,.studio-fx-add,.studio-fx-row,.studio-draft-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .studio-toolbar{justify-content:space-between;margin-bottom:22px}.studio-names{margin-top:20px}
+.studio-toolbar .studio-tools{display:flex;align-items:center;gap:20px;margin-left:auto}
+#studio-cc{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--accent-soft);color:var(--text);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
+#studio-cc:hover{border-color:var(--accent)}
+#studio-cc:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#page-chain:has(#custom-tone-editor[hidden]) #studio-cc{display:none}
 .studio-names label{flex:1;min-width:180px;color:var(--muted)}
 .studio-names input,.studio-login input{display:block;width:100%;box-sizing:border-box;margin-top:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#102238;color:var(--text)}
 .studio-fx-row,.studio-draft-row{padding:14px;margin:10px 0;border:1px solid var(--line);border-radius:14px;background:#13283b}
@@ -3821,7 +3826,7 @@ studioCss.textContent=`
 document.head.append(studioCss);
 $('#advanced-studio').insertAdjacentHTML('beforeend',`<div class="tone-diagnostic-section"><button id="studio-entry" type="button">调音师入口</button><span id="studio-session-status" role="status"></span></div>`);
 document.body.insertAdjacentHTML('beforeend',`<div class="studio-login" id="studio-login" hidden role="dialog" aria-modal="true" aria-labelledby="studio-login-title"><div><h2 id="studio-login-title">调音师入口</h2><label>密码<input id="studio-password" type="password" autocomplete="off"></label><p id="studio-login-status" role="status"></p><footer><button id="studio-login-cancel">取消</button><button id="studio-login-confirm" class="primary-button">进入</button></footer></div></div>`);
-$('#page-chain .panel').insertAdjacentHTML('afterbegin',`<div class="studio-toolbar"><div><button id="studio-new">新建音色</button> <button id="studio-import">导入方案包</button> <button id="studio-show-drafts">草稿箱</button></div><button id="studio-exit">退出调音师</button></div><p id="studio-import-status" role="status" hidden></p><div id="studio-drafts" hidden></div>`);
+$('#page-chain .panel').insertAdjacentHTML('afterbegin',`<div class="studio-toolbar"><div><button id="studio-new">新建音色</button> <button id="studio-import">导入方案包</button> <button id="studio-show-drafts">草稿箱</button></div><div class="studio-tools"><button id="studio-cc" type="button" aria-haspopup="dialog"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18M7 16c6 0 10-3 12-11"/><circle cx="19" cy="5" r="2"/></svg>MIDI化妆</button><button id="studio-exit">退出调音师</button></div></div><p id="studio-import-status" role="status" hidden></p><div id="studio-drafts" hidden></div>`);
 const studioToolbar = document.querySelector('#page-chain .studio-toolbar');
 const studioForm = document.createElement('div');
 studioForm.className = 'studio-form-scroll';
@@ -5354,11 +5359,7 @@ mountPerformanceMixer();
 
 // Per-tone editor, mounted only inside the authenticated studio.
 ;(() => {
-const button=document.createElement('button')
-button.type='button'
-button.id='studio-cc'
-button.textContent='MIDI 化妆师'
-document.querySelector('#custom-tone-editor .custom-source-row').after(button)
+const button=document.getElementById('studio-cc')
 const dlg=document.createElement('dialog')
 dlg.style.cssText='margin:auto;padding:0;border:0;border-radius:24px;background:transparent;width:min(1240px,96vw);max-width:96vw;max-height:92vh;color:inherit;overflow:visible'
 document.body.append(dlg)
@@ -5381,7 +5382,7 @@ button,select,input{font:inherit;color:inherit;border:1px solid var(--line);bord
 @media(max-width:1120px){.work{grid-template-columns:180px minmax(310px,1fr) 255px}.chart,article,aside{padding:12px}}
 @media(max-width:1030px){.work{grid-template-columns:minmax(320px,1fr) 260px}}
 @media(max-width:730px){.work{display:block}}
-</style><section class="panel"><div class="split top"><div class="row"><h2>MIDI 化妆师</h2><small id="dirty"></small></div><div class="row"><button id="undo" class="flat">↶ 撤销</button><button id="redo" class="flat">↷ 重做</button><button id="bypass">对比原始</button></div></div>
+</style><section class="panel"><div class="split top"><div class="row"><h2>MIDI化妆</h2><small id="dirty"></small></div><div class="row"><button id="undo" class="flat">↶ 撤销</button><button id="redo" class="flat">↷ 重做</button><button id="bypass">对比原始</button></div></div>
 <div class="mapping"><label for="src">输入 CC</label><select id="src"></select>
 <button id="learn">学习 CC</button><span>→</span><label for="dst">输出 CC</label><select id="dst"></select></div>
 <div class="work"><aside><small>控制曲线</small><div id="rules"></div><button class="add" id="add">＋ 添加曲线</button></aside>

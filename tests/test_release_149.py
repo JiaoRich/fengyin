@@ -27,6 +27,8 @@ class Release149(unittest.TestCase):
   actual=re.findall(r'\{ "([^"]+)", "([^"]+)", "[^"]+", "[^"]+", PublishedToneKind::\w+, "([^"]+)"',(R/'native/Source/PublishedToneCatalog.h').read_text(encoding='utf-8'))
   expected=[(r['id'],r['name'].lstrip('#'),ASSET_OVERRIDES.get(r['id'],r['asset'])) for r in release_order(audit['rows'])]
   expected.insert(next(i for i,t in enumerate(expected) if t[0]=='dj-source-07')+1,URBAN)
+  from release120_fidelity import original_asset
+  actual=[(i,n,original_asset(f)) for i,n,f in actual]
   self.assertEqual(actual,expected)
   self.assertEqual(len({i for i,_,_ in actual}),70)
   for row in audit['rows']:

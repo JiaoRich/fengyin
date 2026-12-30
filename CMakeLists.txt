@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(FengYin VERSION 1.4.2 LANGUAGES C CXX)
+project(FengYin VERSION 1.4.3 LANGUAGES C CXX)
 option(FENGYIN_ARCHIVED_VIDEO_RECORDING "Build archived video-recording diagnostics, never for release" OFF)
 add_compile_definitions(FENGYIN_RELEASE_VERSION="${PROJECT_VERSION}")
 
@@ -100,7 +100,7 @@ juce_add_binary_data(FengYinWebAssets SOURCES
     assets/tone-packages/dj-source-05.fytonepack
     assets/tone-packages/dj-source-06.fytonepack
     assets/tone-packages/dj-source-07.fytonepack
-    assets/tone-packages/tone140-dj-source-08.fytonepack
+    assets/tone-packages/tone143-tone140-dj-source-08.fytonepack
     assets/tone-packages/dj-source-10.fytonepack
     assets/tone-packages/dj-source-13.fytonepack
     assets/tone-packages/dj-source-14.fytonepack
@@ -112,19 +112,19 @@ juce_add_binary_data(FengYinWebAssets SOURCES
     assets/tone-packages/tone140-dj-source-27.fytonepack
     assets/tone-packages/dj-source-28.fytonepack
     assets/tone-packages/dj-source-35.fytonepack
-    assets/tone-packages/soprano-kenny.fytonepack
-    assets/tone-packages/soprano-pop.fytonepack
-    assets/tone-packages/alto-jazz.fytonepack
-    assets/tone-packages/alto-deep.fytonepack
-    assets/tone-packages/alto-pop.fytonepack
+    assets/tone-packages/tone143-soprano-kenny.fytonepack
+    assets/tone-packages/tone143-soprano-pop.fytonepack
+    assets/tone-packages/tone143-alto-jazz.fytonepack
+    assets/tone-packages/tone143-alto-deep.fytonepack
+    assets/tone-packages/tone143-alto-pop.fytonepack
     assets/tone-packages/tone137-alto-silky.fytonepack
-    assets/tone-packages/alto-breath-growl.fytonepack
-    assets/tone-packages/alto-breathy.fytonepack
-    assets/tone-packages/tenor-mellow.fytonepack
-    assets/tone-packages/tenor-warm.fytonepack
-    assets/tone-packages/tenor-air-pocket.fytonepack
-    assets/tone-packages/tone137-tenor-silky.fytonepack
-    assets/tone-packages/tenor-breath-growl.fytonepack
+    assets/tone-packages/tone143-alto-breath-growl.fytonepack
+    assets/tone-packages/tone143-alto-breathy.fytonepack
+    assets/tone-packages/tone143-tenor-mellow.fytonepack
+    assets/tone-packages/tone143-tenor-warm.fytonepack
+    assets/tone-packages/tone143-tenor-air-pocket.fytonepack
+    assets/tone-packages/tone143-tone137-tenor-silky.fytonepack
+    assets/tone-packages/tone143-tenor-breath-growl.fytonepack
     assets/tone-packages/tone140-trumpet.fytonepack
     assets/tone-packages/tone140-tone137-trumpet-2.fytonepack
     assets/tone-packages/tone140-piccolo-trumpet.fytonepack
@@ -144,7 +144,7 @@ juce_add_binary_data(FengYinWebAssets SOURCES
     assets/tone-packages/tone137-kong-hulusi-straight.fytonepack
     assets/tone-packages/tone137-kong-hulusi-vibrato.fytonepack
     assets/tone-packages/folk-liuqin.fytonepack
-    assets/tone-packages/tone137-kong-qudi-straight.fytonepack
+    assets/tone-packages/tone143-tone137-kong-qudi-straight.fytonepack
     assets/tone-packages/folk-qudi.fytonepack
     assets/tone-packages/tone137-kong-xun.fytonepack
     assets/tone-packages/tone137-kong-suona-vibrato.fytonepack
@@ -159,7 +159,7 @@ juce_add_binary_data(FengYinWebAssets SOURCES
     assets/tone-packages/sf2-trombone.fytonepack
     assets/tone-packages/sf2-whistle.fytonepack
     assets/tone-packages/sf2-panflute.fytonepack
-    assets/tone-packages/sf2-accordion.fytonepack
+    assets/tone-packages/tone143-kontakt-accordion.fytonepack
     assets/tone-packages/sf2-electronic-1.fytonepack
     assets/tone-packages/sf2-electronic-2.fytonepack
     assets/tone-packages/sf2-harmonica.fytonepack

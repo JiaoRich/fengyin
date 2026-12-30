@@ -177,7 +177,7 @@ def stage_workflow(app, profile, boot):
         until("name editor focused", lambda: app.control("演出方案名称", role="Edit").element_info.element.CurrentHasKeyboardFocus)
         send_keys("^aStage2{TAB}", pause=.08)
         until("draft name shown", lambda: app.control("演出方案名称", role="Edit").get_value() == "Stage2")
-        choose("sf2-accordion", "主音色")
+        choose("sf2-whistle", "主音色")
         app.click("添加辅助音色1")
         choose("sf2-harmonica", "辅助音色1")
         app.click("添加音色组")
@@ -188,7 +188,7 @@ def stage_workflow(app, profile, boot):
         assert len(saved) == 1 and saved[0]["name"] == "Stage2"
         groups = saved[0]["groups"]
         assert [[layer["tone"] for layer in group["layers"]] for group in groups] == [
-            ["builtin:sf2-accordion", "builtin:sf2-harmonica"],
+            ["builtin:sf2-whistle", "builtin:sf2-harmonica"],
             ["builtin:sf2-ocarina"],
         ]
         assert groups[0]["layers"][1]["gain"] == 100
@@ -219,12 +219,12 @@ def stage_workflow(app, profile, boot):
         switch.type_keys("{HOME}{ENTER}")
         until("manual switch mode saved", lambda: json.loads(store_file.read_text(encoding="utf-8-sig")).get("controlMode") == "manual")
         app.click("◉ 开始演出")
-        app.control("音色组1 · 手风琴", role="Text")
+        app.control("音色组1 · 哨笛", role="Text")
         app.control("口琴", role="Text")
         app.click("下一个音色组")
         app.control("音色组2 · 陶笛", role="Text")
         app.click("下一个音色组")
-        app.control("音色组1 · 手风琴", role="Text")
+        app.control("音色组1 · 哨笛", role="Text")
         app.click("♫ 演出方案")
     if boot == 1:
         app.click("编辑")

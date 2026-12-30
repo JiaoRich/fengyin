@@ -85,9 +85,6 @@ EmbeddedToneAsset embeddedToneAsset(std::string_view name)
             const auto* data=BinaryData::getNamedResource(BinaryData::namedResourceList[i],size);
             return {data,size};
         }
-    if (name == "soprano-kenny.fytonepack") return { BinaryData::sopranokenny_fytonepack, BinaryData::sopranokenny_fytonepackSize };
-    if (name == "soprano-pop.fytonepack") return { BinaryData::sopranopop_fytonepack, BinaryData::sopranopop_fytonepackSize };
-    if (name == "tenor-air-pocket.fytonepack") return { BinaryData::tenorairpocket_fytonepack, BinaryData::tenorairpocket_fytonepackSize };
     if (name == "erhu.kam") return { BinaryData::erhu_kam, BinaryData::erhu_kamSize };
     if (name == "guzheng.kam") return { BinaryData::guzheng_kam, BinaryData::guzheng_kamSize };
     if (name == "hulusi.kam") return { BinaryData::hulusi_kam, BinaryData::hulusi_kamSize };
@@ -4594,7 +4591,8 @@ void MainComponent::activatePluginOutput(const juce::String& pluginName, bool ap
     const auto hasContainerInstrumentIdentity = currentInstrumentKey.startsWith("container:");
     if (currentPluginBrand == "kontakt") {
         if (!currentInstrumentKey.startsWith("kontakt") && !currentInstrumentKey.startsWith("container:kontakt:")) currentInstrumentKey="kontakt-engine";
-        currentInstrumentChineseName=currentInstrumentKey=="kontakt-kensa"?utf8("肯萨"):utf8("Kontakt音源");
+        currentInstrumentChineseName=currentInstrumentKey=="kontakt-kensa"?utf8("肯萨"):
+            currentInstrumentKey=="kontakt-accordion"?utf8("手风琴"):utf8("Kontakt音源");
     }
     if (currentPluginBrand != "ifw" && currentPluginBrand != "sf2" && currentPluginBrand != "kontakt" && (currentPluginBrand == "swam" || currentInstrumentKey.isEmpty()
         || (! currentInstrumentKey.startsWith("kong-") && ! hasContainerInstrumentIdentity

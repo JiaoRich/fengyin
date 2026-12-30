@@ -598,7 +598,7 @@ void testSf2Host(const juce::String& pluginPath,const juce::File& source)
         host->resetPerformance();Sf2HostTestAccess::render(*host);host->unload();host->setMasterOutputService(nullptr);assert(copy.deleteFile());++count;
         std::cout<<tone.id.data()<<" exact submitted SF2, "<<(dryDiagnostic?"DRY instrument only (effects deliberately not tested)":"actual effects/state")<<", low-velocity first note, package export/reload and PCM passed energy="<<first<<" peak="<<peak<<std::endl;
     }
-    assert(count==9);
+    assert(count==8); // Accordion now uses Kontakt. Legacy SF2 resources remain installed.
     if(!dryDiagnostic) {
         juce::String error;auto kensa=TonePackage::read(root.getChildFile("assets/tone-packages/kontakt-kensa.fytonepack"),error);assert(kensa);
         assert(resolvePresetEffects(kensa->effects,installedEffects,kensa->djSource.enabled||kensa->performanceReverb).success);
