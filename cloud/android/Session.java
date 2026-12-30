@@ -116,8 +116,6 @@ final class Session implements AutoCloseable {
     if(play.size()>cap){while(play.size()>3){byte[] old=play.poll();if(old!=null){free.offer(old);skips++;}}}
     if(!play.offer(b)){free.offer(b);skips++;}
    }
-  }catch(Exception e){if(active)error="网络异常 "+e.toString();}
- }
  void render(){
   android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
   boolean pull=targetMs==0;
