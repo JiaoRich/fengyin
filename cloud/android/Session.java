@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot4;
+package cn.fengyin.lanpilot5;
 import android.media.*;
 import android.os.SystemClock;
 import java.net.*;
@@ -149,11 +149,13 @@ final class Session implements AutoCloseable {
       closeNative(ptr);ptr=0;failed=true;skips++;free.offer(b);continue;
      }
      presentation=stats[0];under=priorUnder+(int)Math.max(0,stats[1]);
-     if(guard.boost(SystemClock.elapsedRealtime(),(int)stats[1])){
+     int action=guard.update(SystemClock.elapsedRealtime(),(int)stats[1]);
+     if(action==1){
       int next=growNative(ptr,frames);
       targetMs=2;
       if(next>frames){frames=next;protection="自动加缓冲 "+next+" 帧";}
-      else{priorUnder=under;closeNative(ptr);ptr=0;failed=true;protection="自动切换兼容输出";written=0;}
+      else guard.grow=false;
+     }else if(action==2){priorUnder=under;closeNative(ptr);ptr=0;failed=true;protection="自动切换兼容输出";written=0;
      }
     }else{
      int n=track.write(b,16,len,AudioTrack.WRITE_BLOCKING);

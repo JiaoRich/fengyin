@@ -1,14 +1,27 @@
-package cn.fengyin.lanpilot4;
+package cn.fengyin.lanpilot5;
 import java.util.*;
 class WireTest {
  public static void main(String[] args){
+  for(int[] sample:new int[][]{{12236,20},{8132,18},{8825,3}}){
+   for(int pattern=0;pattern<3;pattern++){
+    Wire.Guard g=new Wire.Guard();
+    for(int i=0;i<sample[0];i++){
+     int count=pattern==0?Math.min(i,sample[1]):pattern==1?i*sample[1]/sample[0]:Math.min(i/19,sample[1]);
+     assert g.update(i*8L/3,count)==0;
+    }
+   }
+  }
   Wire.Guard g=new Wire.Guard();
-  for(int i=0;i<100;i++)assert !g.boost(500L*i,i);
-  assert !g.boost(51000,0);
-  for(int i=1;i<=4;i++)assert !g.boost(51000+i,i);
-  assert g.boost(51005,5);
-  for(int i=0;i<500;i++)g.boost(52000+i,i);
-  assert g.steps==3;
+  int grows=0,at=0;
+  for(int i=0;i<31283;i++){
+   int action=g.update(i*8L/3,Math.max(0,i-57));
+   if(action==1){grows++;if(grows==2)g.grow=false;}
+   if(action==2){at=i;break;}
+  }
+  assert grows==2&&at>1000&&at<1600;
+  g=new Wire.Guard();
+  for(int i=0;i<1500;i++)assert g.update(i*3L,i/80)==0;
+  assert g.update(9000,0)==0;
   List<Integer> events=new ArrayList<>();
   Wire.Sink sink=(s,a,b)->events.add(s<<16|a<<8|b);
   Wire.Ble ble=new Wire.Ble();

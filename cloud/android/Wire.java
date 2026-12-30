@@ -1,15 +1,23 @@
-package cn.fengyin.lanpilot4;
+package cn.fengyin.lanpilot5;
 import java.util.Arrays;
 final class Wire {
  static final class Guard {
   long window;
-  int base=-1,hits,steps;
-  boolean boost(long now,int count){
-   if(count<0)return false;
-   if(base<0||count<base||now-window>=1000){base=count;window=now;hits=0;return false;}
+  int base=-1,hits,writes,bad,severe;
+  boolean grow=true;
+  int update(long now,int count){
+   if(count<0)return 0;
+   if(base<0||count<base||now-window>=1000){
+    base=count;window=now;hits=writes=bad=severe=0;return 0;
+   }
+   writes++;
    if(count>base){hits++;base=count;}
-   if(hits<5||steps>=3)return false;
-   steps++;base=-1;return true;
+   if(now-window<500)return 0;
+   bad=hits>=12?bad+1:0;
+   severe=hits>=30 && hits*2>=writes?severe+1:0;
+   window=now;hits=writes=0;
+   if(grow&&bad>=2){bad=severe=0;return 1;}
+   return severe>=3?2:0;
   }
  }
  static final int MAGIC=0x31305946;
