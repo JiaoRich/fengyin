@@ -172,7 +172,20 @@ def check_bilibili_click(app, log_file, dest):
 
     pane = until("Bilibili viewport without a guest promotion covering it",
                  dismiss_guest_prompt, 15)
-    card = until("visible Bilibili dynamic score link", visible_video, 20)
+    from pywinauto.mouse import scroll
+    def locate():
+        for step in range(5):
+            try:
+                return until("visible Bilibili dynamic score link",visible_video, 10 if step==0 else 4)
+            except AssertionError:
+                names=[x.window_text()[:64] for win in app.desktop.windows(process=app.process.pid, visible_only=True) for x in win.descendants(control_type='Hyperlink') if '暗香' in x.window_text()]
+                print('Bili page',step,pane,names[:8],flush=True)
+                if step==4: raise
+                mid=pane.mid_point()
+                scroll(coords=(mid.x,mid.y),wheel_dist=-2)
+                time.sleep(1)
+                dismiss_guest_prompt()
+    card = locate()
     point = card.rectangle().mid_point()
     card_label = card.window_text()
     # A real pointer action catches native occlusion that leaves the
