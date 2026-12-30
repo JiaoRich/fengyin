@@ -42,7 +42,7 @@ time.sleep(2)
 sh("input","swipe",645,1710,645,300,450);time.sleep(.8)
 tap(item(tree(),"稳健 · 点击切换"))
 time.sleep(.5)
-assert item(tree(),"极速 128 · 点击切换")
+assert item(tree(),"极速 128 · 点击切换") is not None
 sh("input","swipe",645,385,645,1990,350);time.sleep(.8)
 t=tree()
 inputs=[v for v in t.iter() if v.get('class')=='android.widget.EditText']
