@@ -34,7 +34,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: LAN-phone
-          run-id: 52805755888
+          run-id: 52808141243
           github-token: ${{ github.token }}
       - run: |
           set -eu
@@ -52,8 +52,8 @@ jobs:
           adb install FengYin-LAN.apk
           adb shell settings put secure show_ime_with_hard_keyboard 1
           python3 cloud/verify/mobile.py callback
-          adb shell am force-stop cn.fengyin.lanpilot8
-          adb shell pm clear cn.fengyin.lanpilot8
+          adb shell am force-stop cn.fengyin.lanpilot9
+          adb shell pm clear cn.fengyin.lanpilot9
           python3 cloud/verify/mobile.py stable
       - if: always()
         run: |

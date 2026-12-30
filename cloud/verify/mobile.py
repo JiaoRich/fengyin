@@ -25,6 +25,7 @@ def serve():
    b,a=s.recvfrom(1024)
    if b[:4]!=b'FY01' or int.from_bytes(b[4:8],'little')!=12345678:continue
    if b[8]==1:
+    if addr!=a:t=time.monotonic()
     assert b[10]==42;addr=a;s.sendto(b[:8]+bytes([4,11])+b[10:16],a)
    if b[8]==2:
     if int.from_bytes(b[12:16],'little')>tag:
@@ -32,15 +33,15 @@ def serve():
     for i in range(16,len(b),3):seen.add(tuple(b[i:i+3]))
   except socket.timeout:pass
   if addr and time.monotonic()>=t:
-   t=max(t+.005,time.monotonic()-.005)
+   t=max(t+128/48000,time.monotonic()-.03)
    audio+=1
-   s.sendto(struct.pack('<4sIBBHI',b'FY01',12345678,5,240,48000,audio)+b'\x08\x00'*480+struct.pack('<5I',tag,int(1e6*(time.monotonic()-arrival)) if tag else 0,0,0,240),addr)
+   s.sendto(struct.pack('<4sIBBHI',b'FY01',12345678,5,128,48000,audio)+b'\x08\x00'*256+struct.pack('<5I',tag,int(1e6*(time.monotonic()-arrival)) if tag else 0,0,0,128),addr)
 threading.Thread(target=serve,daemon=True).start()
 sh('input','keyevent',82)
 sh('settings','put','secure','show_ime_with_hard_keyboard','0')
 time.sleep(12)
 sh('wm','size','1080x2240');sh('wm','density','400')
-sh('am','start','-W','-n','cn.fengyin.lanpilot8/.Pilot')
+sh('am','start','-W','-n','cn.fengyin.lanpilot9/.Pilot')
 time.sleep(2)
 if mode=='stable':
  sh("input","swipe",645,1710,645,300,450);time.sleep(.8)
@@ -74,5 +75,5 @@ assert audio>300
 print(mode, 'packets sent',audio, 'MIDI tags',tag)
 time.sleep(4)
 open(mode+'late.png','wb').write(adb('exec-out','screencap','-p'))
-assert sh('pidof','cn.fengyin.lanpilot8').strip()
+assert sh('pidof','cn.fengyin.lanpilot9').strip()
 assert b'FATAL EXCEPTION' not in sh('logcat','-d','-s','AndroidRuntime:E')
