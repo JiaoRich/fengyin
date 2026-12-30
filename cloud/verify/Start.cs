@@ -30,7 +30,7 @@ class Start : Form {
     void EndTest(){
         poll.Stop();
         if(probe!=null){probe.Close();probe=null;}
-        test.Text="检查手机连接";ip.Enabled=true;
+        test.Text="检查手机连接";phone.Enabled=ip.Enabled=true;
     }
     void Test(){
         if(probe!=null){EndTest();msg.Text="检查已结束。请点击启动局域网版。";return;}
@@ -41,8 +41,8 @@ class Start : Form {
             probe=new UdpClient(AddressFamily.InterNetwork);
             probe.ExclusiveAddressUse=true;
             probe.Client.Bind(new IPEndPoint(IPAddress.Parse(ip.Text.Split(' ')[0]),39871));
-            ip.Enabled=false;requests=0;test.Text="结束检查";
-            msg.Text="等待手机。请用上面的地址和配对码连接。仅检查网络，此时没有声音。";
+            phone.Enabled=ip.Enabled=false;requests=0;test.Text="结束检查";
+            msg.Text="等待手机。请用上面的地址和配对码连接。检查模式不创建临时规则，无声音。";
             poll.Interval=100;poll.Start();
         }catch(Exception ex){EndTest();msg.Text=ex.Message;}
     }
@@ -86,22 +86,22 @@ class Start : Form {
             foreach(var a in n.GetIPProperties().UnicastAddresses.Where(a=>Private(a.Address)))
                 ip.Items.Add(a.Address+"   /   "+n.Name);
         if(ip.Items.Count>0)ip.SelectedIndex=0;
-        TextAt("本次配对码",181,32,18);
-        pin=TextAt("启动后显示",214,64,34);pin.ForeColor=Color.FromArgb(240,197,151);
-        msg=TextAt("请先完全退出原版风吟。只在可信家庭网络使用。",292,80,16);
-        run.SetBounds(28,379,490,55);run.Text="启动局域网版";run.FlatStyle=FlatStyle.Flat;run.BackColor=pin.ForeColor;run.ForeColor=BackColor;
+        TextAt("本次配对码",252,32,18);
+        pin=TextAt("启动后显示",285,61,34);pin.ForeColor=Color.FromArgb(240,197,151);
+        msg=TextAt("请先完全退出原版风吟。只在可信家庭网络使用。",350,90,16);
+        run.SetBounds(28,447,490,55);run.Text="启动局域网版";run.FlatStyle=FlatStyle.Flat;run.BackColor=pin.ForeColor;run.ForeColor=BackColor;
         Controls.Add(run);run.Click+=(s,e)=>Launch();
-        test.SetBounds(28,444,490,48);test.Text="检查手机连接";test.FlatStyle=FlatStyle.Flat;
+        test.SetBounds(28,517,490,48);test.Text="检查手机连接";test.FlatStyle=FlatStyle.Flat;
         Controls.Add(test);test.Click+=(s,e)=>Test();
-        TextAt("手机 IP（选填，临时允许该手机连接）",510,29,16);
-        phone.SetBounds(28,540,490,40); Controls.Add(phone);
+        TextAt("先填手机 WLAN 的 IP，启动时临时允许这台手机",175,29,16);
+        phone.SetBounds(28,207,490,40); Controls.Add(phone);
         poll.Tick+=(s,e)=>Receive();
         FormClosed+=(s,e)=>EndTest();
         ip.SelectedIndexChanged+=(s,e)=>{checkedCode=null;pin.Text="启动后显示";};
         timer.Interval=900;timer.Tick+=(s,e)=>{
             if(child==null)return;
-            if(child.HasExited){timer.Stop();child.Dispose();child=null;test.Enabled=true;ip.Enabled=run.Enabled=true;pin.Text="已停止";msg.Text="测试版已退出。如未能启动，请检查正式版是否已关闭。";return;}
-            try{if(Bound()) msg.Text="已监听，手机填入上方地址和配对码。电脑选普通模式、中音萨克斯。结束测试请退出风吟。";}catch{}
+            if(child.HasExited){timer.Stop();child.Dispose();child=null;test.Enabled=true;phone.Enabled=ip.Enabled=run.Enabled=true;pin.Text="已停止";msg.Text="测试版已退出。如未能启动，请检查正式版是否已关闭。";return;}
+            try{if(Bound()) msg.Text=(phone.Text.Trim()==""?"沿用原网络权限。":"已为 "+phone.Text.Trim()+" 创建临时专用网络规则。请保持此窗口打开。")+"已监听，手机填入上方地址和配对码。电脑选普通模式、中音萨克斯。结束测试请退出风吟。";}catch{}
         };
     }
     static bool Bound(){return IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Any(x=>x.Port==39871);}
@@ -149,7 +149,7 @@ class Start : Form {
     }
     bool Prepare(string local){
         IPAddress addr;
-        if(phone.Text.Trim()=="")return true;
+        if(phone.Text.Trim()=="")return MessageBox.Show("未填手机 IP，将沿用现有网络权限。若之前一直等不到回复，请点否，先填手机 IP。仍要继续吗？","风吟",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
         if(!IPAddress.TryParse(phone.Text.Trim(),out addr)||!Private(addr)||addr.ToString()==local){
             msg.Text="请填写手机 WLAN 里的 IPv4 地址，和电脑地址不同。";return false;
         }
@@ -189,7 +189,7 @@ class Start : Form {
             var p=new ProcessStartInfo(exe){WorkingDirectory=dest,UseShellExecute=false};
             p.EnvironmentVariables["FY_LAN_PIN"]=pin.Text;
             p.EnvironmentVariables["FY_LAN_IP"]=ip.Text.Split(' ')[0];
-            child=Process.Start(p);ip.Enabled=run.Enabled=false;timer.Start();
+            child=Process.Start(p);phone.Enabled=ip.Enabled=run.Enabled=false;timer.Start();
             msg.Text="等待风吟启动。若防火墙提示，请仅允许家庭专用网络。";
         }catch(Exception ex){test.Enabled=true;msg.Text=ex.Message;}
     }
