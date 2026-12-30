@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot6;
+package cn.fengyin.lanpilot7;
 import java.util.Arrays;
 final class Wire {
  static final class Prime {

@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot6;
+package cn.fengyin.lanpilot7;
 import android.media.*;
 import android.os.SystemClock;
 import java.net.*;
@@ -7,7 +7,7 @@ import java.util.*;
 final class Session implements AutoCloseable {
  static boolean nativeOK;
  static {try{System.loadLibrary("fyout");nativeOK=true;}catch(UnsatisfiedLinkError ignored){}}
- static native long openNative(int rate,int bursts,int[] info);
+ static native long openNative(int rate,int requested,int[] info);
  static native int writeNative(long ptr,byte[] data,int frames,long[] result);
  static native void closeNative(long ptr);
  final Timing timing=new Timing();
@@ -24,7 +24,7 @@ final class Session implements AutoCloseable {
  volatile int rtt=-1,p95=-1,breath=2,frames,rate,loss,skips,under,peak,packets;
  volatile long lastAck,lastPcm;
  static native int growNative(long ptr,int current);
- volatile String protection="";
+ volatile String protection="",initial="";
  volatile int targetMs;
  final Wire.Guard guard=new Wire.Guard();
  int priorUnder;
@@ -119,7 +119,7 @@ final class Session implements AutoCloseable {
        while(active&&prime.waitMore(play.size(),System.nanoTime()-rx))java.util.concurrent.locks.LockSupport.parkNanos(250000L);
        if(!active){free.offer(b);break;}
       }
-      int[] format=new int[4];ptr=openNative(rate,2,format);
+      int[] format=new int[4];ptr=openNative(rate,targetMs==1?128:0,format);
       if(ptr!=0){
        if(targetMs==1||rebuffer){
         while(!play.isEmpty()&&System.nanoTime()-rx>(rebuffer?13000000L:7000000L)){
@@ -129,6 +129,7 @@ final class Session implements AutoCloseable {
         }
         rebuffer=false;
        }
+       if(targetMs==1)initial="极速申请 128 帧，首次实际 "+format[0]+" 帧\n";
        frames=format[0];engine="AAudio "+(format[2]!=0?"独占":"共享")+(format[3]!=0?" 低延迟":" 普通")+" · 每组 "+format[1]+" 帧";
        error="";
       }

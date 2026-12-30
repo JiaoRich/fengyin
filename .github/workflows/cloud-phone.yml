@@ -24,11 +24,11 @@ jobs:
           if [ ! -f "$A" ] || [ ! -x "$B/d8" ];then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0";fi
           mkdir classes
           javac --release 11 -encoding UTF-8 -d classes Wire.java Timing.java WireTest.java
-          java -ea -cp classes cn.fengyin.lanpilot6.WireTest
-          rm classes/cn/fengyin/lanpilot6/WireTest.class
+          java -ea -cp classes cn.fengyin.lanpilot7.WireTest
+          rm classes/cn/fengyin/lanpilot7/WireTest.class
           javac --release 11 -encoding UTF-8 -cp "$A:classes" -d classes Pilot.java Session.java
           "$B/aapt2" link -I "$A" --manifest AndroidManifest.xml -o base.apk
-          "$B/d8" --min-api 31 --lib "$A" classes/cn/fengyin/lanpilot6/*.class
+          "$B/d8" --min-api 31 --lib "$A" classes/cn/fengyin/lanpilot7/*.class
           N=$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)
           for abi in arm64-v8a x86_64; do
             arch=aarch64
