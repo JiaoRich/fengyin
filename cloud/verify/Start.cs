@@ -77,7 +77,7 @@ class Start : Form {
         Text="风吟 · 局域网演奏";Font=new Font("Microsoft YaHei UI",17,FontStyle.Regular,GraphicsUnit.Pixel);
         AutoScaleDimensions=new SizeF(96,96); AutoScaleMode=AutoScaleMode.Dpi;
         FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
-        ClientSize=new Size(550,520);BackColor=Color.FromArgb(16,46,42);ForeColor=Color.WhiteSmoke;
+        ClientSize=new Size(550,595);BackColor=Color.FromArgb(16,46,42);ForeColor=Color.WhiteSmoke;
         TextAt("风吟    /    手机演奏测试",23,48,27);
         TextAt("电脑地址     请选择与手机同一网络的地址",87,32,17);
         ip.SetBounds(28,122,490,42);ip.DropDownStyle=ComboBoxStyle.DropDownList;
@@ -93,6 +93,8 @@ class Start : Form {
         Controls.Add(run);run.Click+=(s,e)=>Launch();
         test.SetBounds(28,444,490,48);test.Text="检查手机连接";test.FlatStyle=FlatStyle.Flat;
         Controls.Add(test);test.Click+=(s,e)=>Test();
+        TextAt("手机 IP（选填，临时允许该手机连接）",510,29,16);
+        phone.SetBounds(28,540,490,40); Controls.Add(phone);
         poll.Tick+=(s,e)=>Receive();
         FormClosed+=(s,e)=>EndTest();
         ip.SelectedIndexChanged+=(s,e)=>{checkedCode=null;pin.Text="启动后显示";};
@@ -120,6 +122,45 @@ class Start : Form {
         foreach(string file in Directory.GetFiles(src))File.Copy(file,Path.Combine(dest,Path.GetFileName(file)),false);
         foreach(string sub in Directory.GetDirectories(src))Tree(sub,Path.Combine(dest,Path.GetFileName(sub)));
     }
+    readonly TextBox phone=new TextBox();
+    static bool Genuine(string path){
+        using(var h=SHA256.Create())using(var f=File.OpenRead(path))
+            return BitConverter.ToString(h.ComputeHash(f)).Replace("-","").ToLowerInvariant()=="4b368835ecd7943b860e7fbec31717174e151ece11f140ba401366b671df6264";
+    }
+    static int Permit(string[] a){
+        try{
+            IPAddress local,remote;
+            if(a.Length!=5||!IPAddress.TryParse(a[1],out local)||!IPAddress.TryParse(a[2],out remote)||!Private(local)||!Private(remote)||local.Equals(remote))return 3;
+            string exe=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"LAN-021","FengYin.exe");
+            using(var parent=Process.GetProcessById(int.Parse(a[3])))
+            using(var ready=System.Threading.EventWaitHandle.OpenExisting("FYLAN"+Guid.Parse(a[4]).ToString("N"))){
+                if(!Genuine(exe)||parent.MainModule.FileName!=Application.ExecutablePath)return 4;
+                dynamic policy=Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwPolicy2"));
+                dynamic rule=Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FWRule"));
+                string name="FengYin LAN temporary "+a[4];
+                rule.Name=name;rule.ApplicationName=exe;rule.Protocol=17;rule.LocalPorts="39871";
+                rule.LocalAddresses=local.ToString();rule.RemoteAddresses=remote.ToString();
+                rule.Direction=1;rule.Profiles=2;rule.Action=1;rule.Enabled=true;
+                policy.Rules.Add(rule);
+                try{ready.Set();parent.WaitForExit();}finally{policy.Rules.Remove(name);}
+            }
+            return 0;
+        }catch(Exception ex){MessageBox.Show(ex.Message);return 5;}
+    }
+    bool Prepare(string local){
+        IPAddress addr;
+        if(phone.Text.Trim()=="")return true;
+        if(!IPAddress.TryParse(phone.Text.Trim(),out addr)||!Private(addr)||addr.ToString()==local){
+            msg.Text="请填写手机 WLAN 里的 IPv4 地址，和电脑地址不同。";return false;
+        }
+        if(MessageBox.Show("仅在可信家庭专用网络，允许手机 "+addr+" 连接本次风吟副本 "+local+" 的 UDP 39871。关闭启动器后移除此临时规则。是否继续？","风吟 · 临时允许手机连接",MessageBoxButtons.YesNo)!=DialogResult.Yes)return false;
+        string id=Guid.NewGuid().ToString("N");
+        using(var ready=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.ManualReset,"FYLAN"+id))
+        using(var helper=Process.Start(new ProcessStartInfo(Application.ExecutablePath,"--permit "+local+" "+addr+" "+Process.GetCurrentProcess().Id+" "+id){UseShellExecute=true,Verb="runas"})){
+            for(int i=0;i<100;i++){if(ready.WaitOne(100))return true;if(helper.HasExited)break;}
+        }
+        msg.Text="未能建立临时规则，请关闭启动器后再试。";return false;
+    }
     void Launch(){
         try{
             if(ip.SelectedIndex<0){msg.Text="没有可用内网地址，接入路由器后重新打开。";return;}
@@ -129,7 +170,7 @@ class Start : Form {
             string bin=Path.Combine(here,"Pilot.bin");
             if(!File.Exists(bin)){msg.Text="请先解压整个压缩包，保留 Pilot.bin。";return;}
             if(here.StartsWith(Path.GetFullPath(src).TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase))throw new Exception("请将测试包解压到原安装目录之外。");
-            string dest=Path.Combine(here,"LAN-"+File.GetLastWriteTimeUtc(bin).Ticks);
+            string dest=Path.Combine(here,"LAN-021");
             string exe=Path.Combine(dest,"FengYin.exe");
             if(!File.Exists(exe)){
                 msg.Text="正在准备独立副本，请稍候…";msg.Refresh();
@@ -142,6 +183,8 @@ class Start : Form {
                 File.Copy(bin,Path.Combine(tmp,"FengYin.exe"));
                 Directory.Move(tmp,dest);
             }
+            if(!Genuine(exe)){msg.Text="测试程序版本不符，请重新解压。";return;}
+            if(!Prepare(ip.Text.Split(' ')[0]))return;
             pin.Text=checkedCode??Code();checkedCode=null;test.Enabled=false;
             var p=new ProcessStartInfo(exe){WorkingDirectory=dest,UseShellExecute=false};
             p.EnvironmentVariables["FY_LAN_PIN"]=pin.Text;
@@ -152,11 +195,13 @@ class Start : Form {
     }
     [STAThread]static int Main(string[] args){
         Application.EnableVisualStyles();
+        if(args.Length>0&&args[0]=="--permit")return Permit(args);
         if(args.Length>0&&args[0]=="--check"){
             if(!Private(IPAddress.Parse("192.168.0.1"))||Private(IPAddress.Parse("172.32.0.1"))||Code().Length!=8)return 1;
             byte[] b=new byte[16];b[0]=70;b[1]=89;b[2]=48;b[3]=49;b[8]=1;b[10]=42;b[12]=123;
             BitConverter.GetBytes(12345678).CopyTo(b,4);
             if(Reply(b,"12345679")!=-1 || Reply(b,"12345678")!=1 || b[8]!=4 || b[12]!=123 || Reply(b,"12345678")!=0)return 2;
+            if(Permit(new[]{"--permit","127.0.0.1","127.0.0.1","0","bad"})!=3||Genuine(Application.ExecutablePath))return 6;
             using(var f=new Start()){f.CreateControl();}
             return 0;
         }
