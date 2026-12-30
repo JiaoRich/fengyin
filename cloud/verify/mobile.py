@@ -18,7 +18,7 @@ def item(t,s):
 s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind(('127.0.0.1',39871));s.settimeout(.001)
 seen=set();addr=None;tag=0;arrival=0
 def serve():
- global addr,tag,arrival
+ global addr,tag,arrival,audio
  audio=0;t=time.monotonic()
  while True:
   try:
