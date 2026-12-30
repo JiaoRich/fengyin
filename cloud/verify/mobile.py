@@ -37,7 +37,7 @@ sh('input','keyevent',82)
 sh('settings','put','secure','show_ime_with_hard_keyboard','0')
 time.sleep(12)
 sh('wm','size','1080x2240');sh('wm','density','400')
-sh('am','start','-W','-n','cn.fengyin.lanpilot6/.Pilot')
+sh('am','start','-W','-n','cn.fengyin.lanpilot7/.Pilot')
 time.sleep(2)
 t=tree()
 inputs=[v for v in t.iter() if v.get('class')=='android.widget.EditText']
@@ -58,4 +58,13 @@ sh('input','swipe',700,1840,700,500,400);time.sleep(1)
 open('stats.png','wb').write(adb('exec-out','screencap','-p'))
 assert tag>=4
 assert {(144,60,90),(128,60,0),(176,11,95),(176,11,0)}<=seen
+assert b'FATAL EXCEPTION' not in sh('logcat','-d','-s','AndroidRuntime:E')
+sh('input','swipe',680,1800,680,280,400);time.sleep(.6)
+tap(item(tree(),'稳健 · 点击切换'))
+time.sleep(3)
+ui=tree()
+lines=[n.get('text','') for n in ui.iter('node')]
+print('Fast playback status', [x for x in lines if '当前缓冲' in x])
+assert any('极速 128' in x for x in lines)
+assert any('极速申请 128 帧，首次实际 ' in x or 'AudioTrack 自动' in x for x in lines)
 assert b'FATAL EXCEPTION' not in sh('logcat','-d','-s','AndroidRuntime:E')
