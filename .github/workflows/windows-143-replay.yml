@@ -1,4 +1,4 @@
-name: Windows 143 installed replay
+name: Windows 143 installed replay with result scrolling
 on:
   push:
     branches: [codex/release-143-fx]
