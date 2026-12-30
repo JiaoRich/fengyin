@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot5;
+package cn.fengyin.lanpilot6;
 import android.media.*;
 import android.os.SystemClock;
 import java.net.*;
@@ -97,6 +97,8 @@ final class Session implements AutoCloseable {
  }
  void render(){
   android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
+  Wire.Prime prime=new Wire.Prime();
+  boolean rebuffer=false;
   AudioTrack track=null;long ptr=0;long[] stats=new long[2];
   AudioTimestamp stamp=new AudioTimestamp();long written=0;boolean failed=false;
   try{
@@ -112,8 +114,21 @@ final class Session implements AutoCloseable {
      if(track!=null){track.release();track=null;}written=0;
      rate=hz;
      if(nativeOK&&!failed&&targetMs<=2){
-      int[] format=new int[4];ptr=openNative(rate,targetMs,format);
+      if(targetMs==1||rebuffer){
+       prime.start(b[9]&255,rate,rebuffer);
+       while(active&&prime.waitMore(play.size(),System.nanoTime()-rx))java.util.concurrent.locks.LockSupport.parkNanos(250000L);
+       if(!active){free.offer(b);break;}
+      }
+      int[] format=new int[4];ptr=openNative(rate,2,format);
       if(ptr!=0){
+       if(targetMs==1||rebuffer){
+        while(!play.isEmpty()&&System.nanoTime()-rx>(rebuffer?13000000L:7000000L)){
+         byte[] next=play.poll();if(next==null)break;
+         if(((next[10]&255)|((next[11]&255)<<8))!=rate){free.offer(next);skips++;break;}
+         free.offer(b);skips++;b=next;rx=(Wire.get(b,1000)&0xffffffffL)|((long)Wire.get(b,1004)<<32);
+        }
+        rebuffer=false;
+       }
        frames=format[0];engine="AAudio "+(format[2]!=0?"独占":"共享")+(format[3]!=0?" 低延迟":" 普通")+" · 每组 "+format[1]+" 帧";
        error="";
       }
@@ -150,7 +165,10 @@ final class Session implements AutoCloseable {
      }
      presentation=stats[0];under=priorUnder+(int)Math.max(0,stats[1]);
      int action=guard.update(SystemClock.elapsedRealtime(),(int)stats[1]);
-     if(action==1){
+     if(targetMs==1 && (action==1||guard.hits>=8)){
+      priorUnder=under;closeNative(ptr);ptr=0;targetMs=2;rebuffer=true;guard.base=-1;
+      protection="已转稳健 · 重新缓冲";
+     }else if(action==1){
       int next=growNative(ptr,frames);
       targetMs=2;
       if(next>frames){frames=next;protection="自动加缓冲 "+next+" 帧";}

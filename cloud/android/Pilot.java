@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot5;
+package cn.fengyin.lanpilot6;
 
 import android.app.*;
 import android.os.*;
@@ -64,7 +64,7 @@ public class Pilot extends Activity {
   col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);scroll.addView(col);
   scroll.setOnApplyWindowInsetsListener((v,w)->{Insets p=w.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());col.setPadding(dp(22)+p.left,p.top+dp(14),dp(22)+p.right,p.bottom+dp(32));return w;});
   setContentView(scroll);
-  label("风吟   /   手机演奏  0.2.3",27,FG).setTypeface(Typeface.DEFAULT_BOLD);
+  label("风吟   /   手机演奏  0.2.4",27,FG).setTypeface(Typeface.DEFAULT_BOLD);
   label("01    连接电脑",17,GOLD);
   addr=input("电脑 IPv4 地址",15);addr.setText(getPreferences(0).getString("ip",""));
   code=input("八位配对码",8);
@@ -98,7 +98,7 @@ public class Pilot extends Activity {
    if(session!=null){toggle();ui.postDelayed(()->{if(!isDestroyed()&&hasWindowFocus()&&session==null)toggle();},400);}
   });
   button(col,"复制诊断结果",false,v->{
-   String s="风吟 LAN 0.2.3 / "+Build.MODEL+" / Android "+Build.VERSION.RELEASE+"\n"+net.getText()+"\n"+ble.getText()+"\n"+notes.getText()+"\n"+volume.getText()+"\n"+info.getText()+(session==null?"":session.comparison+session.timing.report());
+   String s="风吟 LAN 0.2.4 / "+Build.MODEL+" / Android "+Build.VERSION.RELEASE+"\n"+net.getText()+"\n"+ble.getText()+"\n"+notes.getText()+"\n"+volume.getText()+"\n"+info.getText()+(session==null?"":session.comparison+session.timing.report());
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("风吟",s));toast("已复制，不含配对码");
   });
   label("仅限可信家庭网络 · 请保持前台运行\n网络往返不含蓝牙和扬声器延迟",14,MUTED);
