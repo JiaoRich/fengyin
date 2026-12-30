@@ -18,6 +18,13 @@ static void configure(Playout *p,unsigned rate,unsigned burst){
  p->goal=(rate*5+999)/1000;
  if(p->goal<burst)p->goal=burst;
  p->limit=rate*12/1000;
+ // Large, non-interactive outputs may ask for several callbacks together.
+ if(burst>rate/100){
+  p->goal=burst*3;
+  p->limit=burst*5;
+  if(p->goal>5000)p->goal=5000;
+  if(p->limit>6144)p->limit=6144;
+ }
  if(p->limit<p->goal)p->limit=p->goal;
  atomic_store(&p->readyFrames,p->goal);
 }
@@ -54,7 +61,7 @@ static void pull(Playout *p,int16_t *out,unsigned n,int64_t now,int64_t frame){
   p->playing=0;ramp(p);
   if(p->goal<safe)p->goal=safe;
   if(p->goal<p->limit){
-   p->goal+=p->rate/500;
+   p->goal+=n>p->rate/100?n:p->rate/500;
    if(p->goal>p->limit)p->goal=p->limit;
    atomic_store(&p->readyFrames,p->goal>safe?p->goal:safe);
   }

@@ -102,6 +102,7 @@ final class Session implements AutoCloseable {
  void render(){
   android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
   boolean pull=targetMs==0;
+  long maxAge=16000000L;
   long callback=0,opened=0,latest=0;
   int tag=0,lastCalls=0;
   long[] report=pull?new long[102]:null;
@@ -125,12 +126,14 @@ final class Session implements AutoCloseable {
       if(callback!=0){
        opened=latest=SystemClock.elapsedRealtime();lastCalls=0;
        rate=hz;frames=fmt[0];timing.callback=true;
+       maxAge=fmt[1]>rate/100?Math.min(100000000L,fmt[1]*3000000000L/rate):16000000L;
        engine="AAudio "+(fmt[2]!=0?"独占":"共享")+(fmt[3]!=0?" 低延迟":" 普通")+" · 每组 "+fmt[1]+" 帧";
+       if(fmt[1]>rate/100)protection="回调 · 大帧保护";
        error="";
       }
      }
      if(callback!=0){
-      if(System.nanoTime()-rx>16000000L && !play.isEmpty()){skips++;free.offer(b);continue;}
+      if(System.nanoTime()-rx>maxAge && !play.isEmpty()){skips++;free.offer(b);continue;}
       int n=b[9]&255,len=4*n,max=0;
       for(int i=16;i<16+len;i+=2)max=Math.max(max,Math.abs((b[i+1]<<8)|(b[i]&255)));
       peak=Math.max(max,(int)(peak*.97));
