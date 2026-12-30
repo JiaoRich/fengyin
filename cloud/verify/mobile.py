@@ -62,8 +62,14 @@ assert b'FATAL EXCEPTION' not in sh('logcat','-d','-s','AndroidRuntime:E')
 sh('input','swipe',680,1800,680,280,400);time.sleep(.6)
 tap(item(tree(),'稳健 · 点击切换'))
 time.sleep(3)
-ui=tree()
-lines=[n.get('text','') for n in ui.iter('node')]
+lines=[]
+for k in range(4):
+ ui=tree()
+ lines.extend(n.get('text','') for n in ui.iter('node'))
+ if any("当前缓冲" in x for x in lines):break
+ sh('input','swipe',600,530,600,1050,550)
+ time.sleep(.5)
+print("mode labels",lines[-18:])
 print('Fast playback status', [x for x in lines if '当前缓冲' in x])
 assert any('极速 128' in x for x in lines)
 assert any('极速申请 128 帧，首次实际 ' in x or 'AudioTrack 自动' in x for x in lines)
