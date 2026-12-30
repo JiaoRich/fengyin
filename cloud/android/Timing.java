@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot2;
+package cn.fengyin.lanpilot3;
 import java.util.Arrays;
 import java.util.Locale;
 final class Timing {

@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot2;
+package cn.fengyin.lanpilot3;
 
 import android.app.*;
 import android.os.*;
@@ -64,7 +64,7 @@ public class Pilot extends Activity {
   col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);scroll.addView(col);
   scroll.setOnApplyWindowInsetsListener((v,w)->{Insets p=w.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());col.setPadding(dp(22)+p.left,p.top+dp(14),dp(22)+p.right,p.bottom+dp(32));return w;});
   setContentView(scroll);
-  label("风吟   /   极速演奏  0.2",27,FG).setTypeface(Typeface.DEFAULT_BOLD);
+  label("风吟   /   连接诊断  0.2.1",27,FG).setTypeface(Typeface.DEFAULT_BOLD);
   label("01    连接电脑",17,GOLD);
   addr=input("电脑 IPv4 地址",15);addr.setText(getPreferences(0).getString("ip",""));
   code=input("八位配对码",8);
@@ -98,7 +98,7 @@ public class Pilot extends Activity {
    if(session!=null){toggle();ui.postDelayed(()->{if(!isDestroyed()&&hasWindowFocus()&&session==null)toggle();},400);}
   });
   button(col,"复制诊断结果",false,v->{
-   String s="风吟 LAN 0.2 / "+Build.MODEL+" / Android "+Build.VERSION.RELEASE+"\n"+net.getText()+"\n"+ble.getText()+"\n"+notes.getText()+"\n"+volume.getText()+"\n"+info.getText()+(session==null?"":session.comparison+session.timing.report());
+   String s="风吟 LAN 0.2.1 / "+Build.MODEL+" / Android "+Build.VERSION.RELEASE+"\n"+net.getText()+"\n"+ble.getText()+"\n"+notes.getText()+"\n"+volume.getText()+"\n"+info.getText()+(session==null?"":session.comparison+session.timing.report());
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("风吟",s));toast("已复制，不含配对码");
   });
   label("仅限可信家庭网络 · 请保持前台运行\n网络往返不含蓝牙和扬声器延迟",14,MUTED);
@@ -117,7 +117,7 @@ public class Pilot extends Activity {
    String host=addr.getText().toString().trim(),pin=code.getText().toString();
    if(!host.matches("(10|192[.]168|172[.](1[6-9]|2[0-9]|3[01]))[.].+")||!android.util.Patterns.IP_ADDRESS.matcher(host).matches()||!pin.matches("[0-9]{8}")){toast("请检查电脑内网地址和八位配对码");return;}
    getPreferences(0).edit().putString("ip",host).apply();
-   session=new Session(host,Integer.parseInt(pin),ms);
+   session=new Session(getSystemService(android.net.ConnectivityManager.class),host,Integer.parseInt(pin),ms);
    getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(code.getWindowToken(),0);
   }
   wifi(session!=null);
@@ -130,7 +130,7 @@ public class Pilot extends Activity {
   if(s==null){net.setText("未连接电脑");info.setText("连接后显示网络和音频状态");volume.setText("回传音量   —");}
   else {
    boolean sound=SystemClock.elapsedRealtime()-s.lastPcm<450;
-   net.setText(!s.error.isEmpty()?s.error:!ok?"等待电脑回应 · 检查配对码、地址与防火墙":sound?"已连接   ·   音频回传中":"已连接   ·   请在电脑普通模式选择音色");
+   net.setText(!s.error.isEmpty()?s.error:!ok?s.diagnosis():sound?"已连接   ·   音频回传中":"已连接   ·   请在电脑普通模式选择音色");
    info.setText("网络往返  "+s.rtt+" ms    P95  "+s.p95+" ms\n采样率  "+s.rate+" Hz    缓冲  "+s.frames+" 帧\n收到  "+s.packets+" 包    缺包  "+s.loss+"\n手机欠载  "+s.under+" 次    丢弃  "+s.skips+" 包" + "\n"+s.engine+" · "+mode.getText().toString().split(" · ")[0]+"\n回调至呈现估计  "+s.timing.total.show()+" ms");
    volume.setText("回传峰值   "+(sound&&s.peak>0?Math.round(20*Math.log10(s.peak/32768.))+" dBFS":"—")+"    电脑气息 CC"+s.breath);
   }

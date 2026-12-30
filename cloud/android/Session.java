@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot2;
+package cn.fengyin.lanpilot3;
 import android.media.*;
 import android.os.SystemClock;
 import java.net.*;
@@ -26,7 +26,14 @@ final class Session implements AutoCloseable {
  final int targetMs;
  byte[] recent;
  int repeats;
- Session(String ip,int code,int ms){
+ final android.net.ConnectivityManager cm;
+ volatile String route="正在检查网络",lastFailure="";
+ volatile int sent,failed,denied,invalid;
+ String diagnosis(){
+  return route+" · 已发 "+sent+" 次"+(failed>0?" · 失败 "+failed+" "+lastFailure:"")+(denied>0?" · 端口不可达 "+denied:"")+(invalid>0?" · 回包不匹配 "+invalid:"")+" · 等待回复";
+ }
+ Session(android.net.ConnectivityManager manager,String ip,int code,int ms){
+  cm=manager;
   this.ip=ip;pin=code;targetMs=ms;history=new Wire.History(pin);
   for(int i=0;i<40;i++)free.add(new byte[1024]);
   new Thread(this::receive,"Pilot input").start();
@@ -34,8 +41,8 @@ final class Session implements AutoCloseable {
  }
  boolean online(){return active && lastAck>0 && SystemClock.elapsedRealtime()-lastAck<600;}
  void send(byte[] b){
-  try {if(socket!=null)socket.send(new DatagramPacket(b,b.length));}
-  catch(Exception ignored){}
+  try {if(socket!=null){socket.send(new DatagramPacket(b,b.length));if(b[8]==1)sent++;}}
+  catch(Exception ex){if(active){failed++;lastFailure=ex.toString();}}
  }
  void midi(int s,int a,int b){midi(s,a,b,System.nanoTime());}
  synchronized void midi(int s,int a,int b,long time){
@@ -45,7 +52,13 @@ final class Session implements AutoCloseable {
  void receive(){
   android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
   try(DatagramSocket ds=new DatagramSocket()){
+   android.net.Network n=cm.getActiveNetwork();
+   android.net.NetworkCapabilities c=n==null?null:cm.getNetworkCapabilities(n);
+   boolean wifi=c!=null&&c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI);
+   boolean vpn=c!=null&&c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN);
+   if(wifi&&!vpn)n.bindSocket(ds);
    ds.connect(InetAddress.getByName(ip),39871);socket=ds;ds.setSoTimeout(250);
+   route=(vpn?"VPN ":wifi?"WLAN ":"系统网络 ")+ds.getLocalAddress().getHostAddress();
    if(!active)return;
    tx.scheduleAtFixedRate(()->{if(active){byte[] ping=Wire.header(pin,1,(int)(System.nanoTime()/1000),16);ping[10]=42;send(ping);}},0,100,TimeUnit.MILLISECONDS);
    tx.scheduleAtFixedRate(()->{if(active && repeats>0){send(recent);repeats--; }},10,10,TimeUnit.MILLISECONDS);
@@ -53,9 +66,9 @@ final class Session implements AutoCloseable {
    DatagramPacket p=new DatagramPacket(new byte[0],0);
    while(active){
     byte[] b=free.take();p.setData(b);
-    try{ds.receive(p);}catch(SocketTimeoutException|PortUnreachableException timeout){free.offer(b);continue;}
+    try{ds.receive(p);}catch(PortUnreachableException ex){denied++;free.offer(b);continue;}catch(SocketTimeoutException timeout){free.offer(b);continue;}
     long rx=System.nanoTime();
-    if(!Wire.valid(b,p.getLength(),pin)){free.offer(b);continue;}
+    if(!Wire.valid(b,p.getLength(),pin)){invalid++;free.offer(b);continue;}
     int seq=Wire.get(b,12);
     long now=SystemClock.elapsedRealtime();
     if(b[8]==4){
@@ -76,7 +89,7 @@ final class Session implements AutoCloseable {
     if(play.size()>cap){while(play.size()>3){byte[] old=play.poll();if(old!=null){free.offer(old);skips++;}}}
     if(!play.offer(b)){free.offer(b);skips++;}
    }
-  }catch(Exception e){if(active)error="网络异常，请重新连接";}
+  }catch(Exception e){if(active)error="网络异常 "+e.toString();}
  }
  void render(){
   android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);

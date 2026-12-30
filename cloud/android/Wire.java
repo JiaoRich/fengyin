@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot2;
+package cn.fengyin.lanpilot3;
 import java.util.Arrays;
 final class Wire {
  static final int MAGIC=0x31305946;

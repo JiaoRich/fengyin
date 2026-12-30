@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot2;
+package cn.fengyin.lanpilot3;
 import java.util.*;
 class WireTest {
  public static void main(String[] args){
