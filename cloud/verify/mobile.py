@@ -37,7 +37,7 @@ sh('input','keyevent',82)
 sh('settings','put','secure','show_ime_with_hard_keyboard','0')
 time.sleep(12)
 sh('wm','size','1080x2240');sh('wm','density','400')
-sh('am','start','-W','-n','cn.fengyin.lanpilot4/.Pilot')
+sh('am','start','-W','-n','cn.fengyin.lanpilot5/.Pilot')
 time.sleep(2)
 t=tree()
 inputs=[v for v in t.iter() if v.get('class')=='android.widget.EditText']
