@@ -50,5 +50,16 @@ int main(){
  assert(p.gaps==1&&prev==25000&&p.readyFrames==368);
  for(int i=0;i<30;i++)assert(enqueue(&p,in,240,i+20));
  pull(&p,out,96,1,1);assert(p.trim>0);
+ Playout z={0};configure(&z,48000,96);
+ for(int j=1;j<=5;j++)if(j!=3){
+  for(int i=0;i<256;i++)in[i]=j<3?25000:-25000;
+  assert(pushPacket(&z,in,128,j,j));
+ }
+ prev=0;
+ for(int j=0;j<4;j++){
+  pull(&z,out,96,j,j*96);
+  for(int i=0;i<96;i++){assert(abs(out[2*i]-prev)<1200);prev=out[2*i];}
+ }
+ assert(prev==-25000);
  puts("PASS 120 combinations, stereo identity after fade, wrap, starvation recovery and backlog.");
 }

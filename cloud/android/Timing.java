@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot8;
+package cn.fengyin.lanpilot9;
 import java.util.Arrays;
 import java.util.Locale;
 final class Timing {
@@ -8,6 +8,7 @@ final class Timing {
   synchronized void add(long ns){
    if(ns>=0 && ns<1000000000L)data[count++ & 255]=(int)(ns/1000);
   }
+  synchronized void reset(){count=0;}
   synchronized String show(){
    int n=Math.min(count,256);
    if(n==0)return "—";
@@ -20,7 +21,8 @@ final class Timing {
  final int[] ids=new int[512];
  final long[] starts=new long[512],sent=new long[512];
  volatile int blocks,blockFrames;
- boolean callback;
+ volatile boolean callback;
+ synchronized void resetOutput(){queue.reset();write.reset();speaker.reset();total.reset();}
  int last;
  long previous;
  synchronized void ble(long t){

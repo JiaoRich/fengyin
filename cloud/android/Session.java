@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot8;
+package cn.fengyin.lanpilot9;
 import android.media.*;
 import android.os.SystemClock;
 import java.net.*;
@@ -17,6 +17,8 @@ final class Session implements AutoCloseable {
  final Timing timing=new Timing();
  volatile String comparison="";
  volatile String engine="等待音频";
+ final boolean adaptive;
+ volatile int repaired,late;
  final int pin;
  final String ip;
  final Wire.History history;
@@ -41,7 +43,7 @@ final class Session implements AutoCloseable {
   return route+" · 已发 "+sent+" 次"+(failed>0?" · 失败 "+failed+" "+lastFailure:"")+(denied>0?" · 端口不可达 "+denied:"")+(invalid>0?" · 回包不匹配 "+invalid:"")+" · 等待回复";
  }
  Session(android.net.ConnectivityManager manager,String ip,int code,int ms){
-  cm=manager;
+  cm=manager;adaptive=ms==0;
   this.ip=ip;pin=code;targetMs=ms;history=new Wire.History(pin);
   for(int i=0;i<40;i++)free.add(new byte[1024]);
   new Thread(this::receive,"Pilot input").start();
@@ -70,6 +72,7 @@ final class Session implements AutoCloseable {
    if(!active)return;
    tx.scheduleAtFixedRate(()->{if(active){byte[] ping=Wire.header(pin,1,(int)(System.nanoTime()/1000),16);ping[10]=42;send(ping);}},0,100,TimeUnit.MILLISECONDS);
    tx.scheduleAtFixedRate(()->{if(active && repeats>0){send(recent);repeats--; }},10,10,TimeUnit.MILLISECONDS);
+   Wire.Order order=new Wire.Order();
    int last=0,index=0;int[] delays=new int[100];
    DatagramPacket p=new DatagramPacket(new byte[0],0);
    while(active){
@@ -88,12 +91,28 @@ final class Session implements AutoCloseable {
      }
      free.offer(b);continue;
     }
-    if(now-lastPcm>500)last=0;
-    if(last!=0 && seq-last<=0){free.offer(b);continue;}
-    if(last!=0)loss+=seq-last-1;
-    last=seq;lastPcm=now;packets++;
     Wire.put(b,1000,(int)rx);Wire.put(b,1004,(int)(rx>>>32));Wire.put(b,1008,p.getLength());
-    int cap=targetMs==1?8:targetMs==2?12:24;
+    if(adaptive){
+     if(now-lastPcm>500){if(order.pending!=null)free.offer(order.pending);order.reset();}
+     int action=order.take(b);
+     if(action<0){late++;free.offer(b);continue;}
+     if(action==0)continue;
+     lastPcm=now;
+     if(action==2){queueAudio(b);queueAudio(order.pop());repaired++;}
+     else{if(order.pending!=null)queueAudio(order.pop());queueAudio(b);}
+    }else{
+     if(now-lastPcm>500)last=0;
+     if(last!=0 && seq-last<=0){free.offer(b);continue;}
+     if(last!=0)loss+=seq-last-1;
+     last=seq;lastPcm=now;queueAudio(b);
+    }
+    if(adaptive)loss=order.loss;
+   }
+  }catch(Exception e){if(active)error="网络异常，请重新连接";}
+ }
+ void queueAudio(byte[] b){
+    packets++;
+    int cap=adaptive?28:targetMs==1?8:targetMs==2?12:24;
     if(play.size()>cap){while(play.size()>3){byte[] old=play.poll();if(old!=null){free.offer(old);skips++;}}}
     if(!play.offer(b)){free.offer(b);skips++;}
    }
@@ -120,7 +139,7 @@ final class Session implements AutoCloseable {
     if(hz!=44100 && hz!=48000){error="请将电脑采样率设成 48000 Hz";free.offer(b);continue;}
     long rx=(Wire.get(b,1000)&0xffffffffL)|((long)Wire.get(b,1004)<<32);
     if(pull){
-     if(callback!=0&&rate!=hz){closePull(callback);callback=0;}
+     if(callback!=0&&rate!=hz){closePull(callback);callback=0;priorUnder=under;guard.base=-1;timing.resetOutput();}
      if(callback==0&&nativeOK){
       int[] fmt=new int[4];callback=openPull(hz,fmt);
       if(callback!=0){
@@ -128,7 +147,7 @@ final class Session implements AutoCloseable {
        rate=hz;frames=fmt[0];timing.callback=true;
        maxAge=fmt[1]>rate/100?Math.min(100000000L,fmt[1]*3000000000L/rate):16000000L;
        engine="AAudio "+(fmt[2]!=0?"独占":"共享")+(fmt[3]!=0?" 低延迟":" 普通")+" · 每组 "+fmt[1]+" 帧";
-       if(fmt[1]>rate/100)protection="回调 · 大帧保护";
+       protection=fmt[1]>rate/100?"回调 · 大帧保护":"";
        error="";
       }
      }
@@ -143,7 +162,7 @@ final class Session implements AutoCloseable {
       int ok=feedPull(callback,b,n,tag,report);
       long now=SystemClock.elapsedRealtime();
       if(ok>=0){
-       under=(int)Math.max(0,report[0]);
+       under=priorUnder+(int)Math.max(0,report[0]);
        if(report[4]!=lastCalls){lastCalls=(int)report[4];latest=now;}
        if((tag&31)==1)pullStatus="\n队列断流 "+report[1]+" 次 · 裁减 "+report[2]+" 帧 · 预存 "+report[3]+" 帧 · 回调 "+report[4]+" 次";
        for(int i=6;i<6+report[5]*3;i+=3){
@@ -157,7 +176,7 @@ final class Session implements AutoCloseable {
       }
       closePull(callback);callback=0;priorUnder=under;
      }
-     pull=false;timing.callback=false;protection="回调不可用 · 转稳健";guard.base=-1;guard.grow=true;
+     pull=false;timing.resetOutput();timing.callback=false;protection="回调不可用 · 转稳健";guard.base=-1;guard.grow=true;
     }
     if(targetMs<=2 && System.nanoTime()-rx> (targetMs==1?9000000:16000000) && !play.isEmpty()){skips++;free.offer(b);continue;}
     if((track==null && ptr==0) || rate!=hz){
@@ -199,7 +218,7 @@ final class Session implements AutoCloseable {
     long before=System.nanoTime(),presentation=0;
     if(ptr!=0){
      if(writeNative(ptr,b,len/4,stats)<0){
-      closeNative(ptr);ptr=0;failed=true;skips++;free.offer(b);continue;
+      closeNative(ptr);ptr=0;priorUnder=under;timing.resetOutput();failed=true;skips++;free.offer(b);continue;
      }
      presentation=stats[0];under=priorUnder+(int)Math.max(0,stats[1]);
      int action=guard.update(SystemClock.elapsedRealtime(),(int)stats[1]);
@@ -208,10 +227,11 @@ final class Session implements AutoCloseable {
       targetMs=2;
       if(next>frames){frames=next;protection="自动加缓冲 "+next+" 帧";}
       else guard.grow=false;
-     }else if(action==2){priorUnder=under;closeNative(ptr);ptr=0;failed=true;protection="自动切换兼容输出";written=0;
+     }else if(action==2){priorUnder=under;closeNative(ptr);ptr=0;failed=true;timing.resetOutput();protection="自动切换兼容输出";written=0;
      }
     }else{
      int n=track.write(b,16,len,AudioTrack.WRITE_BLOCKING);
+     if(n<0){track.release();track=null;skips++;priorUnder=under;timing.resetOutput();free.offer(b);continue;}
      if(n!=len)skips++;
      if(track.getTimestamp(stamp))presentation=stamp.nanoTime+(written-stamp.framePosition)*1000000000L/hz;
      written+=Math.max(0,n)/4;under=priorUnder+track.getUnderrunCount();

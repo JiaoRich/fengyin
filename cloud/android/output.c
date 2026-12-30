@@ -2,7 +2,7 @@
 #include <jni.h>
 #include <time.h>
 #include <stdint.h>
-#define METHOD(x) Java_cn_fengyin_lanpilot8_Session_##x
+#define METHOD(x) Java_cn_fengyin_lanpilot9_Session_##x
 #define STREAM AAudioStream *s=(AAudioStream *)(intptr_t)ptr
 JNIEXPORT jlong JNICALL METHOD(openNative)(JNIEnv* env,jclass cls,jint rate,jint bursts,jintArray info){
  for(int pass=0;pass<2;pass++){
@@ -108,7 +108,8 @@ JNIEXPORT jint JNICALL METHOD(feedPull)(JNIEnv* e,jclass cls,jlong ptr,jbyteArra
  AAudioStream *s=o->stream;
  if(AAudioStream_getState(s)==AAUDIO_STREAM_STATE_DISCONNECTED||n<=0||n>240)return -1;
  int16_t pcm[480];(*e)->GetByteArrayRegion(e,b,16,n*4,(jbyte*)pcm);
- int ok=enqueue(p,pcm,n,(unsigned)id);
+ uint8_t seq[4];(*e)->GetByteArrayRegion(e,b,12,4,(jbyte*)seq);
+ int ok=pushPacket(p,pcm,n,(unsigned)id,seq[0]|((unsigned)seq[1]<<8)|((unsigned)seq[2]<<16)|((unsigned)seq[3]<<24));
  int64_t pos=0,t=0;
  int valid=AAudioStream_getTimestamp(s,CLOCK_MONOTONIC,&pos,&t)==AAUDIO_OK&&pos>=0&&t>0;
  jlong report[6+3*32]={AAudioStream_getXRunCount(s),atomic_load(&p->gaps),atomic_load(&p->trim),atomic_load(&p->readyFrames),atomic_load(&p->callbacks),0};

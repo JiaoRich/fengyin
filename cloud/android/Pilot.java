@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot8;
+package cn.fengyin.lanpilot9;
 
 import android.app.*;
 import android.os.*;
@@ -64,7 +64,7 @@ public class Pilot extends Activity {
   col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);scroll.addView(col);
   scroll.setOnApplyWindowInsetsListener((v,w)->{Insets p=w.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());col.setPadding(dp(22)+p.left,p.top+dp(14),dp(22)+p.right,p.bottom+dp(32));return w;});
   setContentView(scroll);
-  label("风吟   /   手机演奏  0.2.6",27,FG).setTypeface(Typeface.DEFAULT_BOLD);
+  label("风吟   /   手机演奏  0.2.7",27,FG).setTypeface(Typeface.DEFAULT_BOLD);
   label("01    连接电脑",17,GOLD);
   addr=input("电脑 IPv4 地址",15);addr.setText(getPreferences(0).getString("ip",""));
   code=input("八位配对码",8);
@@ -95,10 +95,17 @@ public class Pilot extends Activity {
   info=label("连接后显示网络和音频状态",16,MUTED);
   mode=button(col,"回调 · 点击切换",false,v->{
    ms=ms==0?2:ms==2?6:ms==6?12:0;mode.setText((ms==0?"回调":ms==2?"稳健":"对照 "+ms+" ms")+" · 点击切换");
-   if(session!=null){toggle();ui.postDelayed(()->{if(!isDestroyed()&&hasWindowFocus()&&session==null)toggle();},400);}
+   if(session!=null){
+    int token=++generation;
+    toggle();mode.setEnabled(false);connect.setEnabled(false);
+    ui.postDelayed(()->{
+     mode.setEnabled(true);connect.setEnabled(true);
+     if(token==generation&&!isFinishing()&&!isDestroyed()&&session==null)toggle();
+    },450);
+   }
   });
   button(col,"复制诊断结果",false,v->{
-   String s="风吟 LAN 0.2.6 / "+Build.MODEL+" / Android "+Build.VERSION.RELEASE+"\n"+net.getText()+"\n"+ble.getText()+"\n"+notes.getText()+"\n"+volume.getText()+"\n"+info.getText()+(session==null?"":session.comparison+session.timing.report());
+   String s="风吟 LAN 0.2.7 / "+Build.MODEL+" / Android "+Build.VERSION.RELEASE+"\n"+net.getText()+"\n"+ble.getText()+"\n"+notes.getText()+"\n"+volume.getText()+"\n"+info.getText()+(session==null?"":session.comparison+"\n乱序恢复 "+session.repaired+" · 过晚或重复 "+session.late+session.timing.report());
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("风吟",s));toast("已复制，不含配对码");
   });
   label("仅限可信家庭网络 · 请保持前台运行\n网络往返不含蓝牙和扬声器延迟",14,MUTED);
@@ -152,7 +159,7 @@ public class Pilot extends Activity {
   try{
    scanner=getSystemService(BluetoothManager.class).getAdapter().getBluetoothLeScanner();
    if(scanner==null){ble.setText("请先开启手机蓝牙");return;}
-   HashSet<String> found=new HashSet<>();ble.setText("搜索中，请点击自己的 C2");
+   HashSet<String> found=new HashSet<>();ble.setText("搜索中，请点击自己的电吹管");
    scanning=new ScanCallback(){
     public void onScanFailed(int e){if(scanning==this){scanning=null;ble.setText(e==2?"蓝牙忙，请稍等或重开蓝牙后再搜":"搜索失败 "+e+"，请稍后重试");}}
     public void onScanResult(int type,ScanResult r){
@@ -170,7 +177,7 @@ public class Pilot extends Activity {
    };
    scanner.startScan(null,new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),scanning);
    ScanCallback current=scanning;
-   ui.postDelayed(()->{if(scanning==current){stopScan();ble.setText("选择 C2 的 MIDI 端口 · 如未找到请断开其他手机再搜索");}},10000);
+   ui.postDelayed(()->{if(scanning==current){stopScan();ble.setText("选择电吹管的 MIDI 端口 · 如未找到请断开其他手机再搜索");}},10000);
   }catch(Exception e){ble.setText("蓝牙不可用，请检查附近设备权限");}
  }
  void disconnect(){
@@ -215,8 +222,9 @@ public class Pilot extends Activity {
    }
   },BluetoothDevice.TRANSPORT_LE);
   BluetoothGatt current=gatt;
-  ui.postDelayed(()->{if(current==gatt&&!ready)fail(current,"连接超时，请确认 C2 未被其他设备占用");},12000);
+  ui.postDelayed(()->{if(current==gatt&&!ready)fail(current,"连接超时，请确认电吹管未被其他设备占用");},12000);
  }
- public void onStop(){super.onStop();disconnect();if(session!=null)toggle();}
+ int generation;
+ public void onStop(){generation++;super.onStop();disconnect();if(session!=null)toggle();}
  public void onDestroy(){ui.removeCallbacksAndMessages(null);super.onDestroy();}
 }

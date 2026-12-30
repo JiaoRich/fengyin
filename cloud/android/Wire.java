@@ -1,6 +1,27 @@
-package cn.fengyin.lanpilot8;
+package cn.fengyin.lanpilot9;
 import java.util.Arrays;
 final class Wire {
+ // Hold only a single out-of-order packet; in-order data has no extra wait.
+ static final class Order {
+  int last,loss;
+  boolean seen;
+  byte[] pending;
+  void reset(){seen=false;pending=null;}
+  byte[] pop(){byte[] v=pending;pending=null;return v;}
+  int take(byte[] b){
+   int seq=get(b,12);
+   if(!seen){seen=true;last=seq;return 1;}
+   int d=seq-last;
+   if(d<=0)return -1;
+   if(pending!=null){
+    if(d==2)return -1;
+    if(d==1){last+=2;return 2;}
+    loss+=d-2;last=seq;return 1;
+   }
+   if(d==2){pending=b;return 0;}
+   loss+=d-1;last=seq;return 1;
+  }
+ }
  static final class Guard {
   long window;
   int base=-1,hits,writes,bad,severe;

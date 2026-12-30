@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot8;
+package cn.fengyin.lanpilot9;
 import java.util.*;
 class WireTest {
  public static void main(String[] args){
@@ -22,6 +22,20 @@ class WireTest {
   g=new Wire.Guard();
   for(int i=0;i<1500;i++)assert g.update(i*3L,i/80)==0;
   assert g.update(9000,0)==0;
+  Wire.Order order=new Wire.Order();
+  for(int base:new int[]{1,-2,Integer.MAX_VALUE-1}){
+   order.reset();
+   int old=order.loss;
+   assert order.take(Wire.header(0,5,base,16))==1;
+   assert order.take(Wire.header(0,5,base+2,16))==0;
+   assert order.take(Wire.header(0,5,base+2,16))==-1;
+   assert order.take(Wire.header(0,5,base+1,16))==2;
+   assert Wire.get(order.pop(),12)==base+2&&order.loss==old;
+   assert order.take(Wire.header(0,5,base+4,16))==0;
+   assert order.take(Wire.header(0,5,base+5,16))==1;
+   assert order.pop()!=null&&order.loss==old+1;
+   assert order.take(Wire.header(0,5,base+3,16))==-1;
+  }
   List<Integer> events=new ArrayList<>();
   Wire.Sink sink=(s,a,b)->events.add(s<<16|a<<8|b);
   Wire.Ble ble=new Wire.Ble();
