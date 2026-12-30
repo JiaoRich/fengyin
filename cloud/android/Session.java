@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot7;
+package cn.fengyin.lanpilot8;
 import android.media.*;
 import android.os.SystemClock;
 import java.net.*;
@@ -7,9 +7,13 @@ import java.util.*;
 final class Session implements AutoCloseable {
  static boolean nativeOK;
  static {try{System.loadLibrary("fyout");nativeOK=true;}catch(UnsatisfiedLinkError ignored){}}
- static native long openNative(int rate,int requested,int[] info);
+ static native long openNative(int rate,int bursts,int[] info);
  static native int writeNative(long ptr,byte[] data,int frames,long[] result);
  static native void closeNative(long ptr);
+ static native long openPull(int rate,int[] info);
+ static native int feedPull(long ptr,byte[] b,int n,int id,long[] stats);
+ static native void closePull(long ptr);
+ volatile String pullStatus="";
  final Timing timing=new Timing();
  volatile String comparison="";
  volatile String engine="等待音频";
@@ -24,7 +28,7 @@ final class Session implements AutoCloseable {
  volatile int rtt=-1,p95=-1,breath=2,frames,rate,loss,skips,under,peak,packets;
  volatile long lastAck,lastPcm;
  static native int growNative(long ptr,int current);
- volatile String protection="",initial="";
+ volatile String protection="";
  volatile int targetMs;
  final Wire.Guard guard=new Wire.Guard();
  int priorUnder;
@@ -97,8 +101,14 @@ final class Session implements AutoCloseable {
  }
  void render(){
   android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
-  Wire.Prime prime=new Wire.Prime();
-  boolean rebuffer=false;
+  boolean pull=targetMs==0;
+  long callback=0,opened=0,latest=0;
+  int tag=0,lastCalls=0;
+  long[] report=pull?new long[102]:null;
+  byte[][] metadata=pull?new byte[256][36]:null;
+  int[] ids=pull?new int[256]:null;
+  long[] arrival=pull?new long[256]:null;
+  if(pull){targetMs=2;guard.grow=false;}
   AudioTrack track=null;long ptr=0;long[] stats=new long[2];
   AudioTimestamp stamp=new AudioTimestamp();long written=0;boolean failed=false;
   try{
@@ -108,28 +118,52 @@ final class Session implements AutoCloseable {
     int hz=(b[10]&255)|((b[11]&255)<<8);
     if(hz!=44100 && hz!=48000){error="请将电脑采样率设成 48000 Hz";free.offer(b);continue;}
     long rx=(Wire.get(b,1000)&0xffffffffL)|((long)Wire.get(b,1004)<<32);
+    if(pull){
+     if(callback!=0&&rate!=hz){closePull(callback);callback=0;}
+     if(callback==0&&nativeOK){
+      int[] fmt=new int[4];callback=openPull(hz,fmt);
+      if(callback!=0){
+       opened=latest=SystemClock.elapsedRealtime();lastCalls=0;
+       rate=hz;frames=fmt[0];timing.callback=true;
+       engine="AAudio "+(fmt[2]!=0?"独占":"共享")+(fmt[3]!=0?" 低延迟":" 普通")+" · 每组 "+fmt[1]+" 帧";
+       error="";
+      }
+     }
+     if(callback!=0){
+      if(System.nanoTime()-rx>16000000L && !play.isEmpty()){skips++;free.offer(b);continue;}
+      int n=b[9]&255,len=4*n,max=0;
+      for(int i=16;i<16+len;i+=2)max=Math.max(max,Math.abs((b[i+1]<<8)|(b[i]&255)));
+      peak=Math.max(max,(int)(peak*.97));
+      int k=++tag&255;arrival[k]=rx;ids[k]=tag;
+      if(Wire.get(b,1008)==36+len)System.arraycopy(b,16+len,metadata[k],16,20);
+      else Wire.put(metadata[k],16,0);
+      int ok=feedPull(callback,b,n,tag,report);
+      long now=SystemClock.elapsedRealtime();
+      if(ok>=0){
+       under=(int)Math.max(0,report[0]);
+       if(report[4]!=lastCalls){lastCalls=(int)report[4];latest=now;}
+       if((tag&31)==1)pullStatus="\n队列断流 "+report[1]+" 次 · 裁减 "+report[2]+" 帧 · 预存 "+report[3]+" 帧 · 回调 "+report[4]+" 次";
+       for(int i=6;i<6+report[5]*3;i+=3){
+        int index=(int)report[i]&255;
+        if(ids[index]==(int)report[i])timing.record(metadata[index],16,arrival[index],report[i+1],report[i+1],report[i+2]);
+       }
+       if(ok==0)skips++;
+       if(now-latest<750 && (now-opened<1500||guard.update(now,under)!=2)){
+        free.offer(b);continue;
+       }
+      }
+      closePull(callback);callback=0;priorUnder=under;
+     }
+     pull=false;timing.callback=false;protection="回调不可用 · 转稳健";guard.base=-1;guard.grow=true;
+    }
     if(targetMs<=2 && System.nanoTime()-rx> (targetMs==1?9000000:16000000) && !play.isEmpty()){skips++;free.offer(b);continue;}
     if((track==null && ptr==0) || rate!=hz){
      if(ptr!=0){closeNative(ptr);ptr=0;}
      if(track!=null){track.release();track=null;}written=0;
      rate=hz;
      if(nativeOK&&!failed&&targetMs<=2){
-      if(targetMs==1||rebuffer){
-       prime.start(b[9]&255,rate,rebuffer);
-       while(active&&prime.waitMore(play.size(),System.nanoTime()-rx))java.util.concurrent.locks.LockSupport.parkNanos(250000L);
-       if(!active){free.offer(b);break;}
-      }
-      int[] format=new int[4];ptr=openNative(rate,targetMs==1?128:0,format);
+      int[] format=new int[4];ptr=openNative(rate,targetMs,format);
       if(ptr!=0){
-       if(targetMs==1||rebuffer){
-        while(!play.isEmpty()&&System.nanoTime()-rx>(rebuffer?13000000L:7000000L)){
-         byte[] next=play.poll();if(next==null)break;
-         if(((next[10]&255)|((next[11]&255)<<8))!=rate){free.offer(next);skips++;break;}
-         free.offer(b);skips++;b=next;rx=(Wire.get(b,1000)&0xffffffffL)|((long)Wire.get(b,1004)<<32);
-        }
-        rebuffer=false;
-       }
-       if(targetMs==1)initial="极速申请 128 帧，首次实际 "+format[0]+" 帧\n";
        frames=format[0];engine="AAudio "+(format[2]!=0?"独占":"共享")+(format[3]!=0?" 低延迟":" 普通")+" · 每组 "+format[1]+" 帧";
        error="";
       }
@@ -166,10 +200,7 @@ final class Session implements AutoCloseable {
      }
      presentation=stats[0];under=priorUnder+(int)Math.max(0,stats[1]);
      int action=guard.update(SystemClock.elapsedRealtime(),(int)stats[1]);
-     if(targetMs==1 && (action==1||guard.hits>=8)){
-      priorUnder=under;closeNative(ptr);ptr=0;targetMs=2;rebuffer=true;guard.base=-1;
-      protection="已转稳健 · 重新缓冲";
-     }else if(action==1){
+     if(action==1){
       int next=growNative(ptr,frames);
       targetMs=2;
       if(next>frames){frames=next;protection="自动加缓冲 "+next+" 帧";}
@@ -186,7 +217,7 @@ final class Session implements AutoCloseable {
     free.offer(b);
    }
   }catch(Exception e){if(active)error="手机音频输出异常，请重新连接";}
-  finally{if(ptr!=0)closeNative(ptr);if(track!=null){track.pause();track.flush();track.release();}}
+  finally{if(callback!=0)closePull(callback);if(ptr!=0)closeNative(ptr);if(track!=null){track.pause();track.flush();track.release();}}
  }
  public synchronized void close(){
   if(!active)return;active=false;

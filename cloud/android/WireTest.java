@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot7;
+package cn.fengyin.lanpilot8;
 import java.util.*;
 class WireTest {
  public static void main(String[] args){
@@ -11,13 +11,6 @@ class WireTest {
     }
    }
   }
-  Wire.Prime prime=new Wire.Prime();
-  prime.start(128,48000,false);
-  assert prime.waitMore(1,2500000)&&!prime.waitMore(2,5300000)&&!prime.waitMore(0,0);
-  prime.start(128,48000,true);
-  assert prime.waitMore(3,8000000)&&!prime.waitMore(4,10600000);
-  prime.start(64,44100,true);
-  assert !prime.waitMore(0,14000000);
   Wire.Guard g=new Wire.Guard();
   int grows=0,at=0;
   for(int i=0;i<31283;i++){

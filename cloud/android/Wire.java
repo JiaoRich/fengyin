@@ -1,17 +1,6 @@
-package cn.fengyin.lanpilot7;
+package cn.fengyin.lanpilot8;
 import java.util.Arrays;
 final class Wire {
- static final class Prime {
-  int needed;
-  void start(int frames,int rate,boolean recovery){
-   int samples=rate*(recovery?10:5)/1000;
-   needed=(samples+frames-1)/frames;
-  }
-  boolean waitMore(int queued,long ageNs){
-   if(queued<needed&&ageNs<13500000L)return true;
-   needed=0;return false;
-  }
- }
  static final class Guard {
   long window;
   int base=-1,hits,writes,bad,severe;

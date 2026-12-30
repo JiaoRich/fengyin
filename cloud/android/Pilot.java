@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot7;
+package cn.fengyin.lanpilot8;
 
 import android.app.*;
 import android.os.*;
@@ -35,7 +35,7 @@ public class Pilot extends Activity {
  volatile BluetoothGatt gatt;
  ScanCallback scanning;
  String deviceName="";
- volatile int cc=-1,value,note=-1,events,level,ms=2;
+ volatile int cc=-1,value,note=-1,events,level,ms=0;
  boolean ready,held;
  int dp(int i){return Math.round(i*getResources().getDisplayMetrics().density);}
  GradientDrawable shape(int bg){GradientDrawable s=new GradientDrawable();s.setColor(bg);s.setCornerRadius(dp(15));return s;}
@@ -64,7 +64,7 @@ public class Pilot extends Activity {
   col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);scroll.addView(col);
   scroll.setOnApplyWindowInsetsListener((v,w)->{Insets p=w.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());col.setPadding(dp(22)+p.left,p.top+dp(14),dp(22)+p.right,p.bottom+dp(32));return w;});
   setContentView(scroll);
-  label("风吟   /   手机演奏  0.2.5",27,FG).setTypeface(Typeface.DEFAULT_BOLD);
+  label("风吟   /   手机演奏  0.2.6",27,FG).setTypeface(Typeface.DEFAULT_BOLD);
   label("01    连接电脑",17,GOLD);
   addr=input("电脑 IPv4 地址",15);addr.setText(getPreferences(0).getString("ip",""));
   code=input("八位配对码",8);
@@ -93,12 +93,12 @@ public class Pilot extends Activity {
   button(col,"紧急停音",false,v->{silence();toast("已发送停音");});
   label("03    测试数据",17,GOLD);
   info=label("连接后显示网络和音频状态",16,MUTED);
-  mode=button(col,"稳健 · 点击切换",false,v->{
-   ms=ms==2?1:ms==1?6:ms==6?12:2;mode.setText((ms==1?"极速 128":ms==2?"稳健":"对照 "+ms+" ms")+" · 点击切换");
+  mode=button(col,"回调 · 点击切换",false,v->{
+   ms=ms==0?2:ms==2?6:ms==6?12:0;mode.setText((ms==0?"回调":ms==2?"稳健":"对照 "+ms+" ms")+" · 点击切换");
    if(session!=null){toggle();ui.postDelayed(()->{if(!isDestroyed()&&hasWindowFocus()&&session==null)toggle();},400);}
   });
   button(col,"复制诊断结果",false,v->{
-   String s="风吟 LAN 0.2.5 / "+Build.MODEL+" / Android "+Build.VERSION.RELEASE+"\n"+net.getText()+"\n"+ble.getText()+"\n"+notes.getText()+"\n"+volume.getText()+"\n"+info.getText()+(session==null?"":session.comparison+session.timing.report());
+   String s="风吟 LAN 0.2.6 / "+Build.MODEL+" / Android "+Build.VERSION.RELEASE+"\n"+net.getText()+"\n"+ble.getText()+"\n"+notes.getText()+"\n"+volume.getText()+"\n"+info.getText()+(session==null?"":session.comparison+session.timing.report());
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("风吟",s));toast("已复制，不含配对码");
   });
   label("仅限可信家庭网络 · 请保持前台运行\n网络往返不含蓝牙和扬声器延迟",14,MUTED);
@@ -131,7 +131,7 @@ public class Pilot extends Activity {
   else {
    boolean sound=SystemClock.elapsedRealtime()-s.lastPcm<450;
    net.setText(!s.error.isEmpty()?s.error:!ok?s.diagnosis():sound?"已连接   ·   音频回传中":"已连接   ·   请在电脑普通模式选择音色");
-   info.setText("网络往返  "+s.rtt+" ms    P95  "+s.p95+" ms\n采样率  "+s.rate+" Hz    当前缓冲  "+s.frames+" 帧\n收到  "+s.packets+" 包    缺包  "+s.loss+"\n手机欠载  "+s.under+" 次    丢弃  "+s.skips+" 包" + "\n"+s.initial+s.engine+" · "+(s.protection.isEmpty()?mode.getText().toString().split(" · ")[0]:s.protection)+"\n回调至呈现估计  "+s.timing.total.show()+" ms");
+   info.setText("网络往返  "+s.rtt+" ms    P95  "+s.p95+" ms\n采样率  "+s.rate+" Hz    缓冲  "+s.frames+" 帧\n收到  "+s.packets+" 包    缺包  "+s.loss+"\n手机欠载  "+s.under+" 次    丢弃  "+s.skips+" 包" + "\n"+s.engine+" · "+(s.protection.isEmpty()?mode.getText().toString().split(" · ")[0]:s.protection)+s.pullStatus+"\n回调至呈现估计  "+s.timing.total.show()+" ms");
    volume.setText("回传峰值   "+(sound&&s.peak>0?Math.round(20*Math.log10(s.peak/32768.))+" dBFS":"—")+"    电脑气息 CC"+s.breath);
   }
   notes.setText("MIDI  "+events+" 条     音符 "+(note<0?"—":note)+"\n"+(cc<0?"等待控制信号":"最近 CC"+cc+" = "+value)+"    气息 "+level);

@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot7;
+package cn.fengyin.lanpilot8;
 import java.util.Arrays;
 import java.util.Locale;
 final class Timing {
@@ -20,6 +20,7 @@ final class Timing {
  final int[] ids=new int[512];
  final long[] starts=new long[512],sent=new long[512];
  volatile int blocks,blockFrames;
+ boolean callback;
  int last;
  long previous;
  synchronized void ble(long t){
@@ -53,9 +54,9 @@ final class Timing {
    "\n电脑收包至处理 "+wait.show()+
    "\n电脑渲染 "+render.show()+
    "\n电脑打包及等发送 "+send.show()+
-   "\n手机收包至写入 "+queue.show()+
-   "\n写入耗时 "+write.show()+
-   "\n写入起至呈现估计 "+speaker.show()+
+    (callback?"\n手机收包至音频回调 ":"\n手机收包至写入 ")+queue.show()+
+   (callback?"":"\n写入耗时 "+write.show())+
+   (callback?"\n音频回调至呈现估计 ":"\n写入起至呈现估计 ")+speaker.show()+
    "\nMIDI回调至回包 "+back.show()+
    "\nMIDI回调至呈现估计 "+total.show()+
    "\n匹配 "+blocks+" 块 · 电脑 "+blockFrames+" 帧"+
