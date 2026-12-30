@@ -39,6 +39,11 @@ time.sleep(12)
 sh('wm','size','1080x2240');sh('wm','density','400')
 sh('am','start','-W','-n','cn.fengyin.lanpilot7/.Pilot')
 time.sleep(2)
+sh("input","swipe",645,1710,645,300,450);time.sleep(.8)
+tap(item(tree(),"稳健 · 点击切换"))
+time.sleep(.5)
+assert item(tree(),"极速 128 · 点击切换")
+sh("input","swipe",645,385,645,1990,350);time.sleep(.8)
 t=tree()
 inputs=[v for v in t.iter() if v.get('class')=='android.widget.EditText']
 assert len(inputs)==2,ET.tostring(t)[:1200]
@@ -59,18 +64,7 @@ open('stats.png','wb').write(adb('exec-out','screencap','-p'))
 assert tag>=4
 assert {(144,60,90),(128,60,0),(176,11,95),(176,11,0)}<=seen
 assert b'FATAL EXCEPTION' not in sh('logcat','-d','-s','AndroidRuntime:E')
-sh('input','swipe',680,1800,680,280,400);time.sleep(.6)
-tap(item(tree(),'稳健 · 点击切换'))
-time.sleep(3)
-lines=[]
-for k in range(4):
- ui=tree()
- lines.extend(n.get('text','') for n in ui.iter('node'))
- if any("当前缓冲" in x for x in lines):break
- sh('input','swipe',600,530,600,1050,550)
- time.sleep(.5)
-print("mode labels",lines[-18:])
-print('Fast playback status', [x for x in lines if '当前缓冲' in x])
-assert any('极速 128' in x for x in lines)
+
+lines=[node.get('text','') for node in tree().iter('node')]
+print('Fast playback status',lines[-12:])
 assert any('极速申请 128 帧，首次实际 ' in x or 'AudioTrack 自动' in x for x in lines)
-assert b'FATAL EXCEPTION' not in sh('logcat','-d','-s','AndroidRuntime:E')
