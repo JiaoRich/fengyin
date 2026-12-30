@@ -2,7 +2,7 @@
 #include <jni.h>
 #include <time.h>
 #include <stdint.h>
-#define METHOD(x) Java_cn_fengyin_lanpilot3_Session_##x
+#define METHOD(x) Java_cn_fengyin_lanpilot4_Session_##x
 #define STREAM AAudioStream *s=(AAudioStream *)(intptr_t)ptr
 JNIEXPORT jlong JNICALL METHOD(openNative)(JNIEnv* env,jclass cls,jint rate,jint bursts,jintArray info){
  for(int pass=0;pass<2;pass++){
@@ -52,4 +52,10 @@ JNIEXPORT jint JNICALL METHOD(writeNative)(JNIEnv* env,jclass cls,jlong ptr,jbyt
 }
 JNIEXPORT void JNICALL METHOD(closeNative)(JNIEnv* env,jclass cls,jlong ptr){
  STREAM;AAudioStream_requestStop(s);AAudioStream_close(s);
+}
+
+JNIEXPORT jint JNICALL METHOD(growNative)(JNIEnv* env,jclass cls,jlong ptr,jint current){
+ STREAM;
+ int burst=AAudioStream_getFramesPerBurst(s);
+ return burst>0 && current<3*burst ? AAudioStream_setBufferSizeInFrames(s,current+burst) : -1;
 }

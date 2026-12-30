@@ -1,6 +1,17 @@
-package cn.fengyin.lanpilot3;
+package cn.fengyin.lanpilot4;
 import java.util.Arrays;
 final class Wire {
+ static final class Guard {
+  long window;
+  int base=-1,hits,steps;
+  boolean boost(long now,int count){
+   if(count<0)return false;
+   if(base<0||count<base||now-window>=1000){base=count;window=now;hits=0;return false;}
+   if(count>base){hits++;base=count;}
+   if(hits<5||steps>=3)return false;
+   steps++;base=-1;return true;
+  }
+ }
  static final int MAGIC=0x31305946;
  static void put(byte[] b,int i,int x){for(int j=0;j<4;j++)b[i+j]=(byte)(x>>>(j*8));}
  static int get(byte[] b,int i){return (b[i]&255)|(b[i+1]&255)<<8|(b[i+2]&255)<<16|b[i+3]<<24;}

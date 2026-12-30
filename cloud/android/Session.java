@@ -1,4 +1,4 @@
-package cn.fengyin.lanpilot3;
+package cn.fengyin.lanpilot4;
 import android.media.*;
 import android.os.SystemClock;
 import java.net.*;
@@ -23,7 +23,11 @@ final class Session implements AutoCloseable {
  volatile String error="";
  volatile int rtt=-1,p95=-1,breath=2,frames,rate,loss,skips,under,peak,packets;
  volatile long lastAck,lastPcm;
- final int targetMs;
+ static native int growNative(long ptr,int current);
+ volatile String protection="";
+ volatile int targetMs;
+ final Wire.Guard guard=new Wire.Guard();
+ int priorUnder;
  byte[] recent;
  int repeats;
  final android.net.ConnectivityManager cm;
@@ -144,12 +148,18 @@ final class Session implements AutoCloseable {
      if(writeNative(ptr,b,len/4,stats)<0){
       closeNative(ptr);ptr=0;failed=true;skips++;free.offer(b);continue;
      }
-     presentation=stats[0];under=(int)stats[1];
+     presentation=stats[0];under=priorUnder+(int)Math.max(0,stats[1]);
+     if(guard.boost(SystemClock.elapsedRealtime(),(int)stats[1])){
+      int next=growNative(ptr,frames);
+      targetMs=2;
+      if(next>frames){frames=next;protection="自动加缓冲 "+next+" 帧";}
+      else{priorUnder=under;closeNative(ptr);ptr=0;failed=true;protection="自动切换兼容输出";written=0;}
+     }
     }else{
      int n=track.write(b,16,len,AudioTrack.WRITE_BLOCKING);
      if(n!=len)skips++;
      if(track.getTimestamp(stamp))presentation=stamp.nanoTime+(written-stamp.framePosition)*1000000000L/hz;
-     written+=Math.max(0,n)/4;under=track.getUnderrunCount();
+     written+=Math.max(0,n)/4;under=priorUnder+track.getUnderrunCount();
     }
     timing.record(b,Wire.get(b,1008)==36+len?16+len:0,rx,before,System.nanoTime(),presentation);
     free.offer(b);

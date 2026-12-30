@@ -1,7 +1,14 @@
-package cn.fengyin.lanpilot3;
+package cn.fengyin.lanpilot4;
 import java.util.*;
 class WireTest {
  public static void main(String[] args){
+  Wire.Guard g=new Wire.Guard();
+  for(int i=0;i<100;i++)assert !g.boost(500L*i,i);
+  assert !g.boost(51000,0);
+  for(int i=1;i<=4;i++)assert !g.boost(51000+i,i);
+  assert g.boost(51005,5);
+  for(int i=0;i<500;i++)g.boost(52000+i,i);
+  assert g.steps==3;
   List<Integer> events=new ArrayList<>();
   Wire.Sink sink=(s,a,b)->events.add(s<<16|a<<8|b);
   Wire.Ble ble=new Wire.Ble();
