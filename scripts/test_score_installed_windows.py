@@ -437,6 +437,7 @@ def installed_web_assets(profile):
             field.fill("暗香")
             field.press("Enter")
             request = page.evaluate("window.fixtureEvents.findLast(x=>x.event==='onlineScoreRequest').data")
+            print("Viewport check",request,page.evaluate("""()=>[document.body.className,document.visibilityState,document.querySelector('#score-site-surface').getBoundingClientRect().toJSON(),[...document.querySelectorAll('.dialog-backdrop,[role="dialog"],[aria-modal="true"],.guide-overlay,.onboarding-overlay')].filter(n=>!n.hidden&&n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden').map(n=>n.className+n.id)]"""),flush=True)
             assert request["viewport"]["height"] >= 100
             page.evaluate("() => window.forceScoreTimeout()")
             assert page.locator("#score-site-notice-text").inner_text() == "内嵌网页启动超时，请重试。"
