@@ -14,7 +14,7 @@ typedef struct {
  unsigned low,span,steady,minGoal,prevBlock,used;
  int adjust;
  Receipt done[DONE];
- unsigned rate,goal,limit,fade,remaining,playing,idle;
+ unsigned guard,rate,goal,limit,fade,remaining,playing,idle;
 } Playout;
 static void configure(Playout *p,unsigned rate,unsigned burst){
  p->rate=rate;p->fade=rate/1000;
@@ -72,19 +72,20 @@ static void pull(Playout *p,int16_t *out,unsigned n,int64_t now,int64_t frame){
    if(n>p->rate/100)floor=n+n/2;
    unsigned target=p->goal>safe?p->goal:safe;
    unsigned high=target+n+p->rate/500;
-   if(p->steady>p->rate*6&&p->goal>p->minGoal&&p->low>floor+p->rate/500){
+   if(p->low<floor+p->rate/500)p->guard=32;else if(p->guard)p->guard--;
+   if(!p->guard&&p->steady>p->rate*6&&p->goal>p->minGoal&&p->low>floor+p->rate/500){
     p->goal-=p->rate/1000;
     if(p->goal<p->minGoal)p->goal=p->minGoal;
     p->steady=0;
     atomic_store(&p->readyFrames,p->goal>safe?p->goal:safe);
    }
-   p->adjust=p->low<floor?-1:(p->low>high?1:0);
+   p->adjust=p->low<floor?-1:(!p->guard&&p->low>high?1:0);
    p->span=0;p->low=CAP;
   }
  }
  unsigned goal=p->goal<safe?safe:p->goal;
  if(!p->playing)atomic_store(&p->readyFrames,goal);
- if(avail>goal+n+p->rate*8/1000){
+ if(avail>goal+n+p->rate*12/1000+(n>p->rate/100?n*2:0)){
   unsigned skip=avail-goal;
   atomic_fetch_add(&p->trim,skip);r+=skip;avail-=skip;ramp(p);
  }
@@ -93,7 +94,7 @@ static void pull(Playout *p,int16_t *out,unsigned n,int64_t now,int64_t frame){
   p->playing=0;p->adjust=0;p->low=CAP;p->span=p->used=p->steady=0;ramp(p);
   if(p->goal<safe)p->goal=safe;
   if(p->goal<p->limit){
-   p->goal+=n>p->rate/100?n:p->rate/500;
+   p->goal+=n>p->rate/100?n:p->rate/250;
    if(p->goal>p->limit)p->goal=p->limit;
    atomic_store(&p->readyFrames,p->goal>safe?p->goal:safe);
   }
