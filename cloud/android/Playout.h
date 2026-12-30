@@ -59,20 +59,22 @@ static void pull(Playout *p,int16_t *out,unsigned n,int64_t now,int64_t frame){
  unsigned avail=w-r;
  unsigned packet=atomic_load_explicit(&p->packet,memory_order_relaxed);
  unsigned safe=n+packet+p->rate/1000;
+ if(safe<n+p->rate/200)safe=n+p->rate/200;
  if(p->prevBlock!=n){
   p->prevBlock=n;p->low=CAP;p->span=p->used=0;p->adjust=0;
  }
- // Observe the lowest fill over 250 ms, not momentary packet bursts.
+ // Observe the lowest fill over a full second, not momentary packet bursts.
  if(p->playing){
   if(avail<p->low)p->low=avail;
   p->span+=n;p->steady+=n;
-  if(p->span>=p->rate/4){
+  if(p->span>=p->rate){
    unsigned unit=n,b=packet;while(b){unsigned rem=unit%b;unit=b;b=rem;}
-   unsigned floor=n+unit+p->rate/2000;
+   unsigned floor=n+unit+p->rate/1000;
+   if(n>=p->rate/200)floor+=p->rate/1000;
    if(n>p->rate/100)floor=n+n/2;
    unsigned target=p->goal>safe?p->goal:safe;
    unsigned high=target+n+p->rate/500;
-   if(p->low<floor+p->rate/500)p->guard=32;else if(p->guard)p->guard--;
+   if(p->low<floor+p->rate/500)p->guard=8;else if(p->guard)p->guard--;
    if(!p->guard&&p->steady>p->rate*6&&p->goal>p->minGoal&&p->low>floor+p->rate/500){
     p->goal-=p->rate/1000;
     if(p->goal<p->minGoal)p->goal=p->minGoal;

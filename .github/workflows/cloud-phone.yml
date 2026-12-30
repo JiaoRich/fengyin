@@ -25,6 +25,7 @@ jobs:
           clang -std=c11 -O2 -fsanitize=address,undefined TestPlayout.c -o /tmp/pcmtest
           /tmp/pcmtest
           clang -std=c11 -O2 TestDrift.c -o /tmp/drift && /tmp/drift
+          clang -std=c11 -O3 TestLong.c -o /tmp/longtest && /tmp/longtest
           mkdir classes
           javac --release 11 -encoding UTF-8 -d classes Wire.java Timing.java WireTest.java
           java -ea -cp classes cn.fengyin.lanpilot9.WireTest
